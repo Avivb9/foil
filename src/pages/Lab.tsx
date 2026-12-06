@@ -58,8 +58,8 @@ export default function Lab() {
           <div className="flex items-center gap-1 text-sm">
             <a href="#result" className="hidden rounded-md px-3 py-1.5 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 sm:block">Results</a>
             <a href={REPO} className="hidden rounded-md px-3 py-1.5 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 sm:block">GitHub</a>
-            <a href="/" className="ml-2 inline-flex items-center gap-1.5 rounded-lg bg-ember-500 px-3.5 py-1.5 font-medium text-white shadow-card hover:bg-ember-600">
-              Open the app <ArrowRight className="h-3.5 w-3.5" />
+            <a href="/live" className="ml-2 inline-flex items-center gap-1.5 rounded-lg bg-ember-500 px-3.5 py-1.5 font-medium text-white shadow-card hover:bg-ember-600">
+              Run it live <ArrowRight className="h-3.5 w-3.5" />
             </a>
           </div>
         </div>

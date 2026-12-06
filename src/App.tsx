@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import { IntroOverlay } from './components/IntroOverlay';
 import { Toaster } from './components/Toaster';
 import Lab from './pages/Lab';
+import Live from './pages/Live';
 import Label from './pages/Label';
 import NewSpar from './pages/NewSpar';
 import NotFound from './pages/NotFound';
@@ -36,8 +37,9 @@ export default function App() {
         <Route path="signin" element={<SignIn />} />
         <Route path="label" element={<Label />} />
         <Route path="lab" element={<Lab />} />
+        <Route path="live" element={<Live />} />
       </Routes>
-      {!pathname.startsWith('/label') && !pathname.startsWith('/lab') && <IntroOverlay />}
+      {!pathname.startsWith('/label') && !pathname.startsWith('/lab') && !pathname.startsWith('/live') && <IntroOverlay />}
       <Toaster />
     </>
   );

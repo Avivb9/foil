@@ -17,8 +17,7 @@ import {
   TrendingUp,
   UserPlus,
   Users,
-  Mail,
-} from 'lucide-react';
+  Mail, Radio } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { relativeTime } from '../logic/format';
@@ -33,6 +32,7 @@ const NAV = [
   { to: '/spars/new', label: 'New spar', icon: Plus },
   { to: '/personas', label: 'Personas', icon: Users },
   { to: '/reports', label: 'Reports', icon: FileText },
+  { to: '/live', label: 'Live committee', icon: Radio },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -137,6 +137,7 @@ function Sidebar() {
                     <span className="hidden flex-1 lg:block">{label}</span>
                     {to === '/' && <span className="hidden text-xs tabular-nums text-sand-400 lg:block">{sparCount}</span>}
                     {to === '/reports' && <span className="hidden text-xs tabular-nums text-sand-400 lg:block">{reportCount}</span>}
+                    {to === '/live' && <span className="hidden rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-700 ring-1 ring-emerald-200 lg:block">Real AI</span>}
                   </>
                 );
               }}
