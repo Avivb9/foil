@@ -101,6 +101,7 @@ interface Metrics {
 const SITE = 'https://avivbraun.com/?utm_source=foil&utm_medium=app&utm_campaign=portfolio&utm_content=live_footer';
 const REPO = 'https://github.com/Avivb9/foil';
 const CODE_KEY = 'foil.accessCode';
+const FEATURED = 'BRpW_ah2'; // first live run on the monday.com template, with an approved fix and re-run
 
 async function api<T>(body: Record<string, unknown>): Promise<T> {
   const res = await fetch('/api/live', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -317,6 +318,17 @@ export default function Live() {
             </button>
           ))}
         </div>
+
+        <button
+          onClick={() => openSession(FEATURED)}
+          disabled={busy}
+          className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-sand-300 bg-white/60 px-4 py-3 text-left text-sm text-sand-600 transition hover:border-sand-400 hover:bg-white"
+        >
+          <span>
+            <span className="font-medium text-sand-900">See a finished live run:</span> monday.com goes from “no decision” to 5 of 5 votes after one PMM-approved pricing paragraph.
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0" />
+        </button>
 
         {/* 2. The deal */}
         {tpl.mode === 'live' && (
