@@ -151,5 +151,19 @@ export async function callModel(c: ModelCall, maxAttempts = 6): Promise<ModelRes
 /** Parse a model's JSON reply, tolerating ```json fences. */
 export function parseJson<T>(text: string): T {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
-  return JSON.parse(cleaned) as T;
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch (e) {
+    // Common small-model slips: trailing commas, text around the object, unescaped newlines in strings.
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    const body = (start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned)
+      .replace(/,\s*([}\]])/g, '$1')
+      .replace(/"((?:[^"\\]|\\.)*)"/g, (m) => m.replace(/\n/g, '\\n').replace(/\t/g, '\\t'));
+    try {
+      return JSON.parse(body) as T;
+    } catch {
+      throw e;
+    }
+  }
 }

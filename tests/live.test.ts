@@ -54,3 +54,11 @@ describe('push summary', () => {
     expect(sum.link).toMatch(/live\?s=abc$/);
   });
 });
+
+import { parseJson } from '../api/_lib/providers';
+describe('parseJson repairs small-model slips', () => {
+  it('handles trailing commas, fences and raw newlines in strings', () => {
+    expect(parseJson<{ a: number[] }>('```json\n{"a":[1,2,],}\n```')).toEqual({ a: [1, 2] });
+    expect(parseJson<{ q: string }>('Here: {"q":"line one\nline two"} done')).toEqual({ q: 'line one\nline two' });
+  });
+});

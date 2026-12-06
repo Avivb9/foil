@@ -174,8 +174,15 @@ export async function runAgent(opts: {
   });
   const names = opts.vendors.map((v) => v.name);
   const { system, user, evidenceChars } = buildPrompt(opts.role, opts.brief, names, packs);
-  const res = await callModel({ provider: opts.provider, model: opts.model, system, user, apiKey: opts.apiKey }, opts.maxAttempts);
-  const raw = parseJson<RawMemo>(res.text);
+  // A malformed JSON reply gets one fresh call before the agent is counted as failed.
+  let res = await callModel({ provider: opts.provider, model: opts.model, system, user, apiKey: opts.apiKey }, opts.maxAttempts);
+  let raw: RawMemo;
+  try {
+    raw = parseJson<RawMemo>(res.text);
+  } catch {
+    res = await callModel({ provider: opts.provider, model: opts.model, system, user, apiKey: opts.apiKey, temperature: 0.7 }, opts.maxAttempts);
+    raw = parseJson<RawMemo>(res.text);
+  }
 
   // quotes are checked against the FULL page text, not just the pack
   const norm = normalisedPages(opts.vendors.flatMap((v) => v.pages.filter((p) => p.text)));

@@ -33,7 +33,10 @@ export async function draftFix(opts: {
     charsPerVendor: 3000,
   });
   const evidence = (packs.get(opts.vendor.name) ?? []).map((p) => `[${p.url}]\n${p.text}`).join('\n…\n');
-  const target = opts.vendor.pages.find((p) => p.text)?.url ?? opts.vendor.pages[0]?.url ?? '';
+  // put the block on the page that already talks about this requirement most (pricing proof → pricing page)
+  const hits = new Map<string, number>();
+  for (const p of packs.get(opts.vendor.name) ?? []) hits.set(p.url, (hits.get(p.url) ?? 0) + 1);
+  const target = [...hits.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? opts.vendor.pages.find((p) => p.text)?.url ?? opts.vendor.pages[0]?.url ?? '';
 
   const system = `You are a senior product marketer at ${opts.vendor.name}. A buyer's ${role.title} blocked the deal on one requirement.
 Write ONE short proof block for ${opts.vendor.name}'s page that would answer that person.

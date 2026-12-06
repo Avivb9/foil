@@ -210,12 +210,13 @@ export default function Live() {
     history.replaceState(null, '', '/live');
   }
 
-  async function runCommittee(s: Session, which: 'baseline' | 'after') {
+  async function runCommittee(s: Session, which: 'baseline' | 'after', keep: Record<string, Member> = {}) {
     setPhase(which);
     setStep('committee');
-    setMembers(Object.fromEntries(ROLE_ORDER.map((r) => [r, { state: 'running' } as Member])));
+    setMembers(Object.fromEntries(ROLE_ORDER.map((r) => [r, keep[r]?.state === 'done' ? keep[r] : ({ state: 'running' } as Member)])));
     const results = await Promise.all(
       ROLE_ORDER.map(async (role, k) => {
+        if (keep[role]?.state === 'done' && keep[role].run) return keep[role].run!; // retry only who failed
         await sleep(k * 900); // stagger so five calls don't land in the same instant
         const t0 = performance.now();
         try {
@@ -229,7 +230,7 @@ export default function Live() {
       }),
     );
     if (results.some((r) => !r)) {
-      setError('A committee member could not finish (free-tier model limits). Your pages are frozen, so retrying costs nothing extra.');
+      setError('A committee member could not finish (free-tier model hiccup). Retry re-runs only that member; the pages stay frozen.');
       setStep('done');
       return;
     }
@@ -266,7 +267,7 @@ export default function Live() {
   async function retry() {
     if (!session) return;
     setError(null);
-    await runCommittee(session, session.after && !session.after.outcome ? 'after' : 'baseline');
+    await runCommittee(session, session.after && !session.after.outcome ? 'after' : 'baseline', members);
   }
 
   const busy = step === 'freezing' || step === 'committee' || step === 'deciding';
