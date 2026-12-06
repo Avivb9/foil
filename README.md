@@ -4,7 +4,25 @@
 
 Foil simulates a B2B buying committee with five role agents (economic buyer, technical evaluator, champion, procurement, security & legal). Each agent reads a frozen copy of competing vendors' pages and judges every requirement, quoting the page. Code verifies every quote and code decides the deal. Every finding is repeated until it's statistically clear. Then you edit one paragraph and measure whether the committee moves.
 
-**Live results:** [foil /lab](https://foil-seven.vercel.app/lab) · **Built by** [Aviv Braun](https://avivbraun.com/?utm_source=github&utm_medium=readme&utm_campaign=foil&utm_content=byline), product marketer
+**Run it live:** [foil /live](https://foil-seven.vercel.app/live) · **Measured results:** [foil /lab](https://foil-seven.vercel.app/lab) · **Built by** [Aviv Braun](https://avivbraun.com/?utm_source=github&utm_medium=readme&utm_campaign=foil&utm_content=byline), product marketer
+
+---
+
+## Live: your pages, today
+
+[`/live`](https://foil-seven.vercel.app/live) runs the same engine on any deal, end to end, in about 20 seconds:
+
+1. **Start from a template, not a blank page.** monday.com vs Asana vs ClickUp (live), the lab's analytics deal (stored replay, no model calls), or your own product plus up to three competitors. URLs, or pasted copy for an unpublished draft.
+2. **Freeze and judge.** Pages are captured and fingerprinted; five role agents run in parallel; every quote is checked; code decides the deal.
+3. **Fix what blocks you, with a human in the loop.** For each blocker on your product, Foil drafts one proof paragraph using only what your pages already say. Anything it would have to invent appears as a `[placeholder]`. Nothing is tested until a PMM fills the placeholders and approves the copy.
+4. **Re-run as a controlled test.** Only the approved paragraph changes; everything else stays byte-identical. Before/after shows blockers, votes and the result.
+5. **Push, not pull.** Send the result to Slack (incoming webhook) or a monday.com board (new item plus the summary as an update), copy Markdown, or share the link. Tokens are used once and never stored.
+
+First live run on the monday.com template: monday.com got 3 of 5 votes, but procurement couldn't confirm that seat pricing won't jump as teams join, so nobody won. Foil drafted one pricing paragraph grounded in monday.com's own pricing page, flagged the one fact it couldn't support as a placeholder, and after a PMM edit and approval the re-run went to monday.com, 5 of 5 votes. That's one run each, so it's a lead to test, not proof: the [lab](https://foil-seven.vercel.app/lab) shows how findings get repeated until they're statistically clear.
+
+**Guardrails** (in the database, so they hold across every serverless instance and change without a deploy): a kill switch, a daily cap on free runs, a per-visitor cap, access codes that are capped, expire and are stored only as SHA-256 hashes, and per-run limits on model calls. Visitor IPs are stored only as salted hashes.
+
+**Measured live, three layers:** usage (runs, agent calls, pushes), quality (share of quotes found on the page, "met" verdicts downgraded by code, share of AI drafts a PMM edited before approving) and impact (hours of manual teardown given back, with the assumption shown).
 
 ---
 
@@ -62,17 +80,22 @@ flowchart LR
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
 - **Locked-down storage.** Working data lives in an isolated Postgres schema, reachable only through secret-checked `SECURITY DEFINER` functions.
-- **Tested.** 30 unit tests: quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants.
+- **Tested.** 37 unit tests: quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case), page variants, live input validation, controlled page edits and JSON repair.
 
 ## Repo layout
 
 ```
 api/_lib/      agents, providers, evidence packs, citations, committee, stats, variants
+api/live.ts    production API for /live: freeze, agents, decide, fix drafts, re-run, push, metrics
+api/_lib/live  guardrails and storage (kill switch, caps, hashed codes, events)
+api/_lib/fix   grounded proof-paragraph drafts and controlled page edits
+api/_lib/push  Slack and monday.com delivery
 api/dev/       experiment endpoints (disabled in production)
 data/          exported runs and the PMM answer key
 docs/          spec, milestone results, generated reports
 scripts/       report generators (re-run to reproduce every number)
 src/pages/Lab  the public results page
+src/pages/Live the live committee
 tests/         unit tests
 ```
 
