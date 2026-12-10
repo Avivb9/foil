@@ -69,8 +69,9 @@ flowchart LR
 | Route | What it is |
 |---|---|
 | `/` | Landing page: the routing slip with stamped desks and the two-paragraph edit |
-| `/pricing` | Plans. **Prices are placeholders** (`src/data/pricing.ts`, `SHOW_PLACEHOLDER_NOTICE`) |
-| `/start` | Sign-up, then a welcome memo and a four-step getting-started checklist |
+| `/pricing` | Plans with a monthly/yearly toggle. Proposed launch prices and the 14-day trial live in `src/data/pricing.ts` (`TRIAL_DAYS`; set `SHOW_PLACEHOLDER_NOTICE` to label prices as provisional). Paid-plan buttons link to `/start?plan=<id>` |
+| `/tour` | The original intro, kept as a public product tour. Copy lives in `src/data/intro.ts` |
+| `/start` | Sign-up; reads `?plan=` and shows the chosen trial, then a welcome memo and a four-step getting-started checklist |
 | `/deals`, `/deals/berlin` | The lead product: deals, and the Berlin sample deal (routing slip, edit test, evidence, brief). All numbers come from `src/data/lab.json` |
 | `/deals/new` | Write a deal brief (saved; runs are not started from the UI in this preview) |
 | `/spars` | Positioning spar (the v1 feature) |
