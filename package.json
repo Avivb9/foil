@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.0",
     "framer-motion": "^11.18.2",
     "lucide-react": "^1.47.0",
     "react": "^18.3.1",

@@ -3,6 +3,17 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
+import { configureSync, initCloud } from './lib/cloud';
+import { useApp } from './store/app';
+import { useDeals } from './store/deals';
+import { useOnboarding } from './store/onboarding';
+
+configureSync([
+  { key: 'foil-workspace-v1', store: useApp },
+  { key: 'foil-deals-v1', store: useDeals },
+  { key: 'foil-onboarding-v1', store: useOnboarding },
+]);
+initCloud();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

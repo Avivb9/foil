@@ -8,7 +8,8 @@ import { AB, BASELINE, BRIEF, JUDGE, RELIABILITY, REQ_SHORT, ROLE, TOTALS, VENDO
 import { useDeals, type DraftDeal } from '../store/deals';
 import { useOnboarding } from '../store/onboarding';
 import { toast } from '../store/ui';
-import { relativeTime } from '../logic/format';
+import { LiveDeal } from './LiveDeal';
+import { useCloud } from '../lib/cloud';
 
 const OWNERS = Object.keys(ROLE).filter((r) => r !== 'economic_buyer');
 
@@ -54,11 +55,11 @@ export function DealsList() {
         {drafts.map((d) => (
           <div key={d.id} className="grid gap-3 border-t border-ember-100 px-5 py-4 md:grid-cols-[1fr_160px_150px_120px] md:items-center md:gap-4">
             <div className="min-w-0">
-              <p className="text-[15px] font-semibold text-sand-900">{d.name}</p>
+              <Link to={`/deals/${d.id}`} className="text-[15px] font-semibold text-sand-900 underline-offset-4 hover:text-ember-700 hover:underline">{d.name}</Link>
               <p className="mt-0.5 truncate text-[13px] text-sand-600">{d.need || 'No need written yet'}</p>
             </div>
             <p className="text-[13.5px] text-sand-700">{d.vendors.map((v) => v.name).filter(Boolean).join(', ') || '—'}</p>
-            <p className="text-[13px] text-sand-600">Brief saved {relativeTime(new Date(d.createdAt).toISOString())}</p>
+            <Link to={`/deals/${d.id}`} className="text-[13px] font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Open and run</Link>
             <div className="flex justify-end">
               <button
                 onClick={() => {
@@ -107,16 +108,18 @@ export function DealView() {
   const tab = (params.get('tab') as Tab) || 'slip';
   const complete = useOnboarding((s) => s.complete);
   const [slip, setSlip] = useState<SlipState>(tab === 'edit' ? 'after' : 'before');
+  const draft = useDeals((s) => s.drafts.find((d) => d.id === id));
 
   useEffect(() => {
     complete(tab === 'edit' ? 'edit' : tab === 'evidence' ? 'evidence' : 'slip');
   }, [tab, complete]);
 
+  if (draft) return <LiveDeal deal={draft} />;
   if (id !== 'berlin') {
     return (
       <div className="mx-auto max-w-2xl px-6 py-20 text-center">
         <h1 className="display text-[28px] font-semibold text-ember-900">That deal isn’t on file</h1>
-        <p className="mt-2 text-sand-600">Saved briefs wait in your deal list until runs are connected.</p>
+        <p className="mt-2 text-sand-600">It may have been deleted, or saved in another browser before you signed in.</p>
         <Link to="/deals" className="mt-6 inline-block font-semibold text-ember-700 underline underline-offset-4">Back to deals</Link>
       </div>
     );
@@ -347,9 +350,13 @@ export function DealView() {
 
 const blankReq = (i: number) => ({ id: `R${i + 1}`, text: '', owner: OWNERS[i % OWNERS.length], kind: 'must_have' as const });
 
+const DEAL_LIMIT: Record<string, number> = { free: 1, pmm: 3, team: 10 };
+
 export function NewDeal() {
   const nav = useNavigate();
   const saveDraft = useDeals((s) => s.saveDraft);
+  const drafts = useDeals((s) => s.drafts);
+  const account = useCloud((s) => s.account);
   const [form, setForm] = useState<Omit<DraftDeal, 'id' | 'createdAt'>>({
     name: '',
     buyer: '',
@@ -374,9 +381,14 @@ export function NewDeal() {
     if (!form.requirements.some((r) => r.text.trim())) next.requirements = 'Add at least one requirement and the desk that owns it.';
     setErr(next);
     if (Object.keys(next).length) return;
+    const cap = account ? (DEAL_LIMIT[account.effective] ?? 1) : 1;
+    if (drafts.length >= cap) {
+      toast({ tone: 'error', title: `Your plan holds ${cap} ${cap === 1 ? 'deal' : 'deals'}`, body: 'Delete one, or upgrade in Settings → Billing.' });
+      return;
+    }
     const d = saveDraft({ ...form, requirements: form.requirements.filter((r) => r.text.trim()), vendors: form.vendors.filter((v) => v.name.trim()) });
-    toast({ tone: 'success', title: `Brief saved: ${d.name}`, body: 'Committee runs start once the run service is connected to your workspace.' });
-    nav('/deals');
+    toast({ tone: 'success', title: `Brief saved: ${d.name}`, body: 'Next: freeze the pages and run the committee.' });
+    nav(`/deals/${d.id}`);
   };
 
   return (
@@ -390,7 +402,7 @@ export function NewDeal() {
       </p>
 
       <div role="note" className="mt-6 rounded-[2px] border border-canary-400 bg-canary-50 px-4 py-3 text-[13.5px] text-sand-800">
-        In this preview, briefs are saved to your workspace and runs are not started. The <Link to="/deals/berlin" className="font-semibold text-ember-700 underline underline-offset-4">Berlin sample</Link> shows what a finished deal looks like.
+        Put your own product first in the vendor list, and use pricing or product pages: they carry the most signal. The <Link to="/deals/berlin" className="font-semibold text-ember-700 underline underline-offset-4">Berlin sample</Link> shows what a finished deal looks like.
       </div>
 
       <form onSubmit={submit} noValidate className="mt-8 space-y-8">

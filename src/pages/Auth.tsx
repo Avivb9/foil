@@ -1,0 +1,239 @@
+import { ArrowRight, CheckCircle2, Loader2, MailCheck } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Logo } from '../components/Logo';
+import { cx } from '../components/ui';
+import { planById } from '../data/pricing';
+import { refreshAccount, sendReset, setPassword, signIn, useCloud } from '../lib/cloud';
+
+function Shell({ title, children }: { title: string; children: ReactNode }) {
+  useEffect(() => {
+    document.title = `${title} | Foil`;
+  }, [title]);
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f6f7fa] p-6">
+      <div className="w-full max-w-[400px]">
+        <Link to="/" aria-label="Foil home" className="mb-8 inline-block">
+          <Logo />
+        </Link>
+        <div className="card p-7 sm:p-8">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="submit"
+      disabled={busy}
+      className="press mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-ember-700 text-[15px] font-semibold text-white hover:bg-ember-800 disabled:opacity-70"
+    >
+      {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+      {children}
+    </button>
+  );
+}
+
+function Err({ msg }: { msg: string | null }) {
+  if (!msg) return null;
+  return (
+    <p role="alert" className="mt-4 rounded-[2px] bg-red-50 px-3 py-2.5 text-[13.5px] text-red-700">
+      {msg}
+    </p>
+  );
+}
+
+export default function SignIn() {
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const next = params.get('next') || '/deals';
+  const session = useCloud((s) => s.session);
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [mode, setMode] = useState<'signin' | 'reset' | 'sent'>('signin');
+
+  useEffect(() => {
+    if (session && mode === 'signin') nav(next, { replace: true });
+  }, [session, mode, nav, next]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    if (!email.includes('@')) return setErr('Enter the email you signed up with.');
+    setBusy(true);
+    try {
+      if (mode === 'reset') {
+        await sendReset(email);
+        setMode('sent');
+      } else {
+        if (!pw) throw new Error('Enter your password.');
+        await signIn(email, pw);
+      }
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : 'Something went wrong.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (mode === 'sent') {
+    return (
+      <Shell title="Check your email">
+        <MailCheck className="h-7 w-7 text-ember-700" aria-hidden />
+        <h1 className="display mt-3 text-[26px] font-bold text-ember-900">Check your email</h1>
+        <p className="mt-2 text-[14.5px] leading-relaxed text-sand-700">If {email} has an account, a link to set a new password is on its way.</p>
+        <button onClick={() => setMode('signin')} className="mt-6 text-[14px] font-semibold text-ember-700 underline underline-offset-4">
+          Back to sign in
+        </button>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell title={mode === 'reset' ? 'Reset your password' : 'Sign in'}>
+      <h1 className="display text-[26px] font-bold text-ember-900">{mode === 'reset' ? 'Reset your password' : 'Sign in to Foil'}</h1>
+      <p className="mt-1.5 text-[14.5px] text-sand-600">{mode === 'reset' ? 'We’ll email you a link to choose a new one.' : 'Your deals and slips are where you left them.'}</p>
+      <form onSubmit={submit} noValidate className="mt-7 space-y-4">
+        <div>
+          <label htmlFor="si-email" className="label">Email</label>
+          <input id="si-email" type="email" autoComplete="email" autoFocus className="input mt-1.5 h-11 text-[15px]" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        {mode === 'signin' && (
+          <div>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="si-pw" className="label">Password</label>
+              <button type="button" onClick={() => setMode('reset')} className="text-[13px] text-ember-700 underline underline-offset-4">
+                Forgot it?
+              </button>
+            </div>
+            <input id="si-pw" type="password" autoComplete="current-password" className="input mt-1.5 h-11 text-[15px]" value={pw} onChange={(e) => setPw(e.target.value)} />
+          </div>
+        )}
+        <Err msg={err} />
+        <Submit busy={busy}>
+          {mode === 'reset' ? 'Send reset link' : 'Sign in'} <ArrowRight className="h-4 w-4" />
+        </Submit>
+      </form>
+      <p className="mt-5 text-center text-[13.5px] text-sand-600">
+        {mode === 'reset' ? (
+          <button onClick={() => setMode('signin')} className="font-semibold text-ember-700 underline underline-offset-4">Back to sign in</button>
+        ) : (
+          <>
+            New to Foil? <Link to="/start?plan=pmm" className="font-semibold text-ember-700 underline underline-offset-4">Start a free trial</Link>
+          </>
+        )}
+      </p>
+    </Shell>
+  );
+}
+
+/** Where email-confirmation and password-reset links land. */
+export function AuthCallback() {
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const reset = params.get('reset') === '1';
+  const { session, account, needsProfile, ready } = useCloud();
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(params.get('error_description'));
+  const [waited, setWaited] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setWaited(true), 6000);
+    return () => window.clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (reset || !ready || !session) return;
+    if (account) nav(params.get('next') || '/deals/berlin', { replace: true });
+    else if (needsProfile) nav('/start', { replace: true });
+  }, [reset, ready, session, account, needsProfile, nav, params]);
+
+  if (reset && session) {
+    const submit = async (e: FormEvent) => {
+      e.preventDefault();
+      setErr(null);
+      if (pw.length < 8) return setErr('Use at least 8 characters.');
+      setBusy(true);
+      try {
+        await setPassword(pw);
+        nav('/deals', { replace: true });
+      } catch (x) {
+        setErr(x instanceof Error ? x.message : 'Could not save the password.');
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <Shell title="Choose a new password">
+        <h1 className="display text-[26px] font-bold text-ember-900">Choose a new password</h1>
+        <form onSubmit={submit} noValidate className="mt-6">
+          <label htmlFor="np" className="label">New password</label>
+          <input id="np" type="password" autoComplete="new-password" autoFocus className="input mt-1.5 h-11 text-[15px]" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <Err msg={err} />
+          <Submit busy={busy}>Save and continue</Submit>
+        </form>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell title="Signing you in">
+      {err || (waited && !session) ? (
+        <>
+          <h1 className="display text-[24px] font-bold text-ember-900">That link didn’t work</h1>
+          <p className="mt-2 text-[14.5px] text-sand-700">{err ?? 'It may have expired or been opened in a different browser.'}</p>
+          <Link to="/signin" className="mt-5 inline-block font-semibold text-ember-700 underline underline-offset-4">Go to sign in</Link>
+        </>
+      ) : (
+        <p className="flex items-center gap-2 text-[14.5px] text-sand-700">
+          <Loader2 className="h-4 w-4 animate-spin" /> Signing you in…
+        </p>
+      )}
+    </Shell>
+  );
+}
+
+/** Stripe returns here after checkout; the webhook may arrive a moment later. */
+export function BillingDone() {
+  const account = useCloud((s) => s.account);
+  const ready = useCloud((s) => s.ready);
+  const [tries, setTries] = useState(0);
+  const settled = !!account && account.hasBilling && (account.status === 'active' || (account.status === 'trialing' && !account.trialExpired));
+  useEffect(() => {
+    if (!ready || settled || tries > 10) return;
+    const t = window.setTimeout(() => void refreshAccount().finally(() => setTries((n) => n + 1)), 1500);
+    return () => window.clearTimeout(t);
+  }, [ready, settled, tries]);
+  const plan = planById(account?.plan);
+  return (
+    <Shell title="Subscription">
+      {settled ? (
+        <>
+          <CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden />
+          <h1 className="display mt-3 text-[26px] font-bold text-ember-900">You’re on {plan?.name ?? 'your new plan'}</h1>
+          <p className="mt-2 text-[14.5px] leading-relaxed text-sand-700">
+            {account!.status === 'trialing'
+              ? `Your trial carries on until ${new Date(account!.trialEndsAt!).toLocaleDateString()}. The first charge comes after that.`
+              : 'Thanks. A receipt is on its way to your inbox.'}
+          </p>
+          <Link to="/deals" className={cx('press mt-6 inline-flex h-11 items-center gap-2 rounded-[3px] bg-ember-700 px-5 text-[15px] font-semibold text-white hover:bg-ember-800')}>
+            Back to your deals <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      ) : tries > 10 ? (
+        <>
+          <h1 className="display text-[24px] font-bold text-ember-900">Payment received, plan still updating</h1>
+          <p className="mt-2 text-[14.5px] text-sand-700">It can take a minute. Refresh this page, or open billing settings.</p>
+          <Link to="/settings/billing" className="mt-5 inline-block font-semibold text-ember-700 underline underline-offset-4">Open billing</Link>
+        </>
+      ) : (
+        <p className="flex items-center gap-2 text-[14.5px] text-sand-700">
+          <Loader2 className="h-4 w-4 animate-spin" /> Confirming your subscription…
+        </p>
+      )}
+    </Shell>
+  );
+}

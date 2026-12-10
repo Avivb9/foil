@@ -25,6 +25,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { relativeTime } from '../logic/format';
 import { useApp } from '../store/app';
+import { planById } from '../data/pricing';
+import { planSummary, signOut, useCloud } from '../lib/cloud';
 import { toast, useUI } from '../store/ui';
 import { GUIDE, useOnboarding } from '../store/onboarding';
 import { CommandPalette } from './CommandPalette';
@@ -84,6 +86,7 @@ export function AppShell() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
+        <AccountBar />
         <main ref={mainRef} className="flex-1 overflow-y-auto">
           <Outlet />
         </main>
@@ -198,9 +201,49 @@ function GuideCard() {
 
 // ─── Topbar ────────────────────────────────────────────────────────────────
 
+/** One line under the top bar: sample-mode nudge, trial countdown or a billing problem. */
+function AccountBar() {
+  const nav = useNavigate();
+  const { ready, session, account } = useCloud();
+  if (!ready) return null;
+  let tone: 'info' | 'warn' | 'ok' = 'info';
+  let text: string;
+  let action: { label: string; to: string };
+  if (!session) {
+    text = 'You’re exploring the sample workspace. Committee runs on your own pages start with a free trial.';
+    action = { label: 'Start free trial', to: '/start?plan=pmm' };
+  } else {
+    const sum = planSummary(account, (id) => planById(id)?.name ?? id);
+    if (!sum) return null;
+    tone = sum.tone;
+    text = sum.text;
+    action = { label: account?.hasBilling ? 'Open billing' : 'Choose a plan', to: '/settings/billing' };
+  }
+  return (
+    <div
+      role="status"
+      className={cx(
+        'no-print flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b px-4 py-2 text-center text-[13px]',
+        tone === 'warn' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-ember-100 bg-canary-50 text-sand-800',
+      )}
+    >
+      <span>{text}</span>
+      <button onClick={() => nav(action.to)} className="font-semibold text-ember-700 underline underline-offset-4">
+        {action.label}
+      </button>
+    </div>
+  );
+}
+
 function Topbar() {
-  const workspaceName = useApp((s) => s.workspaceName);
-  const profile = useApp((s) => s.profile);
+  const sampleWorkspace = useApp((s) => s.workspaceName);
+  const localProfile = useApp((s) => s.profile);
+  const session = useCloud((s) => s.session);
+  const account = useCloud((s) => s.account);
+  const workspaceName = account ? account.company || `${account.name.split(' ')[0]}’s desk` : sampleWorkspace;
+  const profile = account
+    ? { ...localProfile, name: account.name || localProfile.name, title: `${planById(account.effective)?.name ?? 'Free'} plan` }
+    : { ...localProfile, title: 'Exploring the sample' };
   const setPalette = useUI((s) => s.setPalette);
   const openIntro = useUI((s) => s.openIntro);
   const setShortcuts = useUI((s) => s.setShortcuts);
@@ -222,7 +265,7 @@ function Topbar() {
         )}
         items={[
           { label: 'Workspaces', heading: true },
-          { label: workspaceName, icon: <Check className="h-4 w-4 text-ember-500" />, hint: 'Team', onSelect: () => toast({ title: `You’re already in ${workspaceName}` }) },
+          { label: workspaceName, icon: <Check className="h-4 w-4 text-ember-500" />, hint: 'Current', onSelect: () => toast({ title: `You’re already in ${workspaceName}` }) },
           { divider: true, label: '' },
           { label: 'Workspace settings', icon: <Settings className="h-4 w-4" />, onSelect: () => nav('/settings/workspace') },
           { label: 'Invite teammates', icon: <UserPlus className="h-4 w-4" />, onSelect: () => nav('/settings/workspace?invite=1') },
@@ -253,7 +296,7 @@ function Topbar() {
               <Avatar name={profile.name} size={36} color="#213588" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-sand-900">{profile.name}</p>
-                <p className="truncate text-xs text-sand-500">{profile.title} · {workspaceName}</p>
+                <p className="truncate text-xs text-sand-500">{session?.user.email ?? 'Not signed in'}</p>
               </div>
             </div>
           }
@@ -268,11 +311,13 @@ function Topbar() {
           )}
           items={[
             { label: 'Profile', icon: <CircleUser className="h-4 w-4" />, onSelect: () => nav('/settings/profile') },
-            { label: 'Settings', icon: <Settings className="h-4 w-4" />, onSelect: () => nav('/settings/workspace') },
+            { label: 'Plan and billing', icon: <Settings className="h-4 w-4" />, onSelect: () => nav('/settings/billing') },
             { label: 'Keyboard shortcuts', icon: <Keyboard className="h-4 w-4" />, hint: '?', onSelect: () => setShortcuts(true) },
             { label: 'Getting started', icon: <BookOpen className="h-4 w-4" />, onSelect: openIntro },
             { divider: true, label: '' },
-            { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onSelect: () => nav('/signin') },
+            session
+              ? { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onSelect: () => void signOut() }
+              : { label: 'Sign in', icon: <LogOut className="h-4 w-4" />, onSelect: () => nav('/signin') },
           ]}
         />
       </div>
@@ -293,7 +338,7 @@ function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose: () =>
   const submit = () => {
     if (name.trim().length < 2) return setErr('Give the workspace a name (2+ characters).');
     onClose();
-    toast({ tone: 'success', title: `Request sent for “${name.trim()}”`, body: 'Maya Chen (workspace owner) will approve the new workspace.' });
+    toast({ title: 'More workspaces come with Agency', body: `Email hello@avivbraun.com and we’ll set up “${name.trim()}” for you.` });
   };
   return (
     <Modal

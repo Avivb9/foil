@@ -15,7 +15,8 @@ import ReportView from './pages/ReportView';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import SharedReport from './pages/SharedReport';
-import SignIn from './pages/SignIn';
+import SignIn, { AuthCallback, BillingDone } from './pages/Auth';
+import { Privacy, Terms } from './pages/Legal';
 import SparWorkspace from './pages/SparWorkspace';
 import SparsList from './pages/SparsList';
 import Start from './pages/Start';
@@ -23,7 +24,7 @@ import Tour from './pages/Tour';
 import { useOnboarding } from './store/onboarding';
 import { useUI } from './store/ui';
 
-const PUBLIC = [/^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share\//, /^\/signin/, /^\/label/, /^\/lab/];
+const PUBLIC = [/^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share\//, /^\/signin/, /^\/auth\//, /^\/billing\//, /^\/terms/, /^\/privacy/, /^\/label/, /^\/lab/];
 
 export default function App() {
   const { pathname, hash } = useLocation();
@@ -65,6 +66,10 @@ export default function App() {
         </Route>
         <Route path="share/:slug" element={<SharedReport />} />
         <Route path="signin" element={<SignIn />} />
+        <Route path="auth/callback" element={<AuthCallback />} />
+        <Route path="billing/done" element={<BillingDone />} />
+        <Route path="terms" element={<Terms />} />
+        <Route path="privacy" element={<Privacy />} />
         <Route path="label" element={<Label />} />
         <Route path="lab" element={<Lab />} />
       </Routes>

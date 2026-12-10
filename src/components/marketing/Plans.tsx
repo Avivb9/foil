@@ -1,4 +1,7 @@
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { openPortal, startCheckout, useCloud } from '../../lib/cloud';
 import { PLANS, priceFor, type Billing } from '../../data/pricing';
 import { cx } from '../ui';
 import { PrimaryLink, SecondaryLink } from './Site';
@@ -31,7 +34,43 @@ export function BillingToggle({ value, onChange }: { value: Billing; onChange: (
   );
 }
 
+function BuyButton({ plan, label, billing, featured }: { plan: string; label: string; billing: Billing; featured?: boolean }) {
+  const account = useCloud((s) => s.account);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const subscribed = !!account?.hasBilling && ['active', 'past_due', 'trialing'].includes(account.status);
+  const current = subscribed && account?.plan === plan;
+  const go = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      if (subscribed) await openPortal();
+      else await startCheckout(plan, billing);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Checkout is unavailable right now.');
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        onClick={go}
+        disabled={busy}
+        className={cx(
+          'press inline-flex h-11 w-full items-center justify-center gap-2 rounded-[3px] text-[15px] font-semibold disabled:opacity-70',
+          featured ? 'bg-ember-700 text-white hover:bg-ember-800' : 'border border-ember-700 bg-white text-ember-700 hover:bg-ember-50',
+        )}
+      >
+        {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+        {current ? 'Manage your plan' : subscribed ? `Switch to ${label}` : `Choose ${label}`}
+      </button>
+      {err && <p role="alert" className="mt-2 text-center text-[12.5px] text-red-600">{err}</p>}
+    </>
+  );
+}
+
 export function PlanGrid({ billing }: { billing: Billing }) {
+  const hasAccount = useCloud((s) => !!s.account);
   return (
     <div className="grid gap-px overflow-hidden rounded-[2px] border border-ember-700 bg-ember-700 md:grid-cols-2 lg:grid-cols-4">
       {PLANS.map((p) => {
@@ -66,13 +105,19 @@ export function PlanGrid({ billing }: { billing: Billing }) {
                 <a href={AGENCY_URL} className="press inline-flex h-11 w-full items-center justify-center rounded-[3px] border border-ember-700 bg-white text-[15px] font-semibold text-ember-700 hover:bg-ember-50">
                   {p.cta}
                 </a>
+              ) : hasAccount && p.trial ? (
+                <BuyButton plan={p.id} label={p.name} billing={billing} featured={p.featured} />
+              ) : hasAccount && p.price === 0 ? (
+                <Link to="/deals" className="press inline-flex h-11 w-full items-center justify-center rounded-[3px] border border-ember-700 bg-white text-[15px] font-semibold text-ember-700 hover:bg-ember-50">
+                  Open your deals
+                </Link>
               ) : p.featured ? (
                 <PrimaryLink to={to} className="w-full">{p.cta}</PrimaryLink>
               ) : (
                 <SecondaryLink to={to} className="w-full">{p.cta}</SecondaryLink>
               )}
               <p className="mt-2.5 text-center text-[12.5px] text-sand-600">
-                {p.trial ? 'No card needed. Cancel anytime.' : p.price === 0 ? 'No card, no time limit.' : 'Client work, priced per engagement.'}
+                {hasAccount && p.trial ? 'Secure checkout by Stripe. Cancel anytime.' : p.trial ? 'No card needed. Cancel anytime.' : p.price === 0 ? 'No card, no time limit.' : 'Client work, priced per engagement.'}
               </p>
             </div>
           </section>

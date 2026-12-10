@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Loader2, MailCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
@@ -7,6 +7,7 @@ import { TRIAL_DAYS, planById } from '../data/pricing';
 import { useApp } from '../store/app';
 import { useOnboarding } from '../store/onboarding';
 import { useUI } from '../store/ui';
+import { signUp, startAccount, useCloud } from '../lib/cloud';
 
 const ROLES = ['Product marketing', 'Founder', 'Marketing lead', 'Sales or solutions', 'Product', 'Other'];
 const FOCUS = [
@@ -33,18 +34,48 @@ export default function Start() {
   const [role, setRole] = useState(ROLES[0]);
   const [focus, setFocus] = useState(FOCUS[0].id);
   const [err, setErr] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [fieldErr, setFieldErr] = useState<{ email?: string; pw?: string }>({});
+  const [formErr, setFormErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { session, account, needsProfile } = useCloud();
+  useEffect(() => {
+    if (session && account) nav('/deals', { replace: true });
+  }, [session, account, nav]);
+  const profileOnly = !!session && needsProfile;
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (name.trim().length < 2) {
-      setErr('Add your name so the slip knows who routed it.');
-      return;
+    setFormErr(null);
+    const fe: { email?: string; pw?: string } = {};
+    if (!profileOnly && !/^\S+@\S+\.\S+$/.test(email)) fe.email = 'Enter a work email. We send your confirmation link there.';
+    if (!profileOnly && pw.length < 8) fe.pw = 'Use at least 8 characters.';
+    setFieldErr(fe);
+    if (name.trim().length < 2) setErr('Add your name so the slip knows who routed it.');
+    if (name.trim().length < 2 || fe.email || fe.pw) return;
+    const prof = { name: name.trim(), company: company.trim(), role, meta: { focus } };
+    setBusy(true);
+    try {
+      if (profileOnly) await startAccount(plan.id, prof);
+      else {
+        const { needsConfirmation } = await signUp({ email, password: pw, plan: plan.id, profile: prof });
+        if (needsConfirmation) {
+          setSentTo(email.trim());
+          return;
+        }
+      }
+      setSignup({ name: name.trim(), company: company.trim(), role, focus, plan: plan.id, startedAt: new Date().toISOString() });
+      setProfile({ ...profile, name: name.trim(), title: role, email: session?.user.email ?? email.trim() });
+      setWelcomed(false);
+      openIntro();
+      nav(focus === 'positioning' ? '/spars' : '/deals/berlin');
+    } catch (x) {
+      setFormErr(x instanceof Error ? x.message : 'Something went wrong. Try again.');
+    } finally {
+      setBusy(false);
     }
-    setSignup({ name: name.trim(), company: company.trim(), role, focus, plan: plan.id, startedAt: new Date().toISOString() });
-    setProfile({ ...profile, name: name.trim(), title: role });
-    setWelcomed(false);
-    openIntro();
-    nav(focus === 'positioning' ? '/spars' : '/deals/berlin');
   };
 
   return (
@@ -66,19 +97,35 @@ export default function Start() {
             {isTrial ? ` · ${TRIAL_DAYS}-day trial` : ''}
           </p>
           <p className="mt-1 text-[13.5px] text-ember-100">
-            {isTrial ? `Then $${plan.price} ${plan.unit}, only if you choose to stay. Nothing is charged automatically.` : 'Free for as long as you like.'}
+            {isTrial ? `Then $${plan.price} ${plan.unit}, only if you add a card. Nothing is charged automatically.` : 'Free for as long as you like.'}
           </p>
         </div>
-        <p className="text-[13px] text-ember-200">No card. Your workspace stays in this browser until you connect a page.</p>
+        <p className="text-[13px] text-ember-200">No card. Your deals are saved to your account, so they follow you to any browser.</p>
       </aside>
 
       <main className="flex items-center justify-center px-5 py-12 sm:px-10">
+        {sentTo ? (
+          <div className="w-full max-w-md" role="status">
+            <MailCheck className="h-8 w-8 text-ember-700" aria-hidden />
+            <h1 className="display mt-3 text-[30px] font-bold text-ember-900">Check your inbox</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-sand-700">
+              We sent a confirmation link to <b className="text-sand-900">{sentTo}</b>. Open it in this browser and the sample deal opens straight away.
+            </p>
+            <p className="mt-6 text-[13.5px] text-sand-600">
+              Nothing after a few minutes? Check spam, or{' '}
+              <button type="button" onClick={() => setSentTo(null)} className="font-semibold text-ember-700 underline underline-offset-4">
+                use a different email
+              </button>
+              .
+            </p>
+          </div>
+        ) : (
         <form onSubmit={submit} noValidate className="w-full max-w-md">
           <Link to="/" className="mb-10 inline-block lg:hidden" aria-label="Foil home">
             <Logo />
           </Link>
           <h1 className="display text-[30px] font-bold text-ember-900">Open your workspace</h1>
-          <p className="mt-2 text-[15px] text-sand-700">Three fields, then the sample deal.</p>
+          <p className="mt-2 text-[15px] text-sand-700">A few fields, then the sample deal.</p>
           <p className="mt-4 flex flex-wrap items-baseline justify-between gap-2 rounded-[2px] border border-dashed border-ember-300 bg-canary-50 px-3 py-2 text-[13.5px] text-sand-800 lg:hidden">
             <span>
               <b className="font-semibold">{plan.name}</b>
@@ -105,6 +152,38 @@ export default function Start() {
               />
               {err && <p id="su-name-err" className="mt-1.5 text-[13px] text-red-600">{err}</p>}
             </div>
+            {!profileOnly && (
+              <>
+                <div>
+                  <label htmlFor="su-email" className="label">Work email</label>
+                  <input
+                    id="su-email"
+                    type="email"
+                    autoComplete="email"
+                    className={cx('input mt-1.5 h-11 text-[15px]', fieldErr.email && 'input-error')}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    aria-invalid={!!fieldErr.email}
+                    aria-describedby={fieldErr.email ? 'su-email-err' : undefined}
+                  />
+                  {fieldErr.email && <p id="su-email-err" className="mt-1.5 text-[13px] text-red-600">{fieldErr.email}</p>}
+                </div>
+                <div>
+                  <label htmlFor="su-pw" className="label">Password</label>
+                  <input
+                    id="su-pw"
+                    type="password"
+                    autoComplete="new-password"
+                    className={cx('input mt-1.5 h-11 text-[15px]', fieldErr.pw && 'input-error')}
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                    aria-invalid={!!fieldErr.pw}
+                    aria-describedby="su-pw-hint"
+                  />
+                  <p id="su-pw-hint" className={cx('mt-1.5 text-[13px]', fieldErr.pw ? 'text-red-600' : 'text-sand-500')}>{fieldErr.pw ?? 'At least 8 characters.'}</p>
+                </div>
+              </>
+            )}
             <div>
               <label htmlFor="su-co" className="label">Company <span className="font-normal normal-case tracking-normal text-sand-500">(optional)</span></label>
               <input id="su-co" autoComplete="organization" className="input mt-1.5 h-11 text-[15px]" value={company} onChange={(e) => setCompany(e.target.value)} />
@@ -139,19 +218,28 @@ export default function Start() {
             </fieldset>
           </div>
 
-          <button type="submit" className="press mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-ember-700 text-[15px] font-semibold text-white hover:bg-ember-800">
+          {formErr && (
+            <p role="alert" className="mt-6 rounded-[2px] bg-red-50 px-3 py-2.5 text-[13.5px] text-red-700">
+              {formErr}{' '}
+              {/already has an account/.test(formErr) && <Link to="/signin" className="font-semibold underline">Sign in</Link>}
+            </p>
+          )}
+          <button type="submit" disabled={busy} className="press mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-ember-700 text-[15px] font-semibold text-white hover:bg-ember-800 disabled:opacity-70">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {isTrial ? `Start my ${plan.name} trial` : 'Open the sample deal'} <ArrowRight className="h-4 w-4" />
           </button>
           <p className="mt-3 text-center text-[13px] text-sand-600">
-            No card needed. Cancel anytime.{' '}
+            No card needed. By continuing you agree to the <Link to="/terms" className="underline underline-offset-4">Terms</Link> and{' '}
+            <Link to="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.{' '}
             <Link to="/pricing" className="hidden font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 lg:inline">
               Change plan
             </Link>
           </p>
           <p className="mt-4 text-center text-[13px] text-sand-600">
-            Already set up? <Link to="/deals" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Go to your deals</Link>
+            Already have an account? <Link to="/signin" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Sign in</Link>
           </p>
         </form>
+        )}
       </main>
     </div>
   );

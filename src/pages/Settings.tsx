@@ -5,9 +5,10 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import { ScorePill } from '../components/spar/bits';
 import { Avatar, Badge, Button, Field, IconButton, Menu, Modal, Segmented, Toggle, cx } from '../components/ui';
 import { BUZZWORDS } from '../data/lexicon';
-import { INVOICES, type Member } from '../data/seed';
-import { PLANS, TRIAL_DAYS, planById } from '../data/pricing';
-import { useOnboarding } from '../store/onboarding';
+import { type Member } from '../data/seed';
+import { PLANS, TRIAL_DAYS, planById, priceFor, type Billing } from '../data/pricing';
+import { BillingToggle } from '../components/marketing/Plans';
+import { openPortal, planSummary, startCheckout, usageThisMonth, useCloud } from '../lib/cloud';
 import { relativeTime } from '../logic/format';
 import { COMPONENT_KEYS, COMPONENT_LABELS, DEFAULT_WEIGHTS, scoreSnapshot } from '../logic/scoring';
 import type { PressureMode, Weights } from '../logic/types';
@@ -595,195 +596,136 @@ function NotificationsTab() {
 
 // ─── Billing ───────────────────────────────────────────────────────────────
 
+const RUN_LIMIT: Record<string, number> = { free: 0, pmm: 200, team: 1000 };
+
 function BillingTab() {
-  const members = useApp((s) => s.members);
-  const reports = useApp((s) => s.reports);
-  const customCount = useApp((s) => s.personas.filter((p) => p.custom).length);
-  const [plansOpen, setPlansOpen] = useState(false);
-  const [invoice, setInvoice] = useState<(typeof INVOICES)[number] | null>(null);
-  const seats = members.length;
-  const signup = useOnboarding((s) => s.signup);
-  const trialPlan = planById(signup?.plan);
-  const daysLeft =
-    trialPlan?.trial && signup?.startedAt ? Math.max(0, TRIAL_DAYS - Math.floor((Date.now() - new Date(signup.startedAt).getTime()) / 86_400_000)) : null;
   const nav = useNavigate();
-  const usage = [
-    { label: 'Committee runs this month', used: 212, limit: 1000 },
-    { label: 'Seats', used: seats, limit: 10 },
-    { label: 'Custom personas', used: customCount, limit: 10 },
-  ];
+  const { session, account } = useCloud();
+  const [billing, setBilling] = useState<Billing>('annual');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [runs, setRuns] = useState<number | null>(null);
+  useEffect(() => {
+    if (account) usageThisMonth().then(setRuns).catch(() => setRuns(null));
+  }, [account]);
+
+  if (!session || !account) {
+    return (
+      <Section title="Plan and billing">
+        <p className="max-w-prose text-[14px] leading-relaxed text-sand-700">
+          You’re exploring the sample workspace without an account. Start a {TRIAL_DAYS}-day trial to run the committee on your own pages and keep your deals in an account. No card needed for the trial.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => nav('/start?plan=pmm')}>Start free trial</Button>
+          <Button onClick={() => nav('/signin?next=/settings/billing')}>Sign in</Button>
+        </div>
+      </Section>
+    );
+  }
+
+  const plan = planById(account.plan);
+  const effective = planById(account.effective) ?? planById('free')!;
+  const shown = account.trialExpired || account.status === 'canceled' ? effective : plan ?? effective;
+  const summary = planSummary(account, (id) => planById(id)?.name ?? id);
+  const subscribed = account.hasBilling && ['active', 'past_due', 'trialing'].includes(account.status);
+  const limit = RUN_LIMIT[account.effective] ?? 0;
+  const statusBadge =
+    account.status === 'trialing' && !account.trialExpired
+      ? { tone: 'amber' as const, label: 'Trial' }
+      : account.status === 'active'
+        ? { tone: 'green' as const, label: 'Active' }
+        : account.status === 'past_due'
+          ? { tone: 'red' as const, label: 'Payment failed' }
+          : { tone: 'neutral' as const, label: 'Free' };
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    setErr(null);
+    try {
+      await fn();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Billing is unavailable right now. Try again in a minute.');
+      setBusy(null);
+    }
+  };
+
   return (
     <>
-      {trialPlan && daysLeft !== null && (
-        <section className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-[2px] border border-canary-400 bg-canary-100 px-5 py-4">
-          <div>
-            <p className="display text-[18px] font-bold text-ember-900">
-              Your {trialPlan.name} trial: {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left
-            </p>
-            <p className="mt-0.5 text-[13.5px] text-sand-800">Nothing is charged automatically. The plan and invoices below belong to the Northbeam sample workspace.</p>
-          </div>
-          <Button onClick={() => nav('/pricing')}>Choose a plan</Button>
-        </section>
-      )}
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 bg-ember-800 px-6 py-5 text-sand-50">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ember-400">Current plan</p>
-            <p className="display mt-1 text-2xl font-semibold">Team</p>
-            <p className="text-sm text-sand-300">Up to 10 seats · billed monthly · renews Oct 1, 2026</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ember-300">Current plan</p>
+            <p className="display mt-1 flex items-center gap-2 text-2xl font-semibold">
+              {shown.name} <Badge tone={statusBadge.tone}>{statusBadge.label}</Badge>
+            </p>
+            <p className="text-sm text-sand-200">
+              {subscribed && plan?.price
+                ? `$${priceFor(plan, account.billing)} ${plan.unit}${account.billing === 'annual' ? ', billed yearly' : ''}`
+                : account.status === 'trialing' && !account.trialExpired
+                  ? `Trial ends ${new Date(account.trialEndsAt ?? '').toLocaleDateString()}. No card on file, so nothing is charged.`
+                  : 'Free for as long as you like.'}
+            </p>
           </div>
-          <div className="text-right">
-            <p className="display text-3xl font-semibold">$149</p>
-            <p className="text-xs text-sand-400">per month, {seats} seats in use</p>
+          {account.hasBilling && (
+            <Button icon={<CreditCard className="h-4 w-4" />} disabled={busy !== null} onClick={() => run('portal', openPortal)}>
+              {busy === 'portal' ? 'Opening…' : 'Manage billing'}
+            </Button>
+          )}
+        </div>
+        <div className="px-6 py-5">
+          {summary && <p className={cx('mb-4 text-[13.5px]', summary.tone === 'warn' ? 'text-amber-800' : 'text-sand-700')}>{summary.text}</p>}
+          <div className="flex items-center justify-between text-[13px]">
+            <span className="text-sand-600">Committee runs this month</span>
+            <span className="font-semibold tabular-nums">
+              {runs ?? '…'} / {limit || 'none on Free'}
+            </span>
           </div>
-        </div>
-        <div className="grid gap-5 px-6 py-5 sm:grid-cols-3">
-          {usage.map((u) => (
-            <div key={u.label}>
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="text-sand-600">{u.label}</span>
-                <span className="font-semibold tabular-nums">
-                  {u.used} / {u.limit}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200">
-                <motion.div className="h-full rounded-full bg-ember-500" initial={{ width: 0 }} animate={{ width: `${Math.min(100, (u.used / u.limit) * 100)}%` }} transition={{ duration: 0.8 }} />
-              </div>
-            </div>
-          ))}
-          <p className="text-xs text-sand-500 sm:col-span-3">Reports and share links are unlimited on Team ({reports.length} created).</p>
-        </div>
-        <div className="flex justify-end gap-2 border-t border-sand-200/80 bg-sand-50/60 px-6 py-3">
-          <Button onClick={() => setPlansOpen(true)}>Compare plans</Button>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200">
+            <motion.div className="h-full rounded-full bg-ember-500" initial={{ width: 0 }} animate={{ width: `${limit ? Math.min(100, ((runs ?? 0) / limit) * 100) : 0}%` }} transition={{ duration: 0.6 }} />
+          </div>
+          {account.hasBilling && <p className="mt-4 text-xs text-sand-500">Card, invoices, plan changes and cancellation are in the billing portal, run by Stripe.</p>}
         </div>
       </section>
 
-      <Section title="Payment method">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="flex h-10 w-14 items-center justify-center rounded-md bg-gradient-to-br from-sand-800 to-sand-950 text-[11px] font-bold italic text-white">VISA</span>
-          <div className="flex-1">
-            <p className="text-sm font-medium">Visa ending in 4242</p>
-            <p className="text-xs text-sand-500">Expires 08/2028 · billing@northbeam.io</p>
+      {!subscribed && (
+        <Section title="Choose a plan">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13.5px] text-sand-700">
+              {account.status === 'trialing' && !account.trialExpired ? 'Pick now and your trial still runs to the end. The first charge comes after.' : 'Secure checkout by Stripe. Cancel anytime.'}
+            </p>
+            <BillingToggle value={billing} onChange={setBilling} />
           </div>
-          <Button icon={<CreditCard className="h-4 w-4" />} onClick={() => toast({ tone: 'info', title: 'Payment details are managed by the workspace owner', body: 'We’ve let Maya Chen know you asked for a change.' })}>
-            Update
-          </Button>
-        </div>
-      </Section>
-
-      <Section title="Invoices">
-        <table className="-mx-6 w-[calc(100%+3rem)] text-sm">
-          <thead>
-            <tr className="border-y border-sand-200/80 bg-sand-50/70 text-left text-[11.5px] font-semibold uppercase tracking-wide text-sand-500">
-              <th className="px-6 py-2.5">Invoice</th>
-              <th className="px-3 py-2.5">Date</th>
-              <th className="px-3 py-2.5">Seats</th>
-              <th className="px-3 py-2.5">Amount</th>
-              <th className="px-3 py-2.5">Status</th>
-              <th className="px-6 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {INVOICES.map((inv) => (
-              <tr key={inv.id} className="border-b border-sand-100 last:border-0">
-                <td className="px-6 py-3 font-mono text-[12.5px]">{inv.id}</td>
-                <td className="px-3 py-3 text-sand-600">{new Date(inv.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
-                <td className="px-3 py-3 text-sand-600">{inv.seats}</td>
-                <td className="px-3 py-3 font-medium tabular-nums">${inv.amount.toFixed(2)}</td>
-                <td className="px-3 py-3">
-                  <Badge tone="green">{inv.status}</Badge>
-                </td>
-                <td className="px-6 py-3 text-right">
-                  <button onClick={() => setInvoice(inv)} className="text-[13px] font-medium text-ember-600 hover:text-ember-700">
-                    View
-                  </button>
-                </td>
-              </tr>
+          <div className="grid gap-3 md:grid-cols-2">
+            {PLANS.filter((p) => p.trial).map((p) => (
+              <div key={p.id} className={cx('flex flex-col rounded-[3px] border p-4', p.featured ? 'border-ember-300 bg-canary-50' : 'border-sand-200 bg-white')}>
+                <p className="flex items-baseline justify-between">
+                  <span className="font-semibold">{p.name}</span>
+                  <span className="display text-xl font-semibold">
+                    ${priceFor(p, billing)} <span className="text-xs font-normal text-sand-500">{p.unit}</span>
+                  </span>
+                </p>
+                <p className="mt-2 text-[13px] font-medium text-ember-800">{p.runs}</p>
+                <ul className="mt-2 flex-1 space-y-1.5 text-[13px] text-sand-700">
+                  {p.features.slice(0, 3).map((f) => (
+                    <li key={f} className="flex gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <Button className="mt-4" variant={p.featured ? 'primary' : 'secondary'} disabled={busy !== null} onClick={() => run(p.id, () => startCheckout(p.id, billing))}>
+                  {busy === p.id ? 'Opening checkout…' : `Choose ${p.name}`}
+                </Button>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </Section>
-
-      <Modal open={plansOpen} onClose={() => setPlansOpen(false)} title="Plans" width="max-w-3xl">
-        <div className="grid gap-3 pb-3 md:grid-cols-2">
-          {PLANS.map((pl) => ({
-            name: pl.name,
-            price: pl.price === null ? 'Custom' : `$${pl.price}`,
-            note: pl.unit,
-            features: [pl.runs, ...pl.features.slice(0, 2)],
-            current: pl.id === 'team',
-            sales: pl.price === null,
-          })).map((p) => (
-            <div key={p.name} className={cx('flex flex-col rounded-[3px] border p-4', p.current ? 'border-ember-300 bg-ember-50/40 ring-2 ring-ember-100' : 'border-sand-200 bg-white')}>
-              <p className="flex items-center justify-between font-semibold">
-                {p.name} {p.current && <Badge tone="ember">Current</Badge>}
-              </p>
-              <p className="display mt-2 text-2xl font-semibold">{p.price}</p>
-              <p className="text-xs text-sand-500">{p.note}</p>
-              <ul className="mt-3 flex-1 space-y-1.5 text-[13px] text-sand-700">
-                {p.features.map((f) => (
-                  <li key={f} className="flex gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <Button
-                className="mt-4"
-                variant={p.current ? 'secondary' : p.sales ? 'primary' : 'ghost'}
-                disabled={p.current}
-                onClick={() => {
-                  setPlansOpen(false);
-                  toast(
-                    p.sales
-                      ? { tone: 'success', title: 'Request sent to sales', body: 'Someone will reach out to aviv@northbeam.io within one business day.' }
-                      : { tone: 'info', title: 'Plan changes need the workspace owner', body: 'Maya Chen has been notified.' },
-                  );
-                }}
-              >
-                {p.current ? 'Your plan' : p.sales ? 'Talk to us' : `Switch to ${p.name}`}
-              </Button>
-            </div>
-          ))}
-        </div>
-      </Modal>
-
-      <Modal
-        open={!!invoice}
-        onClose={() => setInvoice(null)}
-        title={invoice ? `Invoice ${invoice.id}` : ''}
-        footer={
-          <Button variant="primary" onClick={() => window.print()}>
-            Print invoice
-          </Button>
-        }
-      >
-        {invoice && (
-          <div className="space-y-3 pb-2 text-sm">
-            <div className="flex justify-between text-sand-600">
-              <span>Billed to</span>
-              <span className="text-right text-sand-900">Northbeam · billing@northbeam.io</span>
-            </div>
-            <div className="flex justify-between text-sand-600">
-              <span>Date</span>
-              <span className="text-sand-900">{new Date(invoice.date).toLocaleDateString('en-US', { dateStyle: 'long' })}</span>
-            </div>
-            <div className="rounded-[3px] border border-sand-200">
-              <div className="flex justify-between border-b border-sand-200 px-3 py-2">
-                <span>
-                  Foil Team × {invoice.seats} seats
-                </span>
-                <span className="tabular-nums">${invoice.amount.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between px-3 py-2 font-semibold">
-                <span>Total paid</span>
-                <span className="tabular-nums">${invoice.amount.toFixed(2)}</span>
-              </div>
-            </div>
-            <p className="text-xs text-sand-500">Paid with Visa ending in 4242.</p>
           </div>
-        )}
-      </Modal>
+        </Section>
+      )}
+      {err && (
+        <p role="alert" className="mt-4 rounded-[2px] bg-red-50 px-3 py-2.5 text-[13.5px] text-red-700">
+          {err}
+        </p>
+      )}
     </>
   );
 }

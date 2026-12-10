@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '../Logo';
 import { cx } from '../ui';
+import { useCloud } from '../../lib/cloud';
 
 const CREDIT = 'https://avivbraun.com/?utm_source=foil&utm_medium=app&utm_campaign=portfolio&utm_content=site_footer';
 const LINKS = [
@@ -43,6 +44,8 @@ export function SecondaryLink({ to, children, className }: { to: string; childre
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const signedIn = useCloud((s) => !!s.session);
+  const acct = signedIn ? { to: '/deals', label: 'Open your deals' } : { to: '/signin', label: 'Sign in' };
   return (
     <header className="sticky top-0 z-30 border-b-2 border-ember-700 bg-white">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-8">
@@ -57,8 +60,8 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
-          <Link to="/deals" className="rounded-[3px] px-3 py-2 text-[14px] font-medium text-ember-800 hover:bg-ember-50">
-            Sign in
+          <Link to={acct.to} className="rounded-[3px] px-3 py-2 text-[14px] font-medium text-ember-800 hover:bg-ember-50">
+            {acct.label}
           </Link>
           <PrimaryLink to="/start?plan=pmm" className="h-10 px-4 text-[14px]">
             Start free trial
@@ -81,8 +84,8 @@ export function SiteHeader() {
             </Link>
           ))}
           <div className="mt-4 flex gap-2">
-            <SecondaryLink to="/deals" className="flex-1">
-              Sign in
+            <SecondaryLink to={acct.to} className="flex-1">
+              {acct.label}
             </SecondaryLink>
             <PrimaryLink to="/start?plan=pmm" className="flex-1">
               Start free trial
@@ -128,6 +131,11 @@ export function SiteFooter() {
             Aviv Braun
           </a>
           . Simulated committees are a rehearsal, not a forecast.
+          <span className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+            <Link className="hover:text-white" to="/terms">Terms</Link>
+            <Link className="hover:text-white" to="/privacy">Privacy</Link>
+            <a className="hover:text-white" href="mailto:hello@avivbraun.com">Contact</a>
+          </span>
         </p>
       </div>
     </footer>
