@@ -1,10 +1,12 @@
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BillingToggle, PlanGrid } from '../components/marketing/Plans';
 import { PrimaryLink, SecondaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { RoutingSlip, type SlipState } from '../components/slip/RoutingSlip';
 import { Stamp } from '../components/slip/Stamp';
 import { AB, BASELINE, JUDGE, RELIABILITY, TOTALS, VENDORS, fmtP, pct } from '../data/committee';
+import { TRIAL_DAYS, type Billing } from '../data/pricing';
 
 const STEPS = [
   { n: 1, t: 'Freeze', d: 'Each vendor page is captured once and fingerprinted, so every run reads identical text and an edit is a controlled change.' },
@@ -29,6 +31,14 @@ const FAQ = [
     a: 'Public pages you point it at: pricing, product, security, integrations. Agents read text excerpts, not full sites, and the snapshot is frozen so re-runs compare like for like.',
   },
   {
+    q: 'What happens when my trial ends?',
+    a: `Nothing is charged automatically. After ${TRIAL_DAYS} days you choose a plan or carry on with Desk copy, and your deals, snapshots and runs stay where they are.`,
+  },
+  {
+    q: 'Do I need to connect anything?',
+    a: 'No. Paste the public URLs of your page and your competitors’ pages. There is no CRM, tracking script or integration to install.',
+  },
+  {
     q: 'What does “no decision” mean on the slip?',
     a: 'The committee walked away from every vendor. Synthetic buyers tend to be agreeable, so Foil makes walking away a real option. On the Berlin deal, all 20 committees did exactly that.',
   },
@@ -36,6 +46,7 @@ const FAQ = [
 
 export default function Landing() {
   const [slip, setSlip] = useState<SlipState>('before');
+  const [billing, setBilling] = useState<Billing>('monthly');
   const touched = useRef(false);
 
   // Flip the slip once on arrival so the stamps show what an edit does; never after the visitor touches it.
@@ -71,18 +82,74 @@ export default function Landing() {
               Foil routes your page past a simulated buying committee. Security, the champion, the technical evaluator, procurement and the economic buyer each stamp it, quote the line that decided it, and show you which edit moves them.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <PrimaryLink to="/start">
-                Start free <ArrowRight className="h-4 w-4" />
+              <PrimaryLink to="/start?plan=pmm">
+                Start free trial <ArrowRight className="h-4 w-4" />
               </PrimaryLink>
-              <SecondaryLink to="/deals/berlin">Open the sample deal</SecondaryLink>
+              <SecondaryLink to="/tour">Take the 2-minute tour</SecondaryLink>
             </div>
-            <p className="mt-5 text-[13.5px] text-sand-600">No card. The sample deal is open the moment you sign up.</p>
+            <p className="mt-5 text-[13.5px] text-sand-600">
+              {TRIAL_DAYS} days free, no card. Or{' '}
+              <Link to="/deals/berlin" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">
+                open the sample deal
+              </Link>{' '}
+              without signing up.
+            </p>
           </div>
           <div
             onPointerDown={() => (touched.current = true)}
             onKeyDown={() => (touched.current = true)}
           >
             <RoutingSlip state={slip} onStateChange={(s) => { touched.current = true; setSlip(s); }} />
+          </div>
+        </section>
+
+        {/* What the numbers rest on */}
+        <section aria-label="The published experiment" className="border-t-2 border-ember-700 bg-white">
+          <dl className="mx-auto grid max-w-6xl grid-cols-2 px-5 sm:px-8 lg:grid-cols-4">
+            {[
+              { k: String(TOTALS.committeeRuns), v: 'committee runs in the published experiment' },
+              { k: String(TOTALS.agentCalls), v: 'agent calls, every one logged' },
+              { k: pct(JUDGE.gemini.agreement), v: `agreement with a PMM’s answer key, κ ${JUDGE.gemini.kappa.toFixed(2)}` },
+              { k: pct(gem.quotes.p), v: 'of quotes found verbatim on the page' },
+            ].map((r, i) => (
+              <div key={r.v} className={'py-6 ' + (i % 2 === 1 ? 'border-l border-ember-200 pl-5 ' : 'pr-5 ') + (i >= 2 ? 'border-t border-ember-200 lg:border-t-0 ' : '') + (i === 2 ? 'lg:border-l lg:pl-5' : '')}>
+                <dt className="typed text-[30px] font-bold leading-none text-ember-900">{r.k}</dt>
+                <dd className="mt-2 text-[13.5px] leading-snug text-sand-600">{r.v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {/* Status quo */}
+        <section className="border-t border-ember-200 bg-[#f6f7fa]">
+          <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,400px)_1fr]">
+            <div>
+              <h2 className="display text-[32px] font-bold leading-tight text-ember-900 sm:text-[38px]">Today you find out on the loss report.</h2>
+              <p className="mt-5 text-[16.5px] leading-relaxed text-sand-700">
+                The page ships after a polite internal review. Three months later a deal goes dark, and the win-loss call says security never found what it needed. By then the
+                quarter is gone.
+              </p>
+            </div>
+            <div className="grid gap-px overflow-hidden rounded-[2px] border border-ember-700 bg-ember-700 sm:grid-cols-2">
+              <div className="bg-white p-6">
+                <p className="form-title text-[13px] text-sand-600">The usual way</p>
+                <ul className="mt-4 space-y-3 text-[15px] leading-relaxed text-sand-700">
+                  <li>Colleagues review the copy and agree with it</li>
+                  <li>Objections arrive from real buyers, one lost deal at a time</li>
+                  <li>Win-loss interviews months after the decision</li>
+                  <li>“Security didn’t like it”, with no line to fix</li>
+                </ul>
+              </div>
+              <div className="bg-canary-50 p-6">
+                <p className="form-title text-[13px] text-ember-800">With Foil</p>
+                <ul className="mt-4 space-y-3 text-[15px] leading-relaxed text-sand-900">
+                  <li>Five desks that are allowed to say no, before you publish</li>
+                  <li>Every objection tied to a quote from your page</li>
+                  <li>An edit tested against the same committee before it ships</li>
+                  <li>The exact desk, requirement and sentence to change</li>
+                </ul>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -191,6 +258,31 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* Pricing preview */}
+        <section className="border-t border-ember-200 bg-[#f6f7fa]">
+          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div className="max-w-2xl">
+                <h2 className="display text-[32px] font-bold leading-tight text-ember-900 sm:text-[38px]">Start free. Pay when you route your own pages.</h2>
+                <p className="mt-4 text-[16.5px] leading-relaxed text-sand-700">
+                  Paid plans start with a {TRIAL_DAYS}-day trial and no card. Pay for committee runs, not seats nobody opens.
+                </p>
+              </div>
+              <BillingToggle value={billing} onChange={setBilling} />
+            </div>
+            <div className="mt-10">
+              <PlanGrid billing={billing} />
+            </div>
+            <p className="mt-5 text-[14px] text-sand-600">
+              Questions about runs, seats or cancelling?{' '}
+              <Link to="/pricing" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">
+                See full pricing
+              </Link>
+              .
+            </p>
+          </div>
+        </section>
+
         {/* FAQ */}
         <section className="border-t border-ember-200 bg-white">
           <div className="mx-auto max-w-3xl px-5 py-20 sm:px-8">
@@ -216,9 +308,15 @@ export default function Landing() {
               <h2 className="display text-[30px] font-bold leading-tight text-ember-900">Find the desk that says no before the buyer does.</h2>
               <p className="mt-2 text-[16px] text-sand-800">Start with the Berlin deal, then route your own page.</p>
             </div>
-            <PrimaryLink to="/start">
-              Start free <ArrowRight className="h-4 w-4" />
-            </PrimaryLink>
+            <div>
+              <div className="flex flex-wrap gap-3">
+                <PrimaryLink to="/start?plan=pmm">
+                  Start free trial <ArrowRight className="h-4 w-4" />
+                </PrimaryLink>
+                <SecondaryLink to="/tour">Take the tour</SecondaryLink>
+              </div>
+              <p className="mt-3 text-[13.5px] text-sand-700">{TRIAL_DAYS}-day trial · no card needed · cancel anytime</p>
+            </div>
           </div>
         </section>
       </main>

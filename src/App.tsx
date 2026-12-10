@@ -19,10 +19,11 @@ import SignIn from './pages/SignIn';
 import SparWorkspace from './pages/SparWorkspace';
 import SparsList from './pages/SparsList';
 import Start from './pages/Start';
+import Tour from './pages/Tour';
 import { useOnboarding } from './store/onboarding';
 import { useUI } from './store/ui';
 
-const PUBLIC = [/^\/$/, /^\/pricing/, /^\/start/, /^\/share\//, /^\/signin/, /^\/label/, /^\/lab/];
+const PUBLIC = [/^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share\//, /^\/signin/, /^\/label/, /^\/lab/];
 
 export default function App() {
   const { pathname, hash } = useLocation();
@@ -47,6 +48,7 @@ export default function App() {
         <Route index element={<Landing />} />
         <Route path="pricing" element={<Pricing />} />
         <Route path="start" element={<Start />} />
+        <Route path="tour" element={<Tour />} />
         <Route element={<AppShell />}>
           <Route path="deals" element={<DealsList />} />
           <Route path="deals/new" element={<NewDeal />} />

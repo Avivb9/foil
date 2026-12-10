@@ -6,6 +6,8 @@ import { ScorePill } from '../components/spar/bits';
 import { Avatar, Badge, Button, Field, IconButton, Menu, Modal, Segmented, Toggle, cx } from '../components/ui';
 import { BUZZWORDS } from '../data/lexicon';
 import { INVOICES, type Member } from '../data/seed';
+import { PLANS, TRIAL_DAYS, planById } from '../data/pricing';
+import { useOnboarding } from '../store/onboarding';
 import { relativeTime } from '../logic/format';
 import { COMPONENT_KEYS, COMPONENT_LABELS, DEFAULT_WEIGHTS, scoreSnapshot } from '../logic/scoring';
 import type { PressureMode, Weights } from '../logic/types';
@@ -600,23 +602,39 @@ function BillingTab() {
   const [plansOpen, setPlansOpen] = useState(false);
   const [invoice, setInvoice] = useState<(typeof INVOICES)[number] | null>(null);
   const seats = members.length;
+  const signup = useOnboarding((s) => s.signup);
+  const trialPlan = planById(signup?.plan);
+  const daysLeft =
+    trialPlan?.trial && signup?.startedAt ? Math.max(0, TRIAL_DAYS - Math.floor((Date.now() - new Date(signup.startedAt).getTime()) / 86_400_000)) : null;
+  const nav = useNavigate();
   const usage = [
-    { label: 'Spar runs this month', used: 38, limit: 100 },
+    { label: 'Committee runs this month', used: 212, limit: 1000 },
     { label: 'Seats', used: seats, limit: 10 },
     { label: 'Custom personas', used: customCount, limit: 10 },
   ];
   return (
     <>
+      {trialPlan && daysLeft !== null && (
+        <section className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-[2px] border border-canary-400 bg-canary-100 px-5 py-4">
+          <div>
+            <p className="display text-[18px] font-bold text-ember-900">
+              Your {trialPlan.name} trial: {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left
+            </p>
+            <p className="mt-0.5 text-[13.5px] text-sand-800">Nothing is charged automatically. The plan and invoices below belong to the Northbeam sample workspace.</p>
+          </div>
+          <Button onClick={() => nav('/pricing')}>Choose a plan</Button>
+        </section>
+      )}
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 bg-ember-800 px-6 py-5 text-sand-50">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ember-400">Current plan</p>
             <p className="display mt-1 text-2xl font-semibold">Team</p>
-            <p className="text-sm text-sand-300">$49 per seat / month · billed monthly · renews Oct 1, 2026</p>
+            <p className="text-sm text-sand-300">Up to 10 seats · billed monthly · renews Oct 1, 2026</p>
           </div>
           <div className="text-right">
-            <p className="display text-3xl font-semibold">${seats * 49}</p>
-            <p className="text-xs text-sand-400">per month for {seats} seats</p>
+            <p className="display text-3xl font-semibold">$149</p>
+            <p className="text-xs text-sand-400">per month, {seats} seats in use</p>
           </div>
         </div>
         <div className="grid gap-5 px-6 py-5 sm:grid-cols-3">
@@ -687,12 +705,15 @@ function BillingTab() {
       </Section>
 
       <Modal open={plansOpen} onClose={() => setPlansOpen(false)} title="Plans" width="max-w-3xl">
-        <div className="grid gap-3 pb-3 md:grid-cols-3">
-          {[
-            { name: 'Solo', price: '$0', note: 'For one PMM', features: ['3 spars a month', 'Default five personas', 'Markdown export'] },
-            { name: 'Team', price: '$49', note: 'per seat / month', features: ['100 spar runs a month', 'Custom personas and lenses', 'Share links and PDF', 'Editable scoring weights'], current: true },
-            { name: 'Enterprise', price: 'Custom', note: 'Annual contract', features: ['Unlimited runs', 'SSO and SCIM', 'Custom lens templates', 'Dedicated positioning coach'] },
-          ].map((p) => (
+        <div className="grid gap-3 pb-3 md:grid-cols-2">
+          {PLANS.map((pl) => ({
+            name: pl.name,
+            price: pl.price === null ? 'Custom' : `$${pl.price}`,
+            note: pl.unit,
+            features: [pl.runs, ...pl.features.slice(0, 2)],
+            current: pl.id === 'team',
+            sales: pl.price === null,
+          })).map((p) => (
             <div key={p.name} className={cx('flex flex-col rounded-[3px] border p-4', p.current ? 'border-ember-300 bg-ember-50/40 ring-2 ring-ember-100' : 'border-sand-200 bg-white')}>
               <p className="flex items-center justify-between font-semibold">
                 {p.name} {p.current && <Badge tone="ember">Current</Badge>}
@@ -709,18 +730,18 @@ function BillingTab() {
               </ul>
               <Button
                 className="mt-4"
-                variant={p.current ? 'secondary' : p.name === 'Enterprise' ? 'primary' : 'ghost'}
+                variant={p.current ? 'secondary' : p.sales ? 'primary' : 'ghost'}
                 disabled={p.current}
                 onClick={() => {
                   setPlansOpen(false);
                   toast(
-                    p.name === 'Enterprise'
+                    p.sales
                       ? { tone: 'success', title: 'Request sent to sales', body: 'Someone will reach out to aviv@northbeam.io within one business day.' }
                       : { tone: 'info', title: 'Plan changes need the workspace owner', body: 'Maya Chen has been notified.' },
                   );
                 }}
               >
-                {p.current ? 'Your plan' : p.name === 'Enterprise' ? 'Talk to sales' : 'Switch to Solo'}
+                {p.current ? 'Your plan' : p.sales ? 'Talk to us' : `Switch to ${p.name}`}
               </Button>
             </div>
           ))}

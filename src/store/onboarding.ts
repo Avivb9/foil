@@ -21,6 +21,9 @@ export interface Signup {
   company: string;
   role: string;
   focus: string;
+  /** Plan chosen on /pricing; paid plans start a 14-day trial. */
+  plan?: string;
+  startedAt?: string;
 }
 
 interface OnboardingState {

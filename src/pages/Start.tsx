@@ -1,8 +1,9 @@
 import { ArrowRight } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { cx } from '../components/ui';
+import { TRIAL_DAYS, planById } from '../data/pricing';
 import { useApp } from '../store/app';
 import { useOnboarding } from '../store/onboarding';
 import { useUI } from '../store/ui';
@@ -16,6 +17,12 @@ const FOCUS = [
 
 export default function Start() {
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const plan = planById(params.get('plan')) ?? planById('free')!;
+  const isTrial = !!plan.trial;
+  useEffect(() => {
+    document.title = isTrial ? `Start your ${plan.name} trial | Foil` : 'Start free | Foil';
+  }, [isTrial, plan.name]);
   const setSignup = useOnboarding((s) => s.setSignup);
   const setWelcomed = useOnboarding((s) => s.setWelcomed);
   const setProfile = useApp((s) => s.setProfile);
@@ -33,7 +40,7 @@ export default function Start() {
       setErr('Add your name so the slip knows who routed it.');
       return;
     }
-    setSignup({ name: name.trim(), company: company.trim(), role, focus });
+    setSignup({ name: name.trim(), company: company.trim(), role, focus, plan: plan.id, startedAt: new Date().toISOString() });
     setProfile({ ...profile, name: name.trim(), title: role });
     setWelcomed(false);
     openIntro();
@@ -52,6 +59,16 @@ export default function Start() {
             Sign up and you land in the Berlin sample deal: five desks, three vendors, every stamp backed by a quote you can check.
           </p>
         </div>
+        <div className="max-w-md border-y border-ember-600 py-4">
+          <p className="typed text-[12px] text-ember-200">Your plan</p>
+          <p className="display mt-1 text-[24px] font-bold text-canary-200">
+            {plan.name}
+            {isTrial ? ` · ${TRIAL_DAYS}-day trial` : ''}
+          </p>
+          <p className="mt-1 text-[13.5px] text-ember-100">
+            {isTrial ? `Then $${plan.price} ${plan.unit}, only if you choose to stay. Nothing is charged automatically.` : 'Free for as long as you like.'}
+          </p>
+        </div>
         <p className="text-[13px] text-ember-200">No card. Your workspace stays in this browser until you connect a page.</p>
       </aside>
 
@@ -62,6 +79,13 @@ export default function Start() {
           </Link>
           <h1 className="display text-[30px] font-bold text-ember-900">Open your workspace</h1>
           <p className="mt-2 text-[15px] text-sand-700">Three fields, then the sample deal.</p>
+          <p className="mt-4 flex flex-wrap items-baseline justify-between gap-2 rounded-[2px] border border-dashed border-ember-300 bg-canary-50 px-3 py-2 text-[13.5px] text-sand-800 lg:hidden">
+            <span>
+              <b className="font-semibold">{plan.name}</b>
+              {isTrial ? `, ${TRIAL_DAYS} days free` : ', free'}. No card.
+            </span>
+            <Link to="/pricing" className="font-semibold text-ember-700 underline underline-offset-4">Change</Link>
+          </p>
 
           <div className="mt-8 space-y-5">
             <div>
@@ -116,8 +140,14 @@ export default function Start() {
           </div>
 
           <button type="submit" className="press mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-ember-700 text-[15px] font-semibold text-white hover:bg-ember-800">
-            Open the sample deal <ArrowRight className="h-4 w-4" />
+            {isTrial ? `Start my ${plan.name} trial` : 'Open the sample deal'} <ArrowRight className="h-4 w-4" />
           </button>
+          <p className="mt-3 text-center text-[13px] text-sand-600">
+            No card needed. Cancel anytime.{' '}
+            <Link to="/pricing" className="hidden font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 lg:inline">
+              Change plan
+            </Link>
+          </p>
           <p className="mt-4 text-center text-[13px] text-sand-600">
             Already set up? <Link to="/deals" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Go to your deals</Link>
           </p>

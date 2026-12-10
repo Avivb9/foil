@@ -1,10 +1,15 @@
-import { Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PrimaryLink, SecondaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
-import { cx } from '../components/ui';
-import { PLANS, SHOW_PLACEHOLDER_NOTICE } from '../data/pricing';
+import { BillingToggle, PlanGrid } from '../components/marketing/Plans';
+import { SiteFooter, SiteHeader } from '../components/marketing/Site';
+import { BILLING_FAQ, SHOW_PLACEHOLDER_NOTICE, TRIAL_DAYS, type Billing } from '../data/pricing';
 
 export default function Pricing() {
+  const [billing, setBilling] = useState<Billing>('monthly');
+  useEffect(() => {
+    document.title = 'Pricing | Foil';
+    window.scrollTo({ top: 0 });
+  }, []);
   return (
     <div className="min-h-screen bg-[#f6f7fa]">
       <SiteHeader />
@@ -12,7 +17,7 @@ export default function Pricing() {
         <div className="max-w-2xl">
           <h1 className="display text-[40px] font-extrabold leading-tight text-ember-900 sm:text-[48px]">Pay for committee runs, not seats you forget.</h1>
           <p className="mt-4 text-[17px] leading-relaxed text-sand-700">
-            Every plan starts free with the Berlin sample deal and the positioning spar. Upgrade when you want to route your own pages.
+            Try Solo PMM or Team free for {TRIAL_DAYS} days, no card needed. Every plan includes the Berlin sample deal and the positioning spar.
           </p>
         </div>
 
@@ -23,57 +28,57 @@ export default function Pricing() {
           </p>
         )}
 
-        <div className="mt-10 grid gap-px overflow-hidden rounded-[2px] border border-ember-700 bg-ember-700 md:grid-cols-2 lg:grid-cols-4">
-          {PLANS.map((p) => (
-            <section key={p.id} aria-labelledby={`plan-${p.id}`} className={cx('flex flex-col p-6', p.featured ? 'bg-canary-50' : 'bg-white')}>
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 id={`plan-${p.id}`} className="form-title text-[15px] text-ember-800">{p.name}</h2>
-                {p.featured && <span className="typed text-[12px] text-ember-700">Best place to start</span>}
-              </div>
-              <p className="mt-2 min-h-[2.75rem] text-[14px] leading-snug text-sand-700">{p.blurb}</p>
-              <p className="mt-5 flex items-baseline gap-2">
-                <span className="typed text-[40px] font-bold leading-none text-sand-900">{p.price === null ? 'Custom' : `$${p.price}`}</span>
-                <span className="text-[13px] text-sand-600">{p.unit}</span>
-              </p>
-              <p className="mt-3 border-y border-dashed border-ember-300 py-2 text-[13px] font-medium text-ember-800">{p.runs}</p>
-              <ul className="mt-4 flex-1 space-y-2.5">
-                {p.features.map((f) => (
-                  <li key={f} className="flex gap-2.5 text-[14px] leading-snug text-sand-800">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-stamp-green" aria-hidden />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6">
-                {p.price === null ? (
-                  <a href="https://avivbraun.com/?utm_source=foil&utm_medium=app&utm_campaign=portfolio&utm_content=pricing_agency" className="press inline-flex h-11 w-full items-center justify-center rounded-[3px] border border-ember-700 bg-white text-[15px] font-semibold text-ember-700 hover:bg-ember-50">
-                    {p.cta}
-                  </a>
-                ) : p.featured ? (
-                  <PrimaryLink to="/start" className="w-full">{p.cta}</PrimaryLink>
-                ) : (
-                  <SecondaryLink to="/start" className="w-full">{p.cta}</SecondaryLink>
-                )}
-              </div>
-            </section>
-          ))}
+        <div className="mt-8">
+          <BillingToggle value={billing} onChange={setBilling} />
         </div>
+        <div className="mt-6">
+          <PlanGrid billing={billing} />
+        </div>
+        <p className="mt-4 text-[13.5px] text-sand-600">Prices in US dollars, excluding tax. Yearly billing charges ten months for twelve.</p>
 
-        <div className="mt-14 grid gap-8 md:grid-cols-3">
-          {[
-            { q: 'What is a committee run?', a: 'One simulated committee reading every vendor page in a deal once: five desks, every requirement, every quote checked. A clear result usually takes about 20 runs per version of the page.' },
-            { q: 'Can I bring my own model keys?', a: 'On Agency. The published experiment ran on free model tiers, so the cost per run is mostly the time it takes, not the tokens.' },
-            { q: 'What happens to my pages?', a: 'Foil stores a frozen text snapshot of each page so re-runs compare like for like. Delete a deal and its snapshots go with it.' },
-          ].map((f) => (
-            <div key={f.q}>
-              <h3 className="text-[16px] font-bold text-sand-900">{f.q}</h3>
-              <p className="mt-2 text-[14.5px] leading-relaxed text-sand-700">{f.a}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-12 text-[14px] text-sand-600">
-          Not sure yet? <Link to="/deals/berlin" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Open the sample deal</Link> first.
-        </p>
+        <section className="mt-16">
+          <h2 className="display text-[28px] font-bold text-ember-900">Which plan fits?</h2>
+          <div className="mt-6 grid gap-px overflow-hidden rounded-[2px] border border-ember-200 bg-ember-200 md:grid-cols-3">
+            {[
+              { q: 'You own the pages for one product.', a: 'Solo PMM. Three live deals covers your main competitors and one launch page.' },
+              { q: 'Sales keeps asking why deals stall.', a: 'Team. Five seats so sales and product read the same slip and the same quotes.' },
+              { q: 'You want to see how it thinks first.', a: 'Desk copy. The Berlin deal is fully open, every stamp and every quote.' },
+            ].map((f) => (
+              <div key={f.q} className="bg-white p-6">
+                <h3 className="text-[16px] font-bold leading-snug text-sand-900">{f.q}</h3>
+                <p className="mt-2 text-[14.5px] leading-relaxed text-sand-700">{f.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-16 grid gap-10 lg:grid-cols-[minmax(0,320px)_1fr]">
+          <div>
+            <h2 className="display text-[28px] font-bold text-ember-900">Billing questions</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-sand-700">
+              Not sure yet?{' '}
+              <Link to="/tour" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">
+                Take the two-minute tour
+              </Link>{' '}
+              or{' '}
+              <Link to="/deals/berlin" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">
+                open the sample deal
+              </Link>
+              .
+            </p>
+          </div>
+          <div className="divide-y divide-ember-200 border-y border-ember-200">
+            {BILLING_FAQ.map((f) => (
+              <details key={f.q} className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold text-sand-900">
+                  {f.q}
+                  <span aria-hidden className="typed text-[18px] text-ember-600 transition-transform duration-200 group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-[15px] leading-relaxed text-sand-700">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>

@@ -6,6 +6,7 @@ import { cx } from '../ui';
 
 const CREDIT = 'https://avivbraun.com/?utm_source=foil&utm_medium=app&utm_campaign=portfolio&utm_content=site_footer';
 const LINKS = [
+  { to: '/tour', label: 'Tour' },
   { to: '/#how', label: 'How it works' },
   { to: '/#evidence', label: 'Evidence' },
   { to: '/pricing', label: 'Pricing' },
@@ -59,8 +60,8 @@ export function SiteHeader() {
           <Link to="/deals" className="rounded-[3px] px-3 py-2 text-[14px] font-medium text-ember-800 hover:bg-ember-50">
             Sign in
           </Link>
-          <PrimaryLink to="/start" className="h-10 px-4 text-[14px]">
-            Start free
+          <PrimaryLink to="/start?plan=pmm" className="h-10 px-4 text-[14px]">
+            Start free trial
           </PrimaryLink>
         </div>
         <button
@@ -83,8 +84,8 @@ export function SiteHeader() {
             <SecondaryLink to="/deals" className="flex-1">
               Sign in
             </SecondaryLink>
-            <PrimaryLink to="/start" className="flex-1">
-              Start free
+            <PrimaryLink to="/start?plan=pmm" className="flex-1">
+              Start free trial
             </PrimaryLink>
           </div>
         </nav>
@@ -106,6 +107,7 @@ export function SiteFooter() {
         <div>
           <p className="form-title text-[12px] text-white">Product</p>
           <ul className="mt-3 space-y-2 text-[14px]">
+            <li><Link className="hover:text-white" to="/tour">Product tour</Link></li>
             <li><Link className="hover:text-white" to="/deals/berlin">Sample deal</Link></li>
             <li><Link className="hover:text-white" to="/spars">Positioning spar</Link></li>
             <li><Link className="hover:text-white" to="/pricing">Pricing</Link></li>
