@@ -37,7 +37,7 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
   return (
     <article className="space-y-6">
       <header className="card overflow-hidden">
-        <div className="grain border-b border-sand-200/80 bg-sand-900 px-6 py-6 text-sand-50 sm:px-8">
+        <div className="border-b border-ember-200/80 bg-ember-900 px-6 py-6 text-sand-50 sm:px-8">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ember-400">Positioning report</p>
           <h1 className="display mt-2 text-[30px] font-semibold leading-tight">{report.title}</h1>
           <p className="mt-2 text-sm text-sand-300">

@@ -608,7 +608,7 @@ function BillingTab() {
   return (
     <>
       <section className="card overflow-hidden">
-        <div className="grain flex flex-wrap items-center justify-between gap-4 bg-sand-900 px-6 py-5 text-sand-50">
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-ember-800 px-6 py-5 text-sand-50">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ember-400">Current plan</p>
             <p className="display mt-1 text-2xl font-semibold">Team</p>

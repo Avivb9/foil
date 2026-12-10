@@ -11,7 +11,7 @@ export default function SignIn() {
   const workspace = useApp((s) => s.workspaceName);
   const nav = useNavigate();
   return (
-    <div className="grain flex min-h-screen items-center justify-center bg-[#f8f9fb] p-6">
+    <div className="flex min-h-screen items-center justify-center bg-[#f6f7fa] p-6">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="card w-full max-w-sm p-8 text-center">
         <Logo className="justify-center" />
         <h1 className="display mt-8 text-2xl font-semibold">You’re signed out</h1>
