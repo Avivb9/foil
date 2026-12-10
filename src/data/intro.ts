@@ -1,40 +1,40 @@
-// All copy for the intro overlay lives here.
+// All copy for the product tour (/tour) lives here.
 
 export const INTRO = {
   title: 'Foil',
-  tagline: 'Attack your positioning before the market does.',
+  tagline: 'See who blocks the deal, and which sentence changes their mind.',
 
   what: {
     heading: 'What Foil does',
-    body: 'Foil pressure-tests product positioning. Enter your positioning and five buyer-side personas (a CFO, a competitor’s AE, a technical buyer, an SDR and an industry analyst) challenge it the way the market will. Foil scores every component, explains the weak spots and rewrites the statement.',
+    body: 'Foil routes your web pages past a simulated B2B buying committee. Security, the champion, the technical evaluator, procurement and the economic buyer each read your page and your competitors’ pages, rule on every requirement they own, and quote the line that decided it. Foil checks every quote against the page, computes the decision in code, and shows you which edit moves which desk.',
   },
 
   who: {
     heading: 'Who it’s for',
-    body: 'Product marketers, founders and product leaders about to launch or reposition.',
+    body: 'Product marketers, founders and product leaders who own a pricing, product or security page that has to survive a buying committee.',
   },
 
   problem: {
     heading: 'The problem',
-    body: 'Most positioning dies on the first sales call because nobody attacked it beforehand. Internal reviews are too polite, and market feedback arrives too late.',
+    body: 'Deals stall on a sentence nobody tested. Internal reviews are too polite, and the real objection arrives months later on a win-loss call, with no line to fix.',
   },
 
   steps: {
     heading: 'How it works',
     items: [
-      'Enter your positioning or load an example.',
-      'Start a spar and hear the objections from five buyer personas.',
-      'Apply the rewrite, re-run the spar and watch your score move.',
+      'Write a deal brief: the buyer, the budget, the status quo and four requirements, each owned by one desk.',
+      'Foil freezes your page and your competitors’ pages, then runs the committee about 20 times so one lucky run can’t decide it.',
+      'Read the routing slip, change one paragraph, run again and see which desk flipped.',
     ],
   },
 
   demo: {
-    heading: 'Demo version',
-    body: 'You’re exploring a demo version of Foil with a sample workspace (Northbeam) and example spars. Try the Kestrel example, run a spar, then apply the rewrite. Anything you enter stays in your browser.',
+    heading: 'Start with the sample deal',
+    body: 'The Berlin sample deal is open to everyone: a Series B choosing product analytics between PostHog, Mixpanel and Amplitude, with every stamp, quote and run from the published experiment. The positioning spar is there too, for when you want to test a positioning statement before you write the page.',
   },
 
   footer: { prefix: 'Designed and built by Aviv Braun', site: 'avivbraun.com', url: 'https://avivbraun.com/?utm_source=foil&utm_medium=portfolio_tool&utm_campaign=job_search&utm_content=intro_footer' },
 
-  cta: 'Explore the demo',
-  skip: 'Skip intro',
+  cta: 'Open the sample deal',
+  skip: 'Skip the tour',
 };

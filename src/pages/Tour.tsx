@@ -103,7 +103,7 @@ export default function Tour() {
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
             <span className="hidden text-[13.5px] text-sand-600 md:block">Seen enough? The sample workspace opens without signing up.</span>
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
-              <SecondaryLink to="/spars" className="px-3 sm:px-5">
+              <SecondaryLink to="/deals/berlin" className="px-3 sm:px-5">
                 {INTRO.cta}
               </SecondaryLink>
               <PrimaryLink to="/start?plan=pmm" className="px-3 sm:px-5">
