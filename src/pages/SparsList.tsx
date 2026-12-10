@@ -91,7 +91,7 @@ export default function SparsList() {
     <div className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[34px] font-semibold leading-tight">Spars</h1>
+          <h1 className="display text-[34px] font-semibold leading-tight text-ember-900">Positioning spars</h1>
           <p className="mt-1 text-sm text-sand-600">Every positioning statement your team is pressure-testing before it ships.</p>
         </div>
         <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => nav('/spars/new')}>
@@ -116,7 +116,7 @@ export default function SparsList() {
             </button>
           )}
         </div>
-        <div className="flex flex-wrap gap-1 rounded-lg border border-sand-200 bg-sand-100/80 p-0.5">
+        <div className="flex flex-wrap gap-1 rounded-[3px] border border-sand-200 bg-sand-100/80 p-0.5">
           {STATUSES.map((st) => (
             <button
               key={st}
@@ -180,7 +180,7 @@ export default function SparsList() {
                   <tr key={i} className="border-b border-sand-100 last:border-0">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <Skeleton className="h-9 w-9 rounded-lg" />
+                        <Skeleton className="h-9 w-9 rounded-[3px]" />
                         <div className="space-y-1.5">
                           <Skeleton className="h-3 w-28" />
                           <Skeleton className="h-2.5 w-40" />
@@ -207,7 +207,7 @@ export default function SparsList() {
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <span className="display flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sand-200 bg-sand-50 text-[15px] font-semibold text-sand-700">{s.company.charAt(0)}</span>
+                        <span className="display flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] border border-sand-200 bg-sand-50 text-[15px] font-semibold text-sand-700">{s.company.charAt(0)}</span>
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-sand-900 group-hover:text-ember-700">{s.company}</p>
                           <p className="truncate text-xs text-sand-500">

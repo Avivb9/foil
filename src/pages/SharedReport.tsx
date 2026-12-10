@@ -29,7 +29,7 @@ export default function SharedReport() {
                 Save PDF
               </Button>
             )}
-            <Link to="/" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-sand-900 px-3 text-[13px] font-medium text-sand-50 hover:bg-sand-800">
+            <Link to="/" className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-sand-900 px-3 text-[13px] font-medium text-sand-50 hover:bg-sand-800">
               Try Foil <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -45,7 +45,7 @@ export default function SharedReport() {
               title="This link has expired"
               body="The report was deleted or its link was turned off. Ask the person who shared it for a new link."
               action={
-                <Link to="/" className="inline-flex h-9 items-center rounded-lg bg-ember-500 px-4 text-sm font-medium text-white hover:bg-ember-600">
+                <Link to="/" className="inline-flex h-9 items-center rounded-[3px] bg-ember-500 px-4 text-sm font-medium text-white hover:bg-ember-600">
                   Go to Foil
                 </Link>
               }

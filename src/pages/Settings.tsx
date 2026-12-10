@@ -38,7 +38,7 @@ export default function Settings() {
               key={t.id}
               onClick={() => nav(`/settings/${t.id}`)}
               className={cx(
-                'relative whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium transition',
+                'relative whitespace-nowrap rounded-[3px] px-3 py-2 text-left text-sm font-medium transition',
                 active === t.id ? 'bg-white text-sand-900 shadow-card ring-1 ring-sand-200' : 'text-sand-600 hover:bg-sand-200/50 hover:text-sand-900',
               )}
             >
@@ -107,7 +107,7 @@ function ProfileTab() {
       }
     >
       <div className="mb-6 flex items-center gap-4">
-        <Avatar name={form.name || 'A B'} size={56} color="#2748e0" />
+        <Avatar name={form.name || 'A B'} size={56} color="#213588" />
         <div>
           <p className="font-semibold">{form.name || 'Your name'}</p>
           <p className="text-sm text-sand-500">
@@ -202,7 +202,7 @@ function WorkspaceTab() {
             const isMe = m.email === profile.email || m.name === profile.name;
             return (
               <li key={m.id} className="flex flex-wrap items-center gap-3 px-6 py-3">
-                <Avatar name={m.name} size={34} color={isMe ? '#2748e0' : undefined} />
+                <Avatar name={m.name} size={34} color={isMe ? '#213588' : undefined} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-medium">
                     {m.name}
@@ -292,7 +292,7 @@ function WorkspaceTab() {
                 resetAll();
                 setResetOpen(false);
                 toast({ tone: 'success', title: 'Workspace restored', body: 'Sample spars and reports are back.' });
-                nav('/');
+                nav('/deals');
               }}
             >
               Reset data
@@ -449,7 +449,7 @@ function ScoringTab() {
             ))}
             {total === 0 && <p className="text-sm font-medium text-red-600">At least one component needs a weight above zero.</p>}
           </div>
-          <div className="rounded-xl bg-sand-50 p-4">
+          <div className="rounded-[3px] bg-sand-50 p-4">
             <p className="label mb-3">Preview: effect on your spars</p>
             <ul className="space-y-2.5">
               {preview.map(({ s, now, next }) => (
@@ -496,7 +496,7 @@ function ScoringTab() {
             ['Differentiation', 'Rewards a mechanism (“by…”, “using your own…”) and penalizes overlap with the alternatives text.'],
             ['Readability', 'Words per sentence and buzzword density adjust the overall score by −9 to +2.'],
           ].map(([t, d]) => (
-            <li key={t} className="rounded-lg border border-sand-200 bg-white p-3">
+            <li key={t} className="rounded-[3px] border border-sand-200 bg-white p-3">
               <p className="font-semibold text-sand-900">{t}</p>
               <p className="mt-0.5 text-sand-600">{d}</p>
             </li>
@@ -693,7 +693,7 @@ function BillingTab() {
             { name: 'Team', price: '$49', note: 'per seat / month', features: ['100 spar runs a month', 'Custom personas and lenses', 'Share links and PDF', 'Editable scoring weights'], current: true },
             { name: 'Enterprise', price: 'Custom', note: 'Annual contract', features: ['Unlimited runs', 'SSO and SCIM', 'Custom lens templates', 'Dedicated positioning coach'] },
           ].map((p) => (
-            <div key={p.name} className={cx('flex flex-col rounded-xl border p-4', p.current ? 'border-ember-300 bg-ember-50/40 ring-2 ring-ember-100' : 'border-sand-200 bg-white')}>
+            <div key={p.name} className={cx('flex flex-col rounded-[3px] border p-4', p.current ? 'border-ember-300 bg-ember-50/40 ring-2 ring-ember-100' : 'border-sand-200 bg-white')}>
               <p className="flex items-center justify-between font-semibold">
                 {p.name} {p.current && <Badge tone="ember">Current</Badge>}
               </p>
@@ -747,7 +747,7 @@ function BillingTab() {
               <span>Date</span>
               <span className="text-sand-900">{new Date(invoice.date).toLocaleDateString('en-US', { dateStyle: 'long' })}</span>
             </div>
-            <div className="rounded-lg border border-sand-200">
+            <div className="rounded-[3px] border border-sand-200">
               <div className="flex justify-between border-b border-sand-200 px-3 py-2">
                 <span>
                   Foil Team × {invoice.seats} seats

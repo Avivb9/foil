@@ -1,0 +1,229 @@
+import { ArrowRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { PrimaryLink, SecondaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
+import { RoutingSlip, type SlipState } from '../components/slip/RoutingSlip';
+import { Stamp } from '../components/slip/Stamp';
+import { AB, BASELINE, JUDGE, RELIABILITY, TOTALS, VENDORS, fmtP, pct } from '../data/committee';
+
+const STEPS = [
+  { n: 1, t: 'Freeze', d: 'Each vendor page is captured once and fingerprinted, so every run reads identical text and an edit is a controlled change.' },
+  { n: 2, t: 'Retrieve', d: 'Every desk gets the passages relevant to what it owns. Same evidence for every model.' },
+  { n: 3, t: 'Judge', d: 'Five role agents rate every vendor on every requirement: met, not met or unclear, with a quote.' },
+  { n: 4, t: 'Verify', d: 'Each quote is string-matched against the page. A “met” without a real quote is downgraded to “unclear”.' },
+  { n: 5, t: 'Decide', d: 'Code decides, not the model: owners block, desks vote, “no decision” is a candidate, the economic buyer can veto.' },
+  { n: 6, t: 'Measure', d: 'Repeat until the effect is clear: Wilson intervals, two-proportion tests and a placebo vendor.' },
+];
+
+const FAQ = [
+  {
+    q: 'Is this a forecast of my real deal?',
+    a: 'No. It is a rehearsal. Real buyers also read reviews, ask peers and talk to sales. Foil tells you which sentence on your own page a careful committee would stop at, which is the part you control.',
+  },
+  {
+    q: 'Why should I trust an AI committee?',
+    a: `Because you do not have to take its word. Every verdict carries a quote that is checked against the page, the decision is computed by code, and the judge was scored against a product marketer’s answer key: ${pct(JUDGE.gemini.agreement)} agreement, κ ${JUDGE.gemini.kappa.toFixed(2)}.`,
+  },
+  {
+    q: 'Which pages can it read?',
+    a: 'Public pages you point it at: pricing, product, security, integrations. Agents read text excerpts, not full sites, and the snapshot is frozen so re-runs compare like for like.',
+  },
+  {
+    q: 'What does “no decision” mean on the slip?',
+    a: 'The committee walked away from every vendor. Synthetic buyers tend to be agreeable, so Foil makes walking away a real option. On the Berlin deal, all 20 committees did exactly that.',
+  },
+];
+
+export default function Landing() {
+  const [slip, setSlip] = useState<SlipState>('before');
+  const touched = useRef(false);
+
+  // Flip the slip once on arrival so the stamps show what an edit does; never after the visitor touches it.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setTimeout(() => {
+      if (!touched.current) setSlip('after');
+    }, 2600);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const [warehouse, pricing] = AB.insert.split('\n').reduce<string[][]>((acc, line, i) => {
+    if (i % 2 === 0) acc.push([line]);
+    else acc[acc.length - 1].push(line);
+    return acc;
+  }, []);
+  const tech = AB.rows[0];
+  const proc = AB.rows[1];
+  const [gem, groq] = RELIABILITY;
+
+  return (
+    <div className="min-h-screen bg-[#f6f7fa]">
+      <SiteHeader />
+
+      <main>
+        {/* Hero */}
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 sm:px-8 lg:grid-cols-[1fr_minmax(0,470px)] lg:gap-14 lg:pt-20">
+          <div>
+            <h1 className="display text-[40px] font-extrabold leading-[1.03] text-ember-900 sm:text-[52px] xl:text-[56px]">
+              See who blocks the deal, and which sentence changes their mind.
+            </h1>
+            <p className="mt-6 max-w-xl text-[18px] leading-relaxed text-sand-700">
+              Foil routes your page past a simulated buying committee. Security, the champion, the technical evaluator, procurement and the economic buyer each stamp it, quote the line that decided it, and show you which edit moves them.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <PrimaryLink to="/start">
+                Start free <ArrowRight className="h-4 w-4" />
+              </PrimaryLink>
+              <SecondaryLink to="/deals/berlin">Open the sample deal</SecondaryLink>
+            </div>
+            <p className="mt-5 text-[13.5px] text-sand-600">No card. The sample deal is open the moment you sign up.</p>
+          </div>
+          <div
+            onPointerDown={() => (touched.current = true)}
+            onKeyDown={() => (touched.current = true)}
+          >
+            <RoutingSlip state={slip} onStateChange={(s) => { touched.current = true; setSlip(s); }} />
+          </div>
+        </section>
+
+        {/* The edit */}
+        <section className="border-y border-ember-200 bg-white">
+          <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,420px)_1fr]">
+            <div>
+              <h2 className="display text-[32px] font-bold leading-tight text-ember-900 sm:text-[38px]">Two paragraphs. One desk flipped, one dug in.</h2>
+              <p className="mt-5 text-[16.5px] leading-relaxed text-sand-700">
+                A Series B in Berlin is choosing product analytics between {VENDORS.join(', ')}. On the live pages all {BASELINE.noDecision.n} committees walked away. We added two paragraphs to {AB.vendor}’s pricing page, one for each desk that blocked, and ran the committee again.
+              </p>
+              <p className="mt-4 text-[14px] leading-relaxed text-sand-600">
+                The added copy is hypothetical and says nothing about {AB.vendor}’s actual product. Both paragraphs went in together, so each result is the combined edit seen by that desk.
+              </p>
+            </div>
+            <div className="space-y-5">
+              {[
+                { para: warehouse, desk: 'Technical evaluator', row: tech, verdict: 'approved' as const, outcome: `Blocked in ${pct(tech.before.p)} of runs, then ${pct(tech.after.p)}.` },
+                { para: pricing, desk: 'Procurement', row: proc, verdict: 'blocked' as const, outcome: `Blocked in ${pct(proc.before.p)} of runs, then ${pct(proc.after.p)}. It backfired.` },
+              ].map(({ para, desk, row, verdict, outcome }) => (
+                <article key={desk} className="grid gap-5 rounded-[2px] border border-ember-200 bg-[#fbfcfe] p-5 sm:grid-cols-[1fr_auto] sm:p-6">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ember-700">Added for: {desk}</p>
+                    <h3 className="mt-2 text-[17px] font-bold text-sand-900">{para[0]}</h3>
+                    <p className="typed mt-2 text-[14px] leading-relaxed text-sand-800">{para[1]}</p>
+                  </div>
+                  <div className="flex flex-col items-start gap-2 sm:items-end">
+                    <Stamp verdict={verdict} angle={verdict === 'approved' ? -5 : 4} />
+                    <p className="max-w-[12rem] text-[13px] leading-snug text-sand-700 sm:text-right">{outcome}</p>
+                    <p className="typed text-[12px] text-sand-600">{fmtP(row.p)}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 sm:px-8">
+          <div className="max-w-2xl">
+            <h2 className="display text-[32px] font-bold leading-tight text-ember-900 sm:text-[38px]">The slip goes to every desk, in order.</h2>
+            <p className="mt-4 text-[16.5px] leading-relaxed text-sand-700">
+              You write a deal brief: the buyer, the budget, the status quo and four requirements, each owned by one desk. Foil does the rest the same way every time.
+            </p>
+          </div>
+          <ol className="mt-10 grid border-l border-t border-ember-700 sm:grid-cols-2 lg:grid-cols-3">
+            {STEPS.map((s) => (
+              <li key={s.n} className="border-b border-r border-ember-700 bg-white p-6">
+                <div className="flex items-baseline gap-3">
+                  <span className="typed text-[13px] text-ember-600">Box {s.n}</span>
+                  <h3 className="form-title text-[16px] text-ember-800">{s.t}</h3>
+                </div>
+                <p className="mt-3 text-[14.5px] leading-relaxed text-sand-700">{s.d}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* Evidence */}
+        <section id="evidence" className="scroll-mt-20 bg-ember-800 text-white">
+          <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,380px)_1fr]">
+            <div>
+              <h2 className="display text-[32px] font-bold leading-tight sm:text-[38px]">Checked before it reaches you.</h2>
+              <p className="mt-4 text-[16px] leading-relaxed text-ember-100">
+                A committee that agrees with everything is useless. These are the checks behind every stamp, measured over {TOTALS.committeeRuns} committee runs and {TOTALS.agentCalls} agent calls.
+              </p>
+              <Link to="/lab" className="mt-6 inline-flex items-center gap-2 text-[15px] font-semibold text-canary-200 underline decoration-canary-300/60 underline-offset-4 hover:text-white">
+                Read the full experiment <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <dl className="grid gap-px overflow-hidden rounded-[2px] bg-ember-600 sm:grid-cols-2">
+              {[
+                { k: 'Judge agrees with a PMM’s answer key', v: pct(JUDGE.gemini.agreement), s: `κ ${JUDGE.gemini.kappa.toFixed(2)}. A keyword baseline scores ${pct(JUDGE.keyword.agreement)}, κ ${JUDGE.keyword.kappa.toFixed(2)}.` },
+                { k: 'Same verdict on a repeat run', v: pct(JUDGE.stable), s: `Across the ${JUDGE.items} answer-key items.` },
+                { k: 'Quotes found verbatim on the page', v: pct(gem.quotes.p), s: `Gemini. gpt-oss-120b: ${pct(groq.quotes.p)}. Unverified quotes are downgraded.` },
+                { k: 'Agents contradicting themselves', v: pct(gem.contradictions.p), s: `Gemini. gpt-oss-120b: ${pct(groq.contradictions.p)}. Code decides, so this never changes an outcome.` },
+              ].map((r) => (
+                <div key={r.k} className="bg-ember-800 p-6">
+                  <dt className="text-[13px] font-medium text-ember-100">{r.k}</dt>
+                  <dd className="typed mt-2 text-[40px] font-bold leading-none text-white">{r.v}</dd>
+                  <dd className="mt-3 text-[13px] leading-snug text-ember-200">{r.s}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* Spar + limits */}
+        <section className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2">
+          <div>
+            <h2 className="display text-[28px] font-bold leading-tight text-ember-900">Before the deal: spar the positioning.</h2>
+            <p className="mt-4 text-[16px] leading-relaxed text-sand-700">
+              Paste one positioning statement and five buyer personas push back on it, score each part against April Dunford’s components, and suggest a rewrite. It is the fast check you run before a page is worth sending to the committee.
+            </p>
+            <Link to="/spars" className="mt-5 inline-flex items-center gap-2 text-[15px] font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 hover:text-ember-900">
+              Open a sample spar <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="rounded-[2px] border border-ember-200 bg-white p-6">
+            <h2 className="form-title text-[15px] text-ember-800">What Foil will not tell you</h2>
+            <ul className="mt-4 space-y-3 text-[15px] leading-relaxed text-sand-700">
+              <li>Whether a real deal closes. Buyers also read reviews, ask peers and talk to sales.</li>
+              <li>Small effects. About 20 runs per condition only resolves big swings, and the slip says when a result is not clear.</li>
+              <li>Anything a page does not say. Agents read text excerpts, not demos or calls.</li>
+            </ul>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="border-t border-ember-200 bg-white">
+          <div className="mx-auto max-w-3xl px-5 py-20 sm:px-8">
+            <h2 className="display text-[28px] font-bold text-ember-900">Questions</h2>
+            <div className="mt-6 divide-y divide-ember-200 border-y border-ember-200">
+              {FAQ.map((f) => (
+                <details key={f.q} className="group py-4">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold text-sand-900">
+                    {f.q}
+                    <span aria-hidden className="typed text-[18px] text-ember-600 transition-transform duration-200 group-open:rotate-45">+</span>
+                  </summary>
+                  <p className="mt-3 text-[15px] leading-relaxed text-sand-700">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Close */}
+        <section className="bg-canary-100">
+          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 py-16 sm:px-8 md:flex-row md:items-center">
+            <div>
+              <h2 className="display text-[30px] font-bold leading-tight text-ember-900">Find the desk that says no before the buyer does.</h2>
+              <p className="mt-2 text-[16px] text-sand-800">Start with the Berlin deal, then route your own page.</p>
+            </div>
+            <PrimaryLink to="/start">
+              Start free <ArrowRight className="h-4 w-4" />
+            </PrimaryLink>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
+    </div>
+  );
+}

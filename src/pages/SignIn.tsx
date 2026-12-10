@@ -18,12 +18,12 @@ export default function SignIn() {
         <p className="mt-2 text-sm text-sand-600">Pick up where you left off in {workspace}.</p>
         <button
           onClick={() => {
-            nav('/');
+            nav('/deals');
             toast({ tone: 'success', title: `Welcome back, ${profile.name.split(' ')[0]}` });
           }}
-          className="mt-7 flex w-full items-center gap-3 rounded-xl border border-sand-200 bg-white p-3 text-left transition hover:border-ember-300 hover:shadow-card"
+          className="mt-7 flex w-full items-center gap-3 rounded-[3px] border border-sand-200 bg-white p-3 text-left transition hover:border-ember-300 hover:shadow-card"
         >
-          <Avatar name={profile.name} color="#2748e0" size={38} />
+          <Avatar name={profile.name} color="#213588" size={38} />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">Continue as {profile.name}</span>
             <span className="block truncate text-xs text-sand-500">{profile.email}</span>

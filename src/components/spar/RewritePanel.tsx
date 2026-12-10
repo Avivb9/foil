@@ -77,7 +77,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
   if (phase === 'idle') {
     return (
       <div className="card flex flex-col items-center px-6 py-12 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ember-50 text-ember-600 ring-1 ring-ember-200">
+        <div className="flex h-12 w-12 items-center justify-center rounded-[5px] bg-ember-50 text-ember-600 ring-1 ring-ember-200">
           <Wand2 className="h-5 w-5" />
         </div>
         <h3 className="mt-4 text-[15px] font-semibold">Rewrite with Foil</h3>
@@ -218,7 +218,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
                   Applied. {result.placeholders ? <>Fill the highlighted gaps in your fields, then re-run to see how the panel reacts.</> : <>Re-run the spar to lock in the new score.</>}
                 </p>
                 <Button variant="primary" icon={<Play className="h-4 w-4" />} onClick={onRerun} loading={busy} className="relative">
-                  {!busy && <span className="absolute inset-0 animate-ping rounded-lg bg-ember-400/30" />}
+                  {!busy && <span className="absolute inset-0 animate-ping rounded-[3px] bg-ember-400/30" />}
                   Re-run spar
                 </Button>
                 <Button

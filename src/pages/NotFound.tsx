@@ -11,8 +11,8 @@ export default function NotFound({ title = 'This page doesn’t exist', body = '
         title={title}
         body={body}
         action={
-          <Button variant="primary" onClick={() => nav('/')}>
-            Back to spars
+          <Button variant="primary" onClick={() => nav('/deals')}>
+            Back to deals
           </Button>
         }
       />

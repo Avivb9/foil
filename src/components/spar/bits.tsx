@@ -8,16 +8,16 @@ import type { ComponentKey, Severity } from '../../logic/types';
 import { cx } from '../ui';
 
 export const COMPONENT_COLORS: Record<ComponentKey, { text: string; bg: string; line: string; hex: string }> = {
-  alternatives: { text: 'text-violet-700', bg: 'bg-violet-500', line: 'decoration-violet-400', hex: '#8b5cf6' },
-  unique: { text: 'text-ember-700', bg: 'bg-ember-500', line: 'decoration-ember-400', hex: '#3b63f6' },
-  value: { text: 'text-emerald-700', bg: 'bg-emerald-500', line: 'decoration-emerald-400', hex: '#10b981' },
-  target: { text: 'text-sky-700', bg: 'bg-sky-500', line: 'decoration-sky-400', hex: '#0ea5e9' },
-  category: { text: 'text-amber-700', bg: 'bg-amber-500', line: 'decoration-amber-400', hex: '#f59e0b' },
+  alternatives: { text: 'text-violet-700', bg: 'bg-violet-500', line: 'decoration-violet-400', hex: '#5a3a9c' },
+  unique: { text: 'text-ember-700', bg: 'bg-ember-500', line: 'decoration-ember-400', hex: '#213588' },
+  value: { text: 'text-emerald-700', bg: 'bg-emerald-500', line: 'decoration-emerald-400', hex: '#1b7a3d' },
+  target: { text: 'text-sky-700', bg: 'bg-sky-500', line: 'decoration-sky-400', hex: '#2a42a0' },
+  category: { text: 'text-amber-700', bg: 'bg-amber-500', line: 'decoration-amber-400', hex: '#c9a514' },
 };
 
 export function toneColor(score: number) {
   const t = scoreBand(score).tone;
-  return t === 'good' ? '#059669' : t === 'ok' ? '#65a30d' : t === 'warn' ? '#d97706' : '#dc2626';
+  return t === 'good' ? '#1b7a3d' : t === 'ok' ? '#3f9a60' : t === 'warn' ? '#a1830b' : '#c4281c';
 }
 
 // ─── AnimatedNumber ────────────────────────────────────────────────────────

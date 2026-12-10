@@ -95,7 +95,7 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
           <h2 className="display text-xl font-semibold">Suggested rewrite</h2>
           {rewrite.placeholders > 0 && <Badge tone="amber">{rewrite.placeholders} gaps to fill</Badge>}
         </div>
-        <div className="rounded-xl bg-sand-50 p-4">
+        <div className="rounded-[3px] bg-sand-50 p-4">
           <DiffView ops={diffWords(composeStatement(s.company, s.fields), rewrite.statement)} />
         </div>
         <ul className="mt-4 grid gap-x-6 gap-y-1.5 text-[13px] text-sand-600 md:grid-cols-2">
@@ -112,7 +112,7 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
 
 function Summary({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-sand-200 bg-white px-4 py-3">
+    <div className="rounded-[3px] border border-sand-200 bg-white px-4 py-3">
       <p className="flex items-center gap-1.5 text-[12px] font-medium text-sand-500">
         {icon}
         {label}

@@ -21,7 +21,7 @@ export function ScoreRadar({ result, previous, height = 260 }: { result: ScoreRe
           <PolarAngleAxis dataKey="key" tick={{ fill: '#344054', fontSize: 12, fontWeight: 500 }} />
           <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
           {previous && <Radar name="Previous run" dataKey="prev" stroke="#98a2b3" strokeDasharray="4 3" fill="#98a2b3" fillOpacity={0.08} isAnimationActive />}
-          <Radar name="This run" dataKey="score" stroke="#3b63f6" strokeWidth={2} fill="#3b63f6" fillOpacity={0.18} isAnimationActive animationDuration={900} />
+          <Radar name="This run" dataKey="score" stroke="#213588" strokeWidth={2} fill="#213588" fillOpacity={0.18} isAnimationActive animationDuration={900} />
           <Tooltip
             contentStyle={{ borderRadius: 10, border: '1px solid #e4e7ec', fontSize: 12, boxShadow: '0 8px 30px -8px rgba(16,24,40,0.16)' }}
             formatter={(v: number, name: string) => [`${v}/100`, name]}
@@ -74,7 +74,7 @@ export function ComponentBars({ result, previous, weights }: { result: ScoreResu
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  className="ml-5 mt-2 space-y-1 overflow-hidden rounded-lg bg-sand-50 p-2.5 font-mono text-[11.5px]"
+                  className="ml-5 mt-2 space-y-1 overflow-hidden rounded-[3px] bg-sand-50 p-2.5 font-mono text-[11.5px]"
                 >
                   {c.findings.length === 0 && <li className="text-sand-500">No signals found.</li>}
                   {c.findings.map((f, j) => (

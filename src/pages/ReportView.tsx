@@ -113,7 +113,7 @@ function View({ report }: { report: Report }) {
         }
       >
         <div className="space-y-4 pb-2">
-          <div className="flex items-center gap-2 rounded-lg border border-sand-200 bg-sand-50 p-1.5 pl-3">
+          <div className="flex items-center gap-2 rounded-[3px] border border-sand-200 bg-sand-50 p-1.5 pl-3">
             <Globe className="h-4 w-4 shrink-0 text-sand-400" />
             <input readOnly value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[12.5px] text-sand-700 outline-none" aria-label="Share URL" />
             <Button size="sm" onClick={copyLink} icon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}>

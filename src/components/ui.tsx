@@ -23,8 +23,8 @@ type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-ember-500 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(189,42,9,0.35)] hover:bg-ember-600 active:bg-ember-700 disabled:bg-ember-300',
-  secondary: 'bg-white text-sand-800 border border-sand-200 shadow-card hover:bg-sand-50 hover:border-sand-300 disabled:text-sand-400',
+    'bg-ember-700 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_1px_2px_rgba(24,37,87,0.35)] hover:bg-ember-800 active:bg-ember-900 disabled:bg-ember-300',
+  secondary: 'bg-white text-ember-900 border border-ember-200 hover:bg-ember-50 hover:border-ember-300 disabled:text-sand-400',
   ghost: 'text-sand-700 hover:bg-sand-200/60 hover:text-sand-900 disabled:text-sand-400',
   danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300',
   dark: 'bg-sand-900 text-sand-50 hover:bg-sand-800 disabled:bg-sand-500',
@@ -51,7 +51,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex select-none items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors disabled:cursor-not-allowed',
+        'press inline-flex select-none items-center justify-center whitespace-nowrap rounded-[3px] font-semibold disabled:cursor-not-allowed',
         VARIANTS[variant],
         SIZES[size],
         className,
@@ -69,7 +69,7 @@ export function IconButton({ label, className, children, ...rest }: ButtonHTMLAt
     <button
       aria-label={label}
       title={label}
-      className={cx('inline-flex h-9 w-9 items-center justify-center rounded-lg text-sand-600 transition hover:bg-sand-200/60 hover:text-sand-900', className)}
+      className={cx('press inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-ember-700 hover:bg-ember-50 hover:text-ember-900', className)}
       {...rest}
     >
       {children}
@@ -82,17 +82,17 @@ export function IconButton({ label, className, children, ...rest }: ButtonHTMLAt
 const BADGE_TONES = {
   neutral: 'bg-sand-100 text-sand-700 ring-sand-200',
   ember: 'bg-ember-50 text-ember-700 ring-ember-200',
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-200',
-  red: 'bg-red-50 text-red-700 ring-red-200',
+  green: 'bg-[#eaf5ee] text-stamp-green ring-[#bfe0ca]',
+  amber: 'bg-canary-100 text-[#6b5300] ring-canary-300',
+  red: 'bg-[#fbecea] text-stamp-red ring-[#f1c4bf]',
   blue: 'bg-sky-50 text-sky-700 ring-sky-200',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-200',
+  violet: 'bg-[#f1ecf9] text-stamp-violet ring-[#d6c9ef]',
 };
 export type BadgeTone = keyof typeof BADGE_TONES;
 
 export function Badge({ tone = 'neutral', children, className, dot }: { tone?: BadgeTone; children: ReactNode; className?: string; dot?: boolean }) {
   return (
-    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium ring-1 ring-inset', BADGE_TONES[tone], className)}>
+    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset', BADGE_TONES[tone], className)}>
       {dot && <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />}
       {children}
     </span>
@@ -101,7 +101,7 @@ export function Badge({ tone = 'neutral', children, className, dot }: { tone?: B
 
 // ─── Avatar ────────────────────────────────────────────────────────────────
 
-const AVATAR_COLORS = ['#b45309', '#1d4ed8', '#047857', '#7c3aed', '#be123c', '#0f766e', '#a21caf'];
+const AVATAR_COLORS = ['#213588', '#1b7a3d', '#5a3a9c', '#c4281c', '#2a42a0', '#6b5300', '#2b2f3a'];
 export function colorFor(name: string) {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -183,7 +183,7 @@ export function Modal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className={cx('relative w-full rounded-2xl border border-sand-200 bg-[#ffffff] shadow-lift', width)}
+            className={cx('relative w-full rounded-[5px] border border-sand-200 bg-[#ffffff] shadow-lift', width)}
           >
             <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
               <div>
@@ -260,7 +260,7 @@ export function Menu({
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.12 }}
             className={cx(
-              'absolute z-50 mt-1.5 overflow-hidden rounded-xl border border-sand-200 bg-[#ffffff] p-1 shadow-lift',
+              'absolute z-50 mt-1.5 overflow-hidden rounded-[3px] border border-sand-200 bg-[#ffffff] p-1 shadow-lift',
               align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
               width,
             )}
@@ -282,7 +282,7 @@ export function Menu({
                     it.onSelect?.();
                   }}
                   className={cx(
-                    'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition',
+                    'flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-2 text-left text-[13.5px] transition',
                     it.danger ? 'text-red-600 hover:bg-red-50' : 'text-sand-800 hover:bg-sand-100',
                   )}
                 >
@@ -338,7 +338,7 @@ export function Segmented<T extends string>({
   layoutId: string;
 }) {
   return (
-    <div role="radiogroup" className="inline-flex rounded-lg border border-sand-200 bg-sand-100/80 p-0.5">
+    <div role="radiogroup" className="inline-flex rounded-[3px] border border-sand-200 bg-sand-100/80 p-0.5">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -415,7 +415,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-sand-200 bg-white text-ember-500 shadow-card">{icon}</div>
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[5px] border border-sand-200 bg-white text-ember-500 shadow-card">{icon}</div>
       <h3 className="text-[15px] font-semibold text-sand-900">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-sand-600">{body}</p>
       {action && <div className="mt-5">{action}</div>}

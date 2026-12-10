@@ -124,7 +124,7 @@ export function HistoryPanel({ spar, weights, onRestore, onSave }: { spar: Spar;
         }
       >
         {compare && (
-          <div className="rounded-xl bg-sand-50 p-4">
+          <div className="rounded-[3px] bg-sand-50 p-4">
             <DiffView ops={diffWords(composeStatement(compare.company, compare.fields), composeStatement(spar.company, spar.draft))} />
           </div>
         )}

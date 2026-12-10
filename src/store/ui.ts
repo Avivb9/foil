@@ -1,3 +1,4 @@
+import { useOnboarding } from './onboarding';
 import { create } from 'zustand';
 
 export type ToastTone = 'default' | 'success' | 'error' | 'info';
@@ -10,15 +11,6 @@ export interface Toast {
   action?: { label: string; onClick: () => void };
 }
 
-const INTRO_KEY = 'foil.intro.dismissed';
-
-function introDismissed(): boolean {
-  try {
-    return window.sessionStorage.getItem(INTRO_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 interface UIState {
   toasts: Toast[];
@@ -37,7 +29,7 @@ let nextId = 1;
 
 export const useUI = create<UIState>((set, get) => ({
   toasts: [],
-  introOpen: !introDismissed(),
+  introOpen: false,
   paletteOpen: false,
   shortcutsOpen: false,
   toast: (t) => {
@@ -48,11 +40,7 @@ export const useUI = create<UIState>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   openIntro: () => set({ introOpen: true }),
   closeIntro: () => {
-    try {
-      window.sessionStorage.setItem(INTRO_KEY, '1');
-    } catch {
-      /* session storage unavailable: intro simply shows again next load */
-    }
+    useOnboarding.getState().setWelcomed(true);
     set({ introOpen: false });
   },
   setPalette: (paletteOpen) => set({ paletteOpen }),

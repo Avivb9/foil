@@ -118,7 +118,7 @@ export default function LabelPage() {
           )}
         </header>
 
-        <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
+        <section className="rounded-[3px] border border-neutral-200 bg-white p-6 shadow-sm">
           <div className="mb-1 font-mono text-xs uppercase tracking-wide text-neutral-500">
             Item {i + 1} of {items.length} · {item.vendor}
           </div>
@@ -127,7 +127,7 @@ export default function LabelPage() {
           <div className="mt-5 max-h-[45vh] space-y-3 overflow-y-auto pr-1">
             {item.passages.length === 0 && <p className="text-sm italic text-neutral-500">No excerpts were found for this requirement.</p>}
             {item.passages.map((p, k) => (
-              <div key={k} className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+              <div key={k} className="rounded-[3px] border border-neutral-200 bg-neutral-50 p-3">
                 <a href={p.url} target="_blank" rel="noreferrer" className="font-mono text-[11px] text-neutral-500 hover:underline">
                   {p.url}
                 </a>
@@ -137,7 +137,7 @@ export default function LabelPage() {
           </div>
 
           {reference[item.id] && (
-            <div className="mt-6 flex items-start justify-between gap-4 rounded-lg border border-neutral-300 bg-neutral-100 p-4">
+            <div className="mt-6 flex items-start justify-between gap-4 rounded-[3px] border border-neutral-300 bg-neutral-100 p-4">
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-wide text-neutral-500">Suggested answer</div>
                 <div className="mt-0.5 font-medium">{OPTIONS.find((o) => o.value === reference[item.id].label)?.label}</div>
@@ -146,7 +146,7 @@ export default function LabelPage() {
               <button
                 onClick={() => save(reference[item.id].label)}
                 disabled={saving}
-                className="shrink-0 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
+                className="shrink-0 rounded-[3px] bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
               >
                 <kbd className="mr-1.5 rounded bg-white/20 px-1 font-mono text-xs">A</kbd>Agree
               </button>
@@ -159,7 +159,7 @@ export default function LabelPage() {
                 key={o.value}
                 onClick={() => save(o.value)}
                 disabled={saving}
-                className={`rounded-lg border-2 px-4 py-3 text-left transition ${current === o.value ? o.cls : 'border-neutral-200 hover:border-neutral-400'}`}
+                className={`rounded-[3px] border-2 px-4 py-3 text-left transition ${current === o.value ? o.cls : 'border-neutral-200 hover:border-neutral-400'}`}
               >
                 <div className="font-medium">
                   <kbd className="mr-2 rounded bg-neutral-100 px-1.5 font-mono text-xs">{o.key}</kbd>
@@ -174,7 +174,7 @@ export default function LabelPage() {
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Optional note (why, or what a real buyer would ask)"
-            className="mt-4 w-full rounded-lg border border-neutral-200 p-2 text-sm"
+            className="mt-4 w-full rounded-[3px] border border-neutral-200 p-2 text-sm"
             rows={2}
           />
           {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}

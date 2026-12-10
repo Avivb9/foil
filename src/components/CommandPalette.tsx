@@ -69,9 +69,11 @@ export function CommandPalette() {
       { id: 'strong', group: 'Actions', label: 'Open Kestrel with the strong example', icon: <Sparkles className="h-4 w-4" />, keywords: 'load example sample', run: go('/spars/kestrel?example=strong') },
       { id: 'weights', group: 'Actions', label: 'Adjust scoring weights', icon: <SlidersHorizontal className="h-4 w-4" />, keywords: 'settings scoring', run: go('/settings/scoring') },
       { id: 'invite', group: 'Actions', label: 'Invite a teammate', icon: <Users className="h-4 w-4" />, keywords: 'member workspace', run: go('/settings/workspace?invite=1') },
-      { id: 'about', group: 'Actions', label: 'About Foil', icon: <BookOpen className="h-4 w-4" />, keywords: 'intro help overview', run: openIntro },
+      { id: 'about', group: 'Actions', label: 'Getting started', icon: <BookOpen className="h-4 w-4" />, keywords: 'intro help overview', run: openIntro },
       { id: 'keys', group: 'Actions', label: 'Keyboard shortcuts', icon: <Keyboard className="h-4 w-4" />, run: () => setShortcuts(true) },
-      { id: 'nav-spars', group: 'Go to', label: 'Spars', icon: <LayoutList className="h-4 w-4" />, hint: 'G S', run: go('/') },
+      { id: 'nav-deals', group: 'Go to', label: 'Deals', icon: <LayoutList className="h-4 w-4" />, hint: 'G D', run: go('/deals') },
+      { id: 'nav-berlin', group: 'Go to', label: 'Sample deal: Berlin analytics', icon: <LayoutList className="h-4 w-4" />, run: go('/deals/berlin') },
+      { id: 'nav-spars', group: 'Go to', label: 'Positioning spars', icon: <LayoutList className="h-4 w-4" />, hint: 'G S', run: go('/spars') },
       { id: 'nav-personas', group: 'Go to', label: 'Personas', icon: <Users className="h-4 w-4" />, hint: 'G P', run: go('/personas') },
       { id: 'nav-reports', group: 'Go to', label: 'Reports', icon: <FileText className="h-4 w-4" />, hint: 'G R', run: go('/reports') },
       { id: 'nav-settings', group: 'Go to', label: 'Settings', icon: <Settings className="h-4 w-4" />, run: go('/settings/profile') },
@@ -135,7 +137,7 @@ export function CommandPalette() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-sand-200 bg-[#ffffff] shadow-lift"
+            className="relative w-full max-w-xl overflow-hidden rounded-[5px] border border-sand-200 bg-[#ffffff] shadow-lift"
             role="dialog"
             aria-label="Command palette"
           >
@@ -168,7 +170,7 @@ export function CommandPalette() {
                       data-idx={i}
                       onMouseMove={() => setActive(i)}
                       onClick={() => exec(c)}
-                      className={cx('flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm', i === active ? 'bg-ember-50 text-sand-900' : 'text-sand-700')}
+                      className={cx('flex w-full items-center gap-3 rounded-[3px] px-3 py-2.5 text-left text-sm', i === active ? 'bg-ember-50 text-sand-900' : 'text-sand-700')}
                     >
                       <span className={cx(i === active ? 'text-ember-600' : 'text-sand-400')}>{c.icon}</span>
                       <span className="flex-1 truncate">{c.label}</span>

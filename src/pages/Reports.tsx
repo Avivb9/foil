@@ -85,7 +85,7 @@ export default function Reports() {
               className="card group flex cursor-pointer flex-col p-5 transition hover:border-sand-300 hover:shadow-lift"
             >
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ember-50 text-ember-600 ring-1 ring-ember-200">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[3px] bg-ember-50 text-ember-600 ring-1 ring-ember-200">
                   <FileText className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -132,7 +132,7 @@ export default function Reports() {
             icon={<FileText className="h-5 w-5" />}
             title={q ? `No reports match “${q}”` : 'No reports yet'}
             body={q ? 'Try the company name instead.' : 'Open a spar and choose Create report from the actions menu to save one here.'}
-            action={q ? <Button onClick={() => setQ('')}>Clear search</Button> : <Button variant="primary" onClick={() => nav('/')}>Go to spars</Button>}
+            action={q ? <Button onClick={() => setQ('')}>Clear search</Button> : <Button variant="primary" onClick={() => nav('/spars')}>Go to spars</Button>}
           />
         </div>
       )}

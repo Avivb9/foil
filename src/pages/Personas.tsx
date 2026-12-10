@@ -128,7 +128,7 @@ export default function Personas() {
                 </div>
                 <Toggle checked={p.enabled} onChange={() => onToggle(p)} label={`${p.name} on the panel`} />
               </div>
-              <div className="mt-4 rounded-lg bg-sand-50 px-3 py-2.5">
+              <div className="mt-4 rounded-[3px] bg-sand-50 px-3 py-2.5">
                 <p className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-sand-500">
                   <span>Lens · {LENSES[p.lens].label}</span>
                   <span className="normal-case tracking-normal text-sand-400">attacks {LENSES[p.lens].attacks.toLowerCase()}</span>
@@ -164,7 +164,7 @@ export default function Personas() {
             layout
             key="add"
             onClick={() => setAdding(true)}
-            className="flex min-h-[240px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-sand-300 text-sand-500 transition hover:border-ember-300 hover:bg-ember-50/40 hover:text-ember-700"
+            className="flex min-h-[240px] flex-col items-center justify-center rounded-[3px] border-2 border-dashed border-sand-300 text-sand-500 transition hover:border-ember-300 hover:bg-ember-50/40 hover:text-ember-700"
           >
             <UserPlus className="h-6 w-6" />
             <span className="mt-2 text-sm font-semibold">Add a persona</span>

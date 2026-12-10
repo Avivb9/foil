@@ -98,7 +98,7 @@ export default function NewSpar() {
           {start === 'example' && (
             <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-3 space-y-2">
               {EXAMPLES.map((ex) => (
-                <label key={ex.id} className={cx('flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition', exampleId === ex.id ? 'border-ember-300 bg-ember-50/50' : 'border-sand-200 hover:border-sand-300')}>
+                <label key={ex.id} className={cx('flex cursor-pointer items-start gap-3 rounded-[3px] border p-3 transition', exampleId === ex.id ? 'border-ember-300 bg-ember-50/50' : 'border-sand-200 hover:border-sand-300')}>
                   <input type="radio" name="ex" checked={exampleId === ex.id} onChange={() => setExampleId(ex.id)} className="mt-1 accent-ember-500" />
                   <span>
                     <span className="flex items-center gap-2 text-sm font-medium">
@@ -142,9 +142,9 @@ function Choice({ active, onClick, icon, title, body }: { active: boolean; onCli
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={cx('rounded-xl border p-4 text-left transition', active ? 'border-ember-400 bg-ember-50/60 ring-2 ring-ember-100' : 'border-sand-200 bg-white hover:border-sand-300')}
+      className={cx('rounded-[3px] border p-4 text-left transition', active ? 'border-ember-400 bg-ember-50/60 ring-2 ring-ember-100' : 'border-sand-200 bg-white hover:border-sand-300')}
     >
-      <span className={cx('flex h-8 w-8 items-center justify-center rounded-lg', active ? 'bg-ember-500 text-white' : 'bg-sand-100 text-sand-600')}>{icon}</span>
+      <span className={cx('flex h-8 w-8 items-center justify-center rounded-[3px]', active ? 'bg-ember-500 text-white' : 'bg-sand-100 text-sand-600')}>{icon}</span>
       <p className="mt-3 text-sm font-semibold">{title}</p>
       <p className="mt-0.5 text-xs text-sand-500">{body}</p>
     </button>

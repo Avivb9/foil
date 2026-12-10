@@ -264,7 +264,7 @@ function Workspace({ spar }: { spar: Spar }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <nav className="flex items-center gap-1 text-[13px] text-sand-500" aria-label="Breadcrumb">
-            <Link to="/" className="hover:text-sand-900">
+            <Link to="/spars" className="hover:text-sand-900">
               Spars
             </Link>
             <ChevronRight className="h-3.5 w-3.5" />
@@ -461,7 +461,7 @@ function Workspace({ spar }: { spar: Spar }) {
                         </Link>
                       </div>
                       <ComponentBars result={displayScore} previous={justRan ? prevResult : null} weights={weights} />
-                      <div className="mt-4 rounded-lg bg-sand-50 p-3 text-[12.5px] text-sand-600">
+                      <div className="mt-4 rounded-[3px] bg-sand-50 p-3 text-[12.5px] text-sand-600">
                         <span className="font-semibold text-sand-800">Readability {displayScore.readability.adjustment >= 0 ? '+' : ''}{displayScore.readability.adjustment}: </span>
                         {displayScore.readability.note}
                       </div>
@@ -557,7 +557,7 @@ function Workspace({ spar }: { spar: Spar }) {
                     </ul>
                   </div>
                   {dirty && (
-                    <div className="mt-4 flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900 ring-1 ring-inset ring-amber-200">
+                    <div className="mt-4 flex items-center justify-between rounded-[3px] bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900 ring-1 ring-inset ring-amber-200">
                       <span>
                         Draft changed · live estimate <span className="font-semibold tabular-nums">{live.overall}</span>
                       </span>
@@ -630,7 +630,7 @@ function Workspace({ spar }: { spar: Spar }) {
               onClick={() => {
                 deleteSpar(spar.id);
                 toast({ title: `${spar.company} deleted` });
-                nav('/');
+                nav('/spars');
               }}
             >
               Delete spar

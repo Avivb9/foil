@@ -22,7 +22,7 @@ export function Toaster() {
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, x: 40, transition: { duration: 0.15 } }}
-            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-sand-800 bg-sand-900 px-4 py-3 text-sand-50 shadow-lift"
+            className="pointer-events-auto flex items-start gap-3 rounded-[3px] border border-sand-800 bg-sand-900 px-4 py-3 text-sand-50 shadow-lift"
           >
             {ICONS[t.tone] && <div className="mt-0.5">{ICONS[t.tone]}</div>}
             <div className="min-w-0 flex-1">

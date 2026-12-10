@@ -107,14 +107,14 @@ export function PersonaCard({ persona, objection, stream, onStreamed }: { person
       {stage >= 3 && (
         <motion.div initial={stream ? { opacity: 0, y: 4 } : false} animate={{ opacity: 1, y: 0 }} className="mt-4 space-y-3">
           {objection.extra && (
-            <div className="rounded-lg border border-dashed border-sand-300 bg-sand-50 p-3">
+            <div className="rounded-[3px] border border-dashed border-sand-300 bg-sand-50 p-3">
               <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sand-500">
                 <PhoneOff className="h-3 w-3" /> {objection.extra.label}
               </p>
               <p className="font-mono text-[12.5px] leading-relaxed text-sand-700">{objection.extra.text}</p>
             </div>
           )}
-          <div className="flex items-start gap-2 rounded-lg bg-emerald-50/70 p-3 text-[13px] text-emerald-900 ring-1 ring-inset ring-emerald-200/70">
+          <div className="flex items-start gap-2 rounded-[3px] bg-emerald-50/70 p-3 text-[13px] text-emerald-900 ring-1 ring-inset ring-emerald-200/70">
             <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
             <p>
               <span className="font-semibold">How to fix it: </span>
