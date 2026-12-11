@@ -1,141 +1,55 @@
 ---
 name: Foil
-description: A rehearsal for the buying committee, set as an interoffice routing slip with rubber stamps.
+description: A rehearsal for the buying committee, told as a match broadcast. Visual world - Match Day.
 colors:
-  form-ink-900: "#182557"
-  form-ink-800: "#1c2c6e"
-  form-ink-700: "#213588"
-  form-ink-600: "#2a42a0"
-  form-ink-200: "#bcc7ee"
-  form-ink-50: "#eef1fb"
-  canary-50: "#fffbe8"
-  canary-100: "#fdf4bf"
-  canary-400: "#e3c22a"
-  stamp-red: "#c4281c"
-  stamp-green: "#1b7a3d"
-  stamp-violet: "#5a3a9c"
-  paper: "#f6f7fa"
-  sheet: "#ffffff"
-  ink: "#101828"
-  ink-2: "#344054"
-  muted: "#475467"
+  pitch-navy: "#0a1330"     # ember-900: marketing background, app sidebar, match report frame
+  stand-navy: "#101c45"     # ember-800: panels, plan cards
+  rule-navy: "#22326a"      # ember-600: borders on navy
+  steel: "#3a4c86"          # ember-500: outline buttons on navy
+  mist: "#c3cbe6"           # ember-200: body text on navy
+  broadcast-yellow: "#ffe14d" # canary-300: primary CTA, scores, active nav, "backed" bars
+  red-card: "#ff2e5b"       # red-500: live/HT/FT tag, blocked verdicts, red cards
+  red-text: "#e0204a"       # red-600 / stamp.red: red text on white
+  app-canvas: "#f3f5fb"
 typography:
-  display:
-    fontFamily: "Archivo Variable, Archivo, sans-serif"
-    fontSize: "clamp(2.5rem, 5vw, 3.5rem)"
-    fontWeight: 800
-    lineHeight: 1.03
-    fontVariation: "'wdth' 112"
-  form-title:
-    fontFamily: "Archivo Variable, Archivo, sans-serif"
-    fontSize: "15px"
-    fontWeight: 800
-    letterSpacing: "0.01em"
-    fontVariation: "'wdth' 125"
-  body:
-    fontFamily: "Archivo Variable, Archivo, sans-serif"
-    fontSize: "15px"
-    fontWeight: 400
-    lineHeight: 1.55
-  typed:
-    fontFamily: "Courier Prime, ui-monospace, monospace"
-    fontSize: "13px"
-    fontWeight: 400
-rounded:
-  sheet: "2px"
-  control: "3px"
-  panel: "5px"
-components:
-  button-primary:
-    backgroundColor: "{colors.form-ink-700}"
-    textColor: "{colors.sheet}"
-    rounded: "{rounded.control}"
-    height: "44px"
-  button-secondary:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.form-ink-700}"
-    rounded: "{rounded.control}"
-  slip:
-    backgroundColor: "{colors.canary-50}"
-    textColor: "{colors.form-ink-800}"
-    rounded: "{rounded.sheet}"
+  display: "Barlow Condensed 800, upper case; hero and scoreboard use 900 italic (.broadcast)"
+  body: "Barlow 400-700"
 ---
 
-# Design System: Foil
+# Foil: Match Day
 
-## Overview
+Foil replays a sales deal in front of a simulated buying committee. The design tells it like a match broadcast: a
+score bug, players who back or block you, commentary, a red card and the coach's play. It turns a dry statistical
+result into something a product marketer wants to watch, without changing any number.
 
-**Creative North Star: "The Routing Slip"**
+## Principles
 
-A deal is a form that travels from desk to desk. Foil's signature object is a canary interoffice routing slip: five numbered desks (security & legal, champion, technical evaluator, procurement, economic buyer), each with a rubber stamp (APPROVED, BLOCKED, NO DECISION). Everything is printed in a single form-ink blue; typed values are in a typewriter face; verdicts are stamped in red, green or violet ink.
+- **Real score only.** The scoreboard and match report read from `lab.json` through `data/committee.ts`. The Berlin
+  sample honestly starts nil-nil (all 20 committees walk away). Never put flattering mock scores on the page.
+- **Navy is the pitch, yellow is the ball.** Marketing pages are full navy. Yellow marks what to look at or click.
+  Red is reserved for the live tag, blocked verdicts and red cards.
+- **Square, skewed, heavy.** No rounded corners. Broadcast tabs are skewed −8°. Headlines are Barlow Condensed upper
+  case; the hero and scoreboard use 900 italic.
+- **The app stays readable.** Work surfaces keep white cards on a light canvas; the brand lives in the navy sidebar
+  with the yellow active tab, the match report block, verdict chips and the pre-match briefing.
 
-The slip appears on the landing hero, in the sample deal and in the welcome memo. When the copy toggle changes, stamps re-thump onto the slip; that is the one authored motion.
+## Signature pieces
 
-**Key Characteristics:**
-- One printing ink (form-ink blue) for rules, headings and labels.
-- Canary second sheet for the slip and memos; white carbon sheet beneath.
-- Stamps carry the only saturated red/green/violet, and only as verdicts.
-- Typed (Courier Prime) for values a clerk would fill in: run counts, p-values, deal fields.
+- `components/match/MatchDay.tsx`: `Scoreboard` (score bug), `HalfToggle` (live pages vs after the edit),
+  `MatchReport` (who each player backed, commentary with a red card, coach's play). Used on the landing hero and as
+  the first tab of the sample deal.
+- `Stamp` is now a skewed verdict chip: Backed (yellow), Blocked (red card), No decision (navy), Signed.
+- `RoutingSlip` is presented as the Team sheet.
+- The welcome modal is a pre-match briefing; the sidebar guide is "Pre-match".
 
-## Colors
+## Vocabulary
 
-### Primary
-- **Form ink** (#213588, scale #182557–#eef1fb): every rule, heading, label and primary button.
+Meeting = one committee run. Player = one committee role (formerly desk). Match report, team sheet, second half (the
+edit), VAR (quote verification), replays (repeat runs).
 
-### Secondary
-- **Canary** (#fffbe8 / #fdf4bf): the slip, memos, getting-started card, placeholder notices.
+## Accessibility
 
-### Tertiary (verdict inks)
-- **Stamp red** (#c4281c) blocked; **stamp green** (#1b7a3d) approved; **stamp violet** (#5a3a9c) no decision. Tailwind's red/emerald/violet scales are remapped to these inks.
-
-### Neutral
-- **Paper** (#f6f7fa) page ground, **Sheet** (#ffffff) cards, cool greys for text (#101828 / #344054 / #475467).
-
-### Named Rules
-**The Stamp Ink Rule.** Red, green and violet mean a verdict. Never use them for decoration, links or brand accents.
-
-## Typography
-
-**Display / UI:** Archivo Variable (width axis used: 100 body, 112 display, 125 form titles)
-**Typed:** Courier Prime
-
-### Hierarchy
-- **Display** (800, 40–62px, wdth 112): marketing headlines.
-- **Form title** (800, uppercase, wdth 125): slip headers, plan names, section labels on forms.
-- **Body** (400, 15–18px, 1.55).
-- **Label** (600, 11px, uppercase, 0.08em tracking, form ink): field captions.
-- **Typed** (13–14px): values on the slip, statistics.
-
-## Layout
-
-Marketing: 1152px container, hero copy beside the slip (stacks under 1024px). App: 240px sidebar (68px icon rail under lg), 56px top bar, content to 1240px. Ruled tables with a 2px form-ink header rule.
-
-## Elevation & Depth
-
-Paper-on-desk depth: the slip sits on a slightly rotated white carbon sheet (`shadow-sheet`). Cards use a faint form-ink shadow; overlays use `shadow-lift`.
-
-## Shapes
-
-Near-square: 2px sheets, 3px controls, 5px large panels. Perforated top edge (`.perf-top`) on the slip. Stamps are double-ruled rounded rectangles with worn ink (SVG turbulence mask).
-
-## Components
-
-### Routing slip (`src/components/slip/RoutingSlip.tsx`)
-Canary sheet; header with deal, page under review and the copy toggle; five numbered desks; footer with committee support. All values come from `src/data/lab.json` via `src/data/committee.ts`.
-
-### Stamp (`src/components/slip/Stamp.tsx`)
-SVG impression, `animate-thump` (340ms, strong ease-out), re-keyed to replay; respects reduced motion.
-
-### Buttons
-Primary form-ink fill; secondary white with form-ink border; `scale(0.97)` press.
-
-### Onboarding
-`/start` sign-up → welcome memo (To / Re header, four steps) → sidebar "Getting started" checklist completed by visiting the sample deal tabs and the spar list.
-
-## Do's and Don'ts
-
-- Do show every effect with its run counts and p-value, and say "not re-measured" where a desk was not re-run.
-- Do state that edited copy in the experiment is hypothetical.
-- Don't stamp a verdict the data does not support (a 1-in-18 win is still "No decision").
-- Don't add decorative grid or line-field backgrounds.
-- Don't invent customers or testimonials; prices are flagged placeholders in `src/data/pricing.ts`.
+- White and mist on pitch navy exceed 9:1; navy on broadcast yellow exceeds 13:1. Red-card red is used as a fill
+  behind white bold text or as a shape, and `red-600` for red text on white.
+- The half toggle is a radiogroup; the scoreboard region is `aria-live="polite"` so the score change is announced.
+- The hero auto-plays the second half once, only without reduced motion and only if the visitor has not touched it.

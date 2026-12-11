@@ -4,45 +4,28 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Archivo Variable"', 'Archivo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"Archivo Variable"', 'Archivo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"Courier Prime"', 'ui-monospace', 'monospace'],
-        type: ['"Courier Prime"', 'ui-monospace', 'monospace'],
+        sans: ['Barlow', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Barlow Condensed"', 'Barlow', 'ui-sans-serif', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        type: ['"Barlow Condensed"', 'Barlow', 'ui-sans-serif', 'sans-serif'],
       },
       colors: {
-        // Form ink: every rule, caption and heading on the slip is printed in this one blue
-        ember: {
-          50: '#eef1fb',
-          100: '#dde3f6',
-          200: '#bcc7ee',
-          300: '#8e9fe0',
-          400: '#5d74cc',
-          500: '#3953b6',
-          600: '#2a42a0',
-          700: '#213588',
-          800: '#1c2c6e',
-          900: '#182557',
-        },
+        // Match Day navy: pitch-side panels, text and rules
+        ember: { 50: '#eef1fa', 100: '#dde2f2', 200: '#c3cbe6', 300: '#9faad4', 400: '#6f7fb8', 500: '#3a4c86', 600: '#22326a', 700: '#1b2a5c', 800: '#101c45', 900: '#0a1330' },
         // Stock families remapped to the slip's inks so existing utilities stay in-world
         emerald: { 50: '#eaf5ee', 100: '#d3ebdb', 200: '#a9d6b8', 300: '#74ba8c', 400: '#3f9a60', 500: '#1f8546', 600: '#1b7a3d', 700: '#166433', 800: '#124f29', 900: '#0e3d20' },
         amber: { 50: '#fffbe8', 100: '#fdf4bf', 200: '#faea8c', 300: '#f3da54', 400: '#e3c22a', 500: '#c9a514', 600: '#a1830b', 700: '#7a6208', 800: '#5c4a06', 900: '#433604' },
-        red: { 50: '#fbecea', 100: '#f6d5d1', 200: '#eeaaa3', 300: '#e37a70', 400: '#d64e41', 500: '#c4281c', 600: '#ab2318', 700: '#8c1d14', 800: '#6f1710', 900: '#56120c' },
+        red: { 50: '#fff0f3', 100: '#ffdbe3', 200: '#ffb3c4', 300: '#ff7f9c', 400: '#ff5279', 500: '#ff2e5b', 600: '#e0204a', 700: '#b8173b', 800: '#8f1430', 900: '#6b0f24' },
         violet: { 50: '#f1ecf9', 100: '#e2d8f3', 200: '#c6b2e6', 300: '#a587d4', 400: '#8461c0', 500: '#6b48ab', 600: '#5a3a9c', 700: '#4a2f82', 800: '#3b2568', 900: '#2e1d51' },
-        sky: { 50: '#eef1fb', 100: '#dde3f6', 200: '#bcc7ee', 300: '#8e9fe0', 400: '#5d74cc', 500: '#3953b6', 600: '#2a42a0', 700: '#213588', 800: '#1c2c6e', 900: '#182557' },
-        // Second sheet of the multipart form
-        canary: {
-          50: '#fffbe8',
-          100: '#fdf4bf',
-          200: '#faea8c',
-          300: '#f3da54',
-          400: '#e3c22a',
-        },
-        // Rubber-stamp inks
+        sky: { 50: '#eef1fa', 100: '#dde2f2', 200: '#c3cbe6', 300: '#9faad4', 400: '#6f7fb8', 500: '#3a4c86', 600: '#22326a', 700: '#1b2a5c', 800: '#101c45', 900: '#0a1330' },
+        // Broadcast yellow
+        canary: { 50: '#fffbe0', 100: '#fff6b8', 200: '#ffee85', 300: '#ffe14d', 400: '#ffd21a' },
+        // Referee's cards and result inks
         stamp: {
-          red: '#c4281c',
+          red: '#e0204a',
           green: '#1b7a3d',
           violet: '#5a3a9c',
-          ink: '#2b2f3a',
+          ink: '#0a1330',
         },
         sand: {
           50: '#f8f9fb',
@@ -59,7 +42,7 @@ export default {
         },
       },
       boxShadow: {
-        card: '0 1px 2px rgba(24,37,87,0.06)',
+        card: '0 1px 2px rgba(10,19,48,0.06)',
         lift: '0 18px 40px -14px rgba(24,37,87,0.30), 0 4px 10px -4px rgba(24,37,87,0.10)',
         sheet: '0 1px 0 rgba(24,37,87,0.06), 0 10px 30px -12px rgba(24,37,87,0.28)',
       },

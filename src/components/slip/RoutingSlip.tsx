@@ -43,13 +43,11 @@ export function RoutingSlip({
   return (
     <div className={cx('relative text-ember-800', className)}>
       {/* the carbon sheet beneath */}
-      <div aria-hidden className="absolute inset-0 translate-x-2 translate-y-2 rotate-[0.8deg] rounded-[2px] bg-white shadow-sheet" />
-      <div className="relative rounded-[2px] bg-canary-50 shadow-sheet">
-        <div aria-hidden className="perf-top h-[6px] text-canary-50" style={{ marginTop: -6 }} />
-        <div className="border-b-2 border-ember-700 px-5 pb-3 pt-4 sm:px-6">
+      <div className="relative border-t-[6px] border-canary-300 bg-white shadow-card ring-1 ring-ember-200">
+        <div className="border-b-2 border-ember-900 px-5 pb-3 pt-4 sm:px-6">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <p className="form-title text-[15px] text-ember-800 sm:text-base">Interoffice routing slip</p>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ember-700">Form FL-5 · Committee review</p>
+            <p className="form-title text-[22px] leading-none text-ember-900">Team sheet</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ember-700">Five players · one decision</p>
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[11px] uppercase tracking-[0.06em] text-ember-700">
             <div>

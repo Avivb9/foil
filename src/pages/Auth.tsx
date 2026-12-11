@@ -11,12 +11,12 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
     document.title = `${title} | Foil`;
   }, [title]);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f6f7fa] p-6">
+    <div className="flex min-h-screen items-center justify-center bg-ember-900 p-6">
       <div className="w-full max-w-[400px]">
         <Link to="/" aria-label="Foil home" className="mb-8 inline-block">
-          <Logo />
+          <Logo dark />
         </Link>
-        <div className="card p-7 sm:p-8">{children}</div>
+        <div className="border-t-[6px] border-canary-300 bg-white p-7 sm:p-8">{children}</div>
       </div>
     </div>
   );
@@ -27,7 +27,7 @@ function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
     <button
       type="submit"
       disabled={busy}
-      className="press mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[3px] bg-ember-700 text-[15px] font-semibold text-white hover:bg-ember-800 disabled:opacity-70"
+      className="press mt-6 inline-flex h-11 w-full items-center justify-center gap-2 bg-canary-300 font-display text-[21px] font-extrabold uppercase text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300 disabled:opacity-70"
     >
       {busy && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
@@ -95,7 +95,7 @@ export default function SignIn() {
   return (
     <Shell title={mode === 'reset' ? 'Reset your password' : 'Sign in'}>
       <h1 className="display text-[26px] font-bold text-ember-900">{mode === 'reset' ? 'Reset your password' : 'Sign in to Foil'}</h1>
-      <p className="mt-1.5 text-[14.5px] text-sand-600">{mode === 'reset' ? 'We’ll email you a link to choose a new one.' : 'Your deals and slips are where you left them.'}</p>
+      <p className="mt-1.5 text-[14.5px] text-sand-600">{mode === 'reset' ? 'We’ll email you a link to choose a new one.' : 'Your deals and match reports are where you left them.'}</p>
       <form onSubmit={submit} noValidate className="mt-7 space-y-4">
         <div>
           <label htmlFor="si-email" className="label">Email</label>
@@ -219,7 +219,7 @@ export function BillingDone() {
               ? `Your trial carries on until ${new Date(account!.trialEndsAt!).toLocaleDateString()}. The first charge comes after that.`
               : 'Thanks. A receipt is on its way to your inbox.'}
           </p>
-          <Link to="/deals" className={cx('press mt-6 inline-flex h-11 items-center gap-2 rounded-[3px] bg-ember-700 px-5 text-[15px] font-semibold text-white hover:bg-ember-800')}>
+          <Link to="/deals" className={cx('press mt-6 inline-flex h-11 items-center gap-2 bg-canary-300 px-6 font-display text-[19px] font-extrabold uppercase text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>
             Back to your deals <ArrowRight className="h-4 w-4" />
           </Link>
         </>

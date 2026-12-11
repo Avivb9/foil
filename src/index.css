@@ -1,6 +1,12 @@
-@import '@fontsource-variable/archivo/wdth.css';
-@import '@fontsource/courier-prime/400.css';
-@import '@fontsource/courier-prime/700.css';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow/700.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import '@fontsource/barlow-condensed/800.css';
+@import '@fontsource/barlow-condensed/800-italic.css';
+@import '@fontsource/barlow-condensed/900-italic.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -15,9 +21,8 @@
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-[#f6f7fa] text-sand-900 font-sans;
+    @apply bg-[#f3f5fb] text-sand-900 font-sans;
     caret-color: theme('colors.ember.700');
-    font-variation-settings: 'wdth' 100;
   }
   ::selection {
     @apply bg-canary-200 text-sand-900;
@@ -49,22 +54,39 @@
     @apply inline-flex h-5 min-w-[20px] items-center justify-center rounded border border-sand-200 bg-sand-50 px-1 font-mono text-[10px] font-medium text-sand-500;
   }
   .display {
-    font-family: 'Archivo Variable', Archivo, ui-sans-serif, system-ui, sans-serif;
-    font-variation-settings: 'wdth' 112;
-    letter-spacing: -0.02em;
+    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0;
+    line-height: 0.95;
   }
   .form-title {
-    font-family: 'Archivo Variable', Archivo, ui-sans-serif, sans-serif;
-    font-variation-settings: 'wdth' 125;
+    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
     font-weight: 800;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
   }
   .narrow {
-    font-variation-settings: 'wdth' 75;
+    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
   }
   .typed {
-    font-family: 'Courier Prime', ui-monospace, monospace;
+    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+  /* Broadcast caption: the heavy italic used for the hero and scoreboard */
+  .broadcast {
+    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+  }
+  .skew-btn {
+    transform: skewX(-8deg);
+  }
+  .skew-btn > * {
+    transform: skewX(8deg);
   }
   .perf-top {
     background-image: radial-gradient(circle at 6px 0, transparent 3px, currentColor 3.5px);
@@ -82,11 +104,11 @@
 /* thin scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #bcc7ee transparent;
+  scrollbar-color: #9faad4 transparent;
 }
 
 .hl-buzz {
-  background: linear-gradient(transparent 58%, rgba(243, 218, 84, 0.55) 58%);
+  background: linear-gradient(transparent 58%, rgba(255, 225, 77, 0.6) 58%);
   border-radius: 2px;
 }
 .hl-placeholder {
@@ -130,14 +152,10 @@
   display: none;
 }
 
-/* Form heading voice: Archivo, slightly expanded */
+/* Display headings: Barlow Condensed, heavy and upper case */
 .font-display {
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variation-settings: 'wdth' 112;
-}
-h1.display, h2.display, .display.font-semibold {
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: 0;
 }
 a { text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {

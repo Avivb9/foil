@@ -106,10 +106,10 @@ function Sidebar() {
   const loc = useLocation();
 
   return (
-    <aside className="no-print flex w-[68px] shrink-0 flex-col border-r border-ember-200 bg-[#f3f5fb] text-sand-600 lg:w-60">
+    <aside className="no-print flex w-[68px] shrink-0 flex-col bg-ember-900 text-ember-200 lg:w-60">
       <div className="flex h-14 items-center px-4 lg:px-5">
         <span className="hidden lg:block">
-          <Logo />
+          <Logo dark />
         </span>
         <span className="lg:hidden">
           <LogoMark />
@@ -126,8 +126,8 @@ function Sidebar() {
               className={({ isActive }) => {
                 const active = isActive || settingsActive;
                 return cx(
-                  'group relative flex h-9 items-center justify-center gap-3 rounded-[2px] px-2.5 text-[13.5px] font-medium transition-colors lg:justify-start',
-                  active ? 'bg-white text-ember-800 shadow-card ring-1 ring-ember-200 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-stamp-red' : 'text-sand-700 hover:bg-ember-50 hover:text-ember-800',
+                  'group relative flex h-10 items-center justify-center gap-3 px-2.5 text-[14px] font-medium transition-colors lg:justify-start',
+                  active ? 'bg-canary-300 text-ember-900 before:absolute before:inset-y-0 before:left-0 before:w-[4px] before:bg-red-500' : 'text-ember-200 hover:bg-white/[0.06] hover:text-white',
                 );
               }}
             >
@@ -139,8 +139,8 @@ function Sidebar() {
                       <Icon className="h-[17px] w-[17px]" />
                     </span>
                     <span className="hidden flex-1 lg:block">{label}</span>
-                    {to === '/spars' && <span className="hidden text-xs tabular-nums text-sand-500 lg:block">{sparCount}</span>}
-                    {to === '/reports' && <span className="hidden text-xs tabular-nums text-sand-500 lg:block">{reportCount}</span>}
+                    {to === '/spars' && <span className="hidden text-xs font-semibold tabular-nums opacity-70 lg:block">{sparCount}</span>}
+                    {to === '/reports' && <span className="hidden text-xs font-semibold tabular-nums opacity-70 lg:block">{reportCount}</span>}
                   </>
                 );
               }}
@@ -154,7 +154,7 @@ function Sidebar() {
         <button
           onClick={openIntro}
           title="Getting started"
-          className="flex h-9 w-full items-center justify-center gap-3 rounded-[2px] px-2.5 text-[13px] text-sand-700 transition-colors hover:bg-ember-50 hover:text-ember-800 lg:justify-start"
+          className="flex h-9 w-full items-center justify-center gap-3 px-2.5 text-[13px] text-ember-200 transition-colors hover:bg-white/[0.06] hover:text-white lg:justify-start"
         >
           <BookOpen className="h-4 w-4" />
           <span className="hidden lg:block">Getting started</span>
@@ -172,10 +172,10 @@ function GuideCard() {
   const count = GUIDE.filter((g) => done.includes(g.id)).length;
   const next = GUIDE.find((g) => !done.includes(g.id));
   return (
-    <div className="hidden rounded-[2px] border border-canary-400 bg-canary-50 p-3 lg:block">
+    <div className="hidden border-l-4 border-canary-300 bg-ember-800 p-3 text-ember-100 lg:block">
       <div className="flex items-center justify-between">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ember-800">Getting started</p>
-        <button onClick={() => hide(true)} aria-label="Hide getting started" className="rounded-[2px] p-0.5 text-sand-500 hover:text-sand-900">
+        <p className="font-display text-[16px] font-extrabold uppercase text-canary-300">Pre-match</p>
+        <button onClick={() => hide(true)} aria-label="Hide getting started" className="p-0.5 text-ember-300 hover:text-white">
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -184,8 +184,8 @@ function GuideCard() {
           const ok = done.includes(g.id);
           return (
             <li key={g.id}>
-              <NavLink to={g.to} className={cx('flex items-start gap-2 rounded-[2px] px-1 py-1 text-[12.5px] leading-snug hover:bg-canary-100', ok ? 'text-sand-500 line-through decoration-sand-400' : g === next ? 'font-semibold text-sand-900' : 'text-sand-700')}>
-                <span className={cx('mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border text-[10px] no-underline', ok ? 'border-stamp-green bg-stamp-green text-white' : 'border-ember-400 text-ember-700')}>
+              <NavLink to={g.to} className={cx('flex items-start gap-2 rounded-[2px] px-1 py-1 text-[12.5px] leading-snug hover:bg-white/[0.06]', ok ? 'text-ember-300 line-through decoration-ember-400' : g === next ? 'font-semibold text-white' : 'text-ember-200')}>
+                <span className={cx('mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border text-[10px] no-underline', ok ? 'border-canary-300 bg-canary-300 text-ember-900' : 'border-ember-400 text-ember-200')}>
                   {ok ? <Check className="h-3 w-3" /> : i + 1}
                 </span>
                 {g.title}
@@ -194,7 +194,7 @@ function GuideCard() {
           );
         })}
       </ol>
-      <p className="mt-2 text-[11.5px] text-sand-600">{count === GUIDE.length ? 'All done. Write your own deal brief next.' : `${count} of ${GUIDE.length} done`}</p>
+      <p className="mt-2 text-[11.5px] text-ember-300">{count === GUIDE.length ? 'All done. Write your own deal brief next.' : `${count} of ${GUIDE.length} done`}</p>
     </div>
   );
 }
@@ -256,7 +256,7 @@ function Topbar() {
         width="w-64"
         trigger={({ toggle, open }) => (
           <button onClick={toggle} aria-expanded={open} className="flex h-9 items-center gap-2 rounded-[3px] px-2 transition hover:bg-sand-200/60">
-            <span className="flex h-6 w-6 items-center justify-center rounded-[2px] bg-ember-700 text-[11px] font-bold text-white">
+            <span className="flex h-6 w-6 items-center justify-center bg-ember-900 font-display text-[13px] font-extrabold text-canary-300">
               {workspaceName.charAt(0)}
             </span>
             <span className="text-sm font-semibold text-sand-900">{workspaceName}</span>

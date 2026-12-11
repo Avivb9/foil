@@ -53,7 +53,7 @@ export default function Start() {
     if (!profileOnly && !/^\S+@\S+\.\S+$/.test(email)) fe.email = 'Enter a work email. We send your confirmation link there.';
     if (!profileOnly && pw.length < 8) fe.pw = 'Use at least 8 characters.';
     setFieldErr(fe);
-    if (name.trim().length < 2) setErr('Add your name so the slip knows who routed it.');
+    if (name.trim().length < 2) setErr('Add your name so the match report knows whose it is.');
     if (name.trim().length < 2 || fe.email || fe.pw) return;
     const prof = { name: name.trim(), company: company.trim(), role, meta: { focus } };
     setBusy(true);
@@ -80,14 +80,14 @@ export default function Start() {
 
   return (
     <div className="grid min-h-screen bg-[#f6f7fa] lg:grid-cols-[1fr_minmax(0,560px)]">
-      <aside className="hidden flex-col justify-between bg-ember-800 p-12 text-white lg:flex">
+      <aside className="hidden flex-col justify-between border-r-[6px] border-canary-300 bg-ember-900 p-12 text-white lg:flex">
         <Link to="/" aria-label="Foil home">
           <Logo dark />
         </Link>
         <div className="max-w-md">
-          <p className="display text-[34px] font-bold leading-tight">Your first slip is already on the desk.</p>
+          <p className="broadcast text-[64px] leading-[0.86]">Your squad is<br /><span className="text-canary-300">warming up.</span></p>
           <p className="mt-4 text-[16px] leading-relaxed text-ember-100">
-            Sign up and you land in the Berlin sample deal: five desks, three vendors, every stamp backed by a quote you can check.
+            Sign up and you land in the Berlin sample match: five players, three vendors, every call backed by a quote you can check.
           </p>
         </div>
         <div className="max-w-md border-y border-ember-600 py-4">
@@ -224,7 +224,7 @@ export default function Start() {
               {/already has an account/.test(formErr) && <Link to="/signin" className="font-semibold underline">Sign in</Link>}
             </p>
           )}
-          <button type="submit" disabled={busy} className="press mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-ember-700 text-[15px] font-semibold text-white hover:bg-ember-800 disabled:opacity-70">
+          <button type="submit" disabled={busy} className="press mt-8 inline-flex h-12 w-full items-center justify-center gap-2 bg-canary-300 font-display text-[21px] font-extrabold uppercase text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300 disabled:opacity-70">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {isTrial ? `Start my ${plan.name} trial` : 'Open the sample deal'} <ArrowRight className="h-4 w-4" />
           </button>

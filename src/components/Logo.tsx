@@ -1,15 +1,13 @@
 import { cx } from './ui';
 
-/** Foil mark: a rubber-stamp impression, a ruled box with the F set inside, set at an angle. */
-export function LogoMark({ className, size = 28, inverse }: { className?: string; size?: number; inverse?: boolean }) {
-  const ink = inverse ? '#ffffff' : '#213588';
+/** Foil mark: a broadcast score tab, skewed like a scoreboard bug, with the F cut into it. */
+export function LogoMark({ className, size = 28, inverse: _inverse }: { className?: string; size?: number; inverse?: boolean }) {
+  const ink = '#0a1330';
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} className={className} aria-hidden>
-      <g transform="rotate(-8 16 16)">
-        <rect x="4" y="4" width="24" height="24" rx="3" fill="none" stroke={ink} strokeWidth="2.4" />
-        <rect x="7.2" y="7.2" width="17.6" height="17.6" rx="1.5" fill="none" stroke={ink} strokeWidth="0.9" />
-        <path d="M12.5 22.5V10h8M12.5 16h6" stroke="#c4281c" strokeWidth="3" strokeLinecap="square" fill="none" />
-      </g>
+      <path d="M8 4h22l-6 24H2z" fill="#ffe14d" />
+      <path d="M11.6 23.5 15.4 8.5h9.2M13.4 16.4h6.8" stroke={ink} strokeWidth="3.4" strokeLinecap="square" fill="none" />
+      <path d="M26.5 28h4.3l1.2-4.6h-4.3z" fill="#ff2e5b" />
     </svg>
   );
 }
@@ -17,8 +15,10 @@ export function LogoMark({ className, size = 28, inverse }: { className?: string
 export function Logo({ className, dark }: { className?: string; dark?: boolean }) {
   return (
     <span className={cx('inline-flex items-center gap-2', className)}>
-      <LogoMark inverse={dark} />
-      <span className={cx('form-title text-[19px] leading-none', dark ? 'text-white' : 'text-ember-800')}>Foil</span>
+      <LogoMark />
+      <span className={cx('broadcast text-[27px] leading-none', dark ? 'text-white' : 'text-ember-900')}>
+        Foil<span className={dark ? 'text-canary-300' : 'text-red-500'}>.</span>
+      </span>
     </span>
   );
 }

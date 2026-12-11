@@ -1,7 +1,7 @@
 import lab from './lab.json';
 
 /**
- * The Berlin sample deal, reshaped for the routing slip. Every number here is
+ * The Berlin sample deal, reshaped for the match report and team sheet. Every number here is
  * read from lab.json (the measured experiment); nothing is typed in by hand.
  */
 export type Verdict = 'approved' | 'blocked' | 'no-decision' | 'won';

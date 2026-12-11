@@ -10,8 +10,8 @@ export interface GuideStep {
 
 /** The getting-started route: four stops, each completed by visiting it. */
 export const GUIDE: GuideStep[] = [
-  { id: 'slip', title: 'Read the routing slip', hint: 'Who stamps the Berlin deal BLOCKED, and on what.', to: '/deals/berlin' },
-  { id: 'edit', title: 'Try the two-paragraph edit', hint: 'Flip the copy and watch which stamps change.', to: '/deals/berlin?tab=edit' },
+  { id: 'slip', title: 'Read the match report', hint: 'Which players block the Berlin deal, and on what.', to: '/deals/berlin' },
+  { id: 'edit', title: 'Play the second half', hint: 'Add two paragraphs and watch which players turn.', to: '/deals/berlin?tab=edit' },
   { id: 'evidence', title: 'Check the evidence', hint: 'Every verdict quotes the page. See how often that holds.', to: '/deals/berlin?tab=evidence' },
   { id: 'spar', title: 'Spar your positioning', hint: 'Five buyer personas push back on one statement.', to: '/spars' },
 ];

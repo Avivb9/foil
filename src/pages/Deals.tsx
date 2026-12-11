@@ -1,6 +1,7 @@
 import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { HalfToggle, MatchReport, Scoreboard } from '../components/match/MatchDay';
 import { RoutingSlip, type SlipState } from '../components/slip/RoutingSlip';
 import { Stamp } from '../components/slip/Stamp';
 import { Button, Tabs, cx } from '../components/ui';
@@ -23,7 +24,7 @@ export function DealsList() {
     <div className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[34px] font-semibold leading-tight text-ember-900">Deals</h1>
+          <h1 className="display text-[44px] leading-none text-ember-900">Deals</h1>
           <p className="mt-1 text-[15px] text-sand-600">Each deal routes vendor pages past one buying committee.</p>
         </div>
         <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => nav('/deals/new')}>
@@ -139,7 +140,7 @@ export function DealView() {
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[34px] font-semibold leading-tight text-ember-900">Berlin analytics, Series B</h1>
+          <h1 className="display text-[44px] leading-none text-ember-900">Berlin analytics, Series B</h1>
           <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{BRIEF.buyer}. Choosing between {VENDORS.join(', ')}.</p>
         </div>
         <p className="typed text-[13px] text-sand-600">{TOTALS.committeeRuns} committee runs · {TOTALS.agentCalls} agent calls</p>
@@ -151,16 +152,26 @@ export function DealView() {
           onChange={setTab}
           layoutId="deal-tabs"
           tabs={[
-            { value: 'slip', label: 'Routing slip' },
-            { value: 'edit', label: 'Edit test' },
+            { value: 'slip', label: 'Match report' },
+            { value: 'edit', label: 'The edit' },
             { value: 'evidence', label: 'Evidence' },
-            { value: 'brief', label: 'Deal brief' },
+            { value: 'brief', label: 'Team sheet' },
           ]}
         />
       </div>
 
       {tab === 'slip' && (
-        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,480px)_1fr]">
+        <section aria-label="Match report" className="mt-8 bg-ember-900 p-4 sm:p-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <Scoreboard half={slip === 'before' ? 'first' : 'second'} />
+            <HalfToggle half={slip === 'before' ? 'first' : 'second'} onChange={(h) => setSlip(h === 'first' ? 'before' : 'after')} />
+          </div>
+          <MatchReport half={slip === 'before' ? 'first' : 'second'} />
+        </section>
+      )}
+
+      {tab === 'slip' && (
+        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,480px)_1fr]">
           <RoutingSlip state={slip} onStateChange={setSlip} />
           <div className="space-y-8">
             <section>
@@ -202,9 +213,9 @@ export function DealView() {
               </div>
               <p className="mt-2 text-[12.5px] text-sand-600">A desk blocks when its requirement is not met, or unclear: the owner does not accept “unclear”.</p>
             </section>
-            <div className="rounded-[2px] border border-canary-400 bg-canary-50 p-4">
+            <div className="border-l-4 border-canary-300 bg-white p-4 shadow-card">
               <p className="text-[14.5px] text-sand-900">
-                Next: see what two added paragraphs do to {AB.vendor}’s stamps.
+                Next: see what two added paragraphs do to {AB.vendor}’s result.
               </p>
               <button onClick={() => setTab('edit')} className="press mt-3 inline-flex items-center gap-2 text-[14px] font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">
                 Open the edit test <ArrowRight className="h-4 w-4" />

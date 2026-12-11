@@ -7,11 +7,10 @@ import { useCloud } from '../../lib/cloud';
 
 const CREDIT = 'https://avivbraun.com/?utm_source=foil&utm_medium=app&utm_campaign=portfolio&utm_content=site_footer';
 const LINKS = [
-  { to: '/tour', label: 'Tour' },
-  { to: '/#how', label: 'How it works' },
+  { to: '/#how', label: 'How a match works' },
+  { to: '/deals/berlin', label: 'Sample match' },
   { to: '/#evidence', label: 'Evidence' },
   { to: '/pricing', label: 'Pricing' },
-  { to: '/lab', label: 'The experiment' },
 ];
 
 export function PrimaryLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
@@ -19,7 +18,7 @@ export function PrimaryLink({ to, children, className }: { to: string; children:
     <Link
       to={to}
       className={cx(
-        'press inline-flex h-11 items-center justify-center gap-2 rounded-[3px] bg-ember-700 px-5 text-[15px] font-semibold text-white shadow-card hover:bg-ember-800',
+        'press inline-flex h-12 items-center justify-center gap-2 bg-canary-300 px-6 font-display text-[19px] font-extrabold uppercase tracking-[0.01em] text-ember-900 hover:bg-white',
         className,
       )}
     >
@@ -33,7 +32,7 @@ export function SecondaryLink({ to, children, className }: { to: string; childre
     <Link
       to={to}
       className={cx(
-        'press inline-flex h-11 items-center justify-center gap-2 rounded-[3px] border border-ember-700 bg-white px-5 text-[15px] font-semibold text-ember-700 hover:bg-ember-50',
+        'press inline-flex h-12 items-center justify-center gap-2 border-2 border-ember-500 px-6 font-display text-[19px] font-extrabold uppercase tracking-[0.01em] text-white hover:border-canary-300 hover:text-canary-300',
         className,
       )}
     >
@@ -47,28 +46,28 @@ export function SiteHeader() {
   const signedIn = useCloud((s) => !!s.session);
   const acct = signedIn ? { to: '/deals', label: 'Open your deals' } : { to: '/signin', label: 'Sign in' };
   return (
-    <header className="sticky top-0 z-30 border-b-2 border-ember-700 bg-white">
+    <header className="sticky top-0 z-30 border-b border-ember-700 bg-ember-900/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-8">
         <Link to="/" aria-label="Foil home" className="shrink-0">
-          <Logo />
+          <Logo dark />
         </Link>
         <nav aria-label="Site" className="hidden flex-1 items-center gap-1 md:flex">
           {LINKS.map((l) => (
-            <Link key={l.to} to={l.to} className="rounded-[3px] px-3 py-2 text-[14px] font-medium text-ember-800 hover:bg-ember-50">
+            <Link key={l.to} to={l.to} className="px-3 py-2 text-[15px] font-medium text-ember-200 hover:text-white">
               {l.label}
             </Link>
           ))}
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
-          <Link to={acct.to} className="rounded-[3px] px-3 py-2 text-[14px] font-medium text-ember-800 hover:bg-ember-50">
+          <Link to={acct.to} className="px-3 py-2 text-[15px] font-medium text-ember-200 hover:text-white">
             {acct.label}
           </Link>
-          <PrimaryLink to="/start?plan=pmm" className="h-10 px-4 text-[14px]">
-            Start free trial
+          <PrimaryLink to="/start?plan=pmm" className="skew-btn h-10 px-4 text-[17px]">
+            <span>Kick off free</span>
           </PrimaryLink>
         </div>
         <button
-          className="press ml-auto inline-flex h-10 w-10 items-center justify-center rounded-[3px] text-ember-800 hover:bg-ember-50 md:hidden"
+          className="press ml-auto inline-flex h-10 w-10 items-center justify-center text-white hover:bg-white/10 md:hidden"
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
@@ -77,9 +76,9 @@ export function SiteHeader() {
         </button>
       </div>
       {open && (
-        <nav aria-label="Site" className="border-t border-ember-200 bg-white px-5 pb-5 pt-2 md:hidden">
+        <nav aria-label="Site" className="border-t border-ember-700 bg-ember-900 px-5 pb-5 pt-2 md:hidden">
           {LINKS.map((l) => (
-            <Link key={l.to} to={l.to} onClick={() => setOpen(false)} className="block border-b border-ember-100 py-3 text-[15px] font-medium text-ember-800">
+            <Link key={l.to} to={l.to} onClick={() => setOpen(false)} className="block border-b border-ember-700 py-3 text-[15px] font-medium text-ember-100">
               {l.label}
             </Link>
           ))}
@@ -99,19 +98,19 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="bg-ember-900 text-ember-100">
+    <footer className="border-t-4 border-canary-300 bg-ember-900 text-ember-100">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <Logo dark />
           <p className="mt-4 max-w-xs text-[14px] leading-relaxed text-ember-200">
-            A rehearsal for the buying committee. It tells you who blocks the deal before sales does.
+            Play the deal before the deal. A rehearsal for the buying committee that tells you who blocks it, and which line wins them back.
           </p>
         </div>
         <div>
           <p className="form-title text-[12px] text-white">Product</p>
           <ul className="mt-3 space-y-2 text-[14px]">
             <li><Link className="hover:text-white" to="/tour">Product tour</Link></li>
-            <li><Link className="hover:text-white" to="/deals/berlin">Sample deal</Link></li>
+            <li><Link className="hover:text-white" to="/deals/berlin">Sample match</Link></li>
             <li><Link className="hover:text-white" to="/spars">Positioning spar</Link></li>
             <li><Link className="hover:text-white" to="/pricing">Pricing</Link></li>
           </ul>

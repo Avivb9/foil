@@ -173,7 +173,7 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
           <p className="mt-2 max-w-prose text-[14.5px] text-sand-800">
             {account?.trialExpired
               ? 'Your trial has ended, so your brief is saved but runs are paused. Choose a plan to pick up where you left off.'
-              : 'Your brief is saved. Runs read your vendor pages with five simulated desks and stamp who blocks the deal, with the quote behind each stamp.'}
+              : 'Your brief is saved. Each meeting reads your vendor pages with five simulated players and shows who blocks the deal, with the quote behind each call.'}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {session ? (

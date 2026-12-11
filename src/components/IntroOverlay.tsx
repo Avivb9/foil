@@ -51,31 +51,29 @@ export function IntroOverlay() {
             animate={{ opacity: 1, transform: 'translateY(0px) scale(1)' }}
             exit={{ opacity: 0, transform: 'translateY(6px) scale(0.99)' }}
             transition={{ duration: 0.26, ease: [0.23, 1, 0.32, 1] }}
-            className="w-full max-w-[560px] rounded-[2px] bg-canary-50 text-sand-900 shadow-lift"
+            className="w-full max-w-[580px] overflow-hidden border-t-[6px] border-canary-300 bg-white text-sand-900 shadow-lift"
           >
-            <div className="border-b-2 border-ember-700 px-6 pb-4 pt-5 sm:px-8">
+            <div className="bg-ember-900 px-6 pb-5 pt-5 text-white sm:px-8">
               <div className="flex items-center justify-between">
-                <p className="form-title text-[14px] text-ember-800">Memo</p>
+                <p className="flex items-center gap-2 font-display text-[15px] font-extrabold uppercase italic">
+                  <span className="bg-red-500 px-2 py-0.5">Pre-match</span>
+                  <span className="text-ember-200">Briefing for {signup?.name || 'you'}{signup?.company ? `, ${signup.company}` : ''}</span>
+                </p>
                 <LogoMark size={26} />
               </div>
-              <dl className="mt-3 grid grid-cols-[3.5rem_1fr] gap-y-1 text-[13px]">
-                <dt className="font-semibold uppercase tracking-[0.06em] text-ember-700">To</dt>
-                <dd className="typed">{signup?.name || 'You'}{signup?.company ? `, ${signup.company}` : ''}</dd>
-                <dt className="font-semibold uppercase tracking-[0.06em] text-ember-700">Re</dt>
-                <dd className="typed">Your first deal is on the desk</dd>
-              </dl>
+              <h2 id="welcome-title" className="broadcast mt-4 text-[44px] leading-[0.88]">
+                {first ? `${first}, the sample match` : 'The sample match'}
+                <span className="block text-canary-300">is ready to watch.</span>
+              </h2>
             </div>
             <div className="px-6 py-6 sm:px-8">
-              <h2 id="welcome-title" className="display text-[26px] font-bold leading-tight text-ember-900">
-                {first ? `${first}, start with the Berlin deal.` : 'Start with the Berlin deal.'}
-              </h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-sand-700">
-                It is a real experiment: five desks, three analytics vendors, 47 committee runs. Four stops show you how to read it, and the same steps work on your own pages.
+              <p className="text-[15px] leading-relaxed text-sand-700">
+                A real experiment: five players, three analytics vendors, one Berlin deal. Four stops show you how to read it, and the same steps work on your own pages.
               </p>
-              <ol className="mt-5 divide-y divide-ember-200 border-y border-ember-200">
+              <ol className="mt-5 divide-y divide-ember-100 border-y border-ember-100">
                 {GUIDE.map((g, i) => (
-                  <li key={g.id} className="grid grid-cols-[1.75rem_1fr] gap-2 py-3">
-                    <span className="typed text-[14px] text-ember-600">{i + 1}.</span>
+                  <li key={g.id} className="grid grid-cols-[2.25rem_1fr] gap-2 py-3">
+                    <span className="font-display text-[22px] font-extrabold leading-none text-ember-900">{String(i + 1).padStart(2, '0')}</span>
                     <span>
                       <span className="block text-[14.5px] font-semibold text-sand-900">{g.title}</span>
                       <span className="block text-[13px] text-sand-600">{g.hint}</span>
@@ -84,7 +82,7 @@ export function IntroOverlay() {
                 ))}
               </ol>
               <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button onClick={closeIntro} className="press h-11 rounded-[3px] px-4 text-[14.5px] font-semibold text-ember-700 hover:bg-ember-50">
+                <button onClick={closeIntro} className="press h-12 px-4 text-[15px] font-semibold text-ember-700 hover:bg-ember-50">
                   I’ll look around first
                 </button>
                 <button
@@ -93,9 +91,9 @@ export function IntroOverlay() {
                     closeIntro();
                     nav(GUIDE[0].to);
                   }}
-                  className="press inline-flex h-11 items-center justify-center gap-2 rounded-[3px] bg-ember-700 px-5 text-[14.5px] font-semibold text-white hover:bg-ember-800"
+                  className="press inline-flex h-12 items-center justify-center gap-2 bg-canary-300 px-6 font-display text-[20px] font-extrabold uppercase text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300"
                 >
-                  Read the routing slip <ArrowRight className="h-4 w-4" />
+                  Watch the match <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>

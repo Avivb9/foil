@@ -23,7 +23,7 @@ type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-ember-700 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_1px_2px_rgba(24,37,87,0.35)] hover:bg-ember-800 active:bg-ember-900 disabled:bg-ember-300',
+    'bg-ember-900 text-white shadow-[inset_0_-3px_0_#ffe14d] hover:bg-ember-700 disabled:bg-ember-300 disabled:shadow-none',
   secondary: 'bg-white text-ember-900 border border-ember-200 hover:bg-ember-50 hover:border-ember-300 disabled:text-sand-400',
   ghost: 'text-sand-700 hover:bg-sand-200/60 hover:text-sand-900 disabled:text-sand-400',
   danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300',
@@ -51,7 +51,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cx(
-        'press inline-flex select-none items-center justify-center whitespace-nowrap rounded-[3px] font-semibold disabled:cursor-not-allowed',
+        'press inline-flex select-none items-center justify-center whitespace-nowrap rounded-[2px] font-semibold disabled:cursor-not-allowed',
         VARIANTS[variant],
         SIZES[size],
         className,
