@@ -6,7 +6,7 @@ import { decide } from '../_lib/committee.js';
 import type { Provider } from '../_lib/providers.js';
 import { fail, json, requirePaid, rpc, secret, useUnits } from '../_saas.js';
 
-export const config = { maxDuration: 120 };
+
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const STOP = new Set(['with', 'that', 'this', 'from', 'have', 'than', 'they', 'their', 'into', 'more', 'less', 'your', 'about', 'should', 'must', 'without']);

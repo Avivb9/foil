@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { snapshotPage } from '../_lib/snapshot.js';
 import { fail, json, requirePaid, rpc, secret } from '../_saas.js';
 
-export const config = { maxDuration: 60 };
+
 
 export async function POST(req: Request): Promise<Response> {
   try {
