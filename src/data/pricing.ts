@@ -8,8 +8,8 @@ export const SHOW_PLACEHOLDER_NOTICE = false;
 /** Free trial length on paid plans, in days. No card is collected for a trial. */
 export const TRIAL_DAYS = 14;
 
-/** Months charged when billed yearly (12 for the price of 10). */
-export const ANNUAL_MONTHS_PAID = 10;
+/** Months charged when billed yearly: 20% off, so 12 months cost 9.6. */
+export const ANNUAL_MONTHS_PAID = 9.6;
 
 export type Billing = 'monthly' | 'annual';
 
@@ -41,7 +41,7 @@ export const PLANS: Plan[] = [
   {
     id: 'pmm',
     name: 'Solo PMM',
-    price: 49,
+    price: 10,
     unit: 'per month',
     blurb: 'One marketer testing their own pages before launch.',
     runs: '3 deals · 200 meetings a month',
@@ -53,7 +53,7 @@ export const PLANS: Plan[] = [
   {
     id: 'team',
     name: 'Team',
-    price: 149,
+    price: 40,
     unit: 'per month, up to 10 seats',
     blurb: 'Marketing, sales and product reading the same match report.',
     runs: '10 deals · 1,000 meetings a month',

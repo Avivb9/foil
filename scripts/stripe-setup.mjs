@@ -9,9 +9,9 @@
 const PRODUCT = 'foil';
 const LABEL = 'Foil';
 /** plan id → display name, monthly USD price (per seat if PER_SEAT), from src/data/pricing.ts. */
-const PLANS = {"pmm": {"name": "Solo PMM", "monthly": 49}, "team": {"name": "Team", "monthly": 149}};
+const PLANS = {"pmm": {"name": "Solo PMM", "monthly": 10}, "team": {"name": "Team", "monthly": 40}};
 const PER_SEAT = false;
-const ANNUAL_MONTHS_PAID = 10;
+const ANNUAL_MONTHS_PAID = 9.6; // 20% off yearly
 const EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
 
 const key = process.env.STRIPE_SECRET_KEY;
@@ -56,7 +56,7 @@ for (const [plan, { name, monthly }] of Object.entries(PLANS)) {
   const prices = [];
   for (const [billing, amount, interval] of [
     ['monthly', monthly, 'month'],
-    ['annual', monthly * ANNUAL_MONTHS_PAID, 'year'],
+    ['annual', Math.round(monthly * ANNUAL_MONTHS_PAID), 'year'],
   ]) {
     const lookup = `${PRODUCT}_${plan}_${billing}`;
     const found = (await api('prices', { 'lookup_keys[]': lookup, active: 'true' }, 'GET')).data[0];
