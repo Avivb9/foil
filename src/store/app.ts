@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import type { RoleKey } from '../../api/_lib/agent';
+import { STANDARD, cleanPanel, sameText, type Buyer, type BuyerText, type Panel } from '../../api/_lib/buyers';
+import { MAX_READS } from '../logic/statement';
 import { DEFAULT_PERSONAS, LENSES, PERSONA_COLORS } from '../data/personas';
 import {
   EXAMPLE_OWNER,
@@ -11,7 +14,7 @@ import {
 } from '../data/seed';
 import { EMPTY_FIELDS } from '../data/examples';
 import { DEFAULT_WEIGHTS } from '../logic/scoring';
-import type { Fields, Lens, Persona, PressureMode, Report, RunSnapshot, Spar, Weights } from '../logic/types';
+import type { Fields, Lens, Persona, PressureMode, Report, RunSnapshot, Spar, StatementRead, Weights } from '../logic/types';
 
 /** localStorage wrapper that never throws (private windows, blocked storage, quota). */
 const safeStorage: StateStorage = {
@@ -49,6 +52,9 @@ export interface Profile {
 
 interface AppState {
   spars: Spar[];
+  /** The AI buyers this workspace changed. The same five read every page test and every statement. */
+  panel: Panel;
+  /** The rule-based readers of the quick check. */
   personas: Persona[];
   reports: Report[];
   weights: Weights;
@@ -67,8 +73,15 @@ interface AppState {
   duplicateSpar: (id: string) => string | null;
   deleteSpar: (id: string) => void;
   recordRun: (id: string, run: RunSnapshot) => void;
+  addRead: (id: string, read: StatementRead) => void;
   saveVersion: (id: string, label: string, snapshot: Omit<RunSnapshot, 'id' | 'at' | 'label'>) => RunSnapshot | null;
   restoreVersion: (id: string, versionId: string) => void;
+
+  /** Saves a buyer as a new version, if the words changed. */
+  setBuyer: (role: RoleKey, text: BuyerText) => void;
+  /** A need from a lost deal, asked in every page test from now on. Null when there is no room. */
+  addStanding: (role: RoleKey, need: { text: string; said?: string }) => string | null;
+  removeStanding: (role: RoleKey, id: string) => void;
 
   togglePersona: (id: string) => void;
   addPersona: (p: { name: string; role: string; lens: Lens; bio?: string }) => Persona;
@@ -107,6 +120,7 @@ const examples = () => {
 function seedState() {
   return {
     ...examples(),
+    panel: {} as Panel,
     personas: DEFAULT_PERSONAS.map((p) => ({ ...p })),
     weights: { ...DEFAULT_WEIGHTS },
     defaultMode: 'tough' as PressureMode,
@@ -136,6 +150,13 @@ function migrate(old: unknown, version: number) {
   };
 }
 
+/** The next version of a buyer. */
+const change = (panel: Panel, role: RoleKey, patch: Partial<Omit<Buyer, 'v'>>): Panel => {
+  const b: Buyer = panel[role] ?? { ...STANDARD[role], v: 1, always: [] };
+  return cleanPanel({ ...panel, [role]: { ...b, ...patch, v: b.v + 1 } }) ?? {};
+};
+const nextStanding = (panel: Panel) => `A${Math.max(0, ...Object.values(panel).flatMap((b) => b.always.map((n) => Number(n.id.slice(1))))) + 1}`;
+
 const now = () => new Date().toISOString();
 const VERSION = 2;
 
@@ -153,9 +174,11 @@ export function mergeWorkspace(saved: string, local: string): string {
     const spars = fresh(b.spars, a.spars).filter((x) => !isUntouchedSpar(x)).map((x) => ({ ...x, owner: who(x.owner) }));
     const reports = fresh(b.reports, a.reports).filter((r) => !isUntouchedReport(r)).map((r) => ({ ...r, createdBy: who(r.createdBy) }));
     const personas = fresh(b.personas, a.personas).filter((p) => p.custom);
-    if (!spars.length && !reports.length && !personas.length) return saved;
+    // Buyers set up signed out move to the account, unless the account already has its own.
+    const panel = Object.keys(a.panel ?? {}).length ? a.panel : (b.panel ?? {});
+    if (!spars.length && !reports.length && !personas.length && panel === a.panel) return saved;
     return JSON.stringify({
-      state: { ...a, spars: [...spars, ...(a.spars ?? [])], reports: [...reports, ...(a.reports ?? [])], personas: [...(a.personas ?? []), ...personas] },
+      state: { ...a, spars: [...spars, ...(a.spars ?? [])], reports: [...reports, ...(a.reports ?? [])], personas: [...(a.personas ?? []), ...personas], panel },
       version: VERSION,
     });
   } catch {
@@ -188,6 +211,7 @@ export const useApp = create<AppState>()(
         return id;
       },
 
+      addRead: (id, read) => set((s) => ({ spars: s.spars.map((x) => (x.id === id ? { ...x, reads: [...(x.reads ?? []), read].slice(-MAX_READS) } : x)) })),
       updateSpar: (id, patch) =>
         set((s) => ({ spars: s.spars.map((sp) => (sp.id === id ? { ...sp, ...patch, updatedAt: now() } : sp)) })),
 
@@ -207,6 +231,7 @@ export const useApp = create<AppState>()(
           owner: get().profile.name || 'You',
           status: 'Draft',
           versions: [],
+          reads: undefined,
           lastRun: null,
           draft: { ...src.draft },
           createdAt: now(),
@@ -241,6 +266,20 @@ export const useApp = create<AppState>()(
             return v ? { ...sp, draft: { ...v.fields }, mode: v.mode, updatedAt: now() } : sp;
           }),
         })),
+
+      setBuyer: (role, text) =>
+        set((s) => {
+          const next = change(s.panel, role, text)[role];
+          return next && sameText(next, s.panel[role] ?? STANDARD[role]) ? s : { panel: change(s.panel, role, text) };
+        }),
+      addStanding: (role, need) => {
+        const id = nextStanding(get().panel);
+        const panel = change(get().panel, role, { always: [...(get().panel[role]?.always ?? []), { id, ...need }] });
+        if (!panel[role]?.always.some((n) => n.id === id)) return null;
+        set({ panel });
+        return id;
+      },
+      removeStanding: (role, id) => set((s) => ({ panel: change(s.panel, role, { always: (s.panel[role]?.always ?? []).filter((n) => n.id !== id) }) })),
 
       togglePersona: (id) => set((s) => ({ personas: s.personas.map((p) => (p.id === id ? { ...p, enabled: !p.enabled } : p)) })),
 

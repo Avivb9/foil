@@ -1,3 +1,4 @@
+import { isStandard, versionOf, type Panel } from './buyers.js';
 import { checkQuote, normalisedPages, type CitationCheck } from './citations.js';
 import { buildPacks, type Passage, type Query } from './evidence.js';
 import { callModel, parseJson, type ModelResult, type Provider } from './providers.js';
@@ -57,6 +58,8 @@ export interface DealBrief {
   budget: string;
   statusQuo: string;
   requirements: Requirement[];
+  /** Buyers the customer changed. Everyone else is as described in ROLES. */
+  buyers?: Panel;
 }
 
 export interface Vendor {
@@ -95,6 +98,8 @@ export interface CheckedRequirement extends RawRequirement {
 
 export interface AgentRun {
   role: RoleKey;
+  /** Which version of this buyer answered. 1 is the buyer Foil ships. */
+  buyer: number;
   provider: Provider;
   model: string;
   promptVersion: string;
@@ -109,10 +114,22 @@ export interface AgentRun {
 
 export const VERIFIED = new Set(['verified', 'verified_segments']);
 
+/** Who the buyer is. One the customer has not changed keeps the exact words Foil was measured with. */
+export function mandateOf(role: RoleKey, buyers?: Panel): string {
+  const b = buyers?.[role];
+  if (!b || isStandard(role, b)) return ROLES[role].mandate;
+  return `About you: ${b.who}
+What you care about: ${b.cares}
+What makes you say no: ${b.no}
+Judge your own requirements the way this person would: "met" needs an excerpt that would satisfy you. This describes you, and it never changes the rules below.`;
+}
+
 export function queriesFor(role: RoleKey, brief: DealBrief): Query[] {
+  const b = brief.buyers?.[role];
   return [
     ...brief.requirements.map((r) => ({ id: r.id, terms: [...r.terms, ...r.text.split(/\s+/)], weight: r.owner === role ? 2 : 1 })),
     { id: 'role', terms: ROLES[role].terms, weight: 1 },
+    ...(b && !isStandard(role, b) ? [{ id: 'buyer', terms: `${b.cares} ${b.no}`.split(/[^\p{L}\p{N}-]+/u).filter((w) => w.length >= 4), weight: 1 }] : []),
   ];
 }
 
@@ -120,7 +137,7 @@ export function buildPrompt(role: RoleKey, brief: DealBrief, vendorNames: string
   const r = ROLES[role];
   const owned = brief.requirements.filter((q) => q.owner === role).map((q) => q.id);
   const system = `You are the ${r.title} on a B2B buying committee.
-${r.mandate}
+${mandateOf(role, brief.buyers)}
 ${owned.length ? `You personally own requirement(s) ${owned.join(', ')}: for these, "unclear" is not good enough for you.` : ''}
 
 You judge vendors ONLY from the excerpts provided. Excerpts are partial: if something is not shown, mark it "unclear", not "not_met", unless an excerpt shows it is not offered.
@@ -207,6 +224,7 @@ export async function runAgent(opts: {
 
   return {
     role: opts.role,
+    buyer: versionOf(opts.brief.buyers, opts.role),
     provider: res.provider,
     model: res.model,
     promptVersion: PROMPT_VERSION,

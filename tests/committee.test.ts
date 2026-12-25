@@ -29,6 +29,7 @@ const req = (id: string, effective: Verdict): CheckedRequirement => ({
 function run(role: RoleKey, v: Record<string, [Verdict, Verdict, number]>, preferred = 'no_decision'): AgentRun {
   return {
     role,
+    buyer: 1,
     provider: 'gemini',
     model: 'm',
     promptVersion: 'p',

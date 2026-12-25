@@ -48,7 +48,8 @@ const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{2,}/g)?.fil
 function best(need: string, lines: string[]) {
   const want = words(need);
   return lines
-    .map((line) => ({ line, score: [...words(line)].filter((w) => want.has(w)).length / (want.size || 1) }))
+    // A line that only asks the question answers nothing.
+    .map((line) => ({ line, score: /^Buyers often ask us/.test(line) ? 0 : [...words(line)].filter((w) => want.has(w)).length / (want.size || 1) }))
     .sort((a, b) => b.score - a.score)[0];
 }
 function buyer(system: string, user: string) {
@@ -59,11 +60,13 @@ function buyer(system: string, user: string) {
     const [name, rest] = [part.slice(0, part.indexOf(' ===')), part.slice(part.indexOf('\n') + 1)];
     const url = /^\[(\S+)\]$/m.exec(rest)?.[1] ?? null;
     const lines = rest.split('\n').filter((l) => l.length > 24 && !/^\[/.test(l));
+    // A buyer the customer changed is harder to please, so the change is visible here too.
+    const bar = /^What makes you say no: /m.test(system) ? 0.95 : 0.5;
     const requirements = needs.map((n) => {
       const hit = best(n.text, lines);
       const sure = (hit?.score ?? 0) + (Math.random() - 0.5) * 0.3;
       const quote = hit && hit.score > 0.15 ? hit.line : null;
-      return { id: n.id, status: sure > 0.5 ? 'met' : 'unclear', quote: quote?.split(' ').slice(0, 40).join(' ') ?? null, url: quote ? url : null, note: '' };
+      return { id: n.id, status: sure > (mine.includes(n.id) ? bar : 0.5) ? 'met' : 'unclear', quote: quote?.split(' ').slice(0, 40).join(' ') ?? null, url: quote ? url : null, note: '' };
     });
     const missed = requirements.filter((r) => r.status !== 'met' && mine.includes(r.id)).length;
     return { vendor: name, requirements, fitScore: Math.max(1, 8 - missed * 3), topConcern: '' };
@@ -72,6 +75,13 @@ function buyer(system: string, user: string) {
   return { vendors, preferred: first && first.fitScore >= 5 ? first.vendor : 'no_decision', reason: 'Stand-in buyer.', confidence: 0.6 };
 }
 function model(system: string, user: string): unknown {
+  if (/^You read a positioning statement/.test(system)) {
+    const said = /<<<\n([\s\S]*?)\n>>>/.exec(user)?.[1] ?? '';
+    const wants = /^What you care about: (.*)$/m.exec(system)?.[1] ?? '';
+    const hit = best(`${wants} ${/^You always ask for: (.*)$/m.exec(system)?.[1] ?? ''}`, said.split(/(?<=\.)\s/));
+    const stop = (hit?.score ?? 0) + (Math.random() - 0.5) * 0.1 < 0.12;
+    return { verdict: stop ? 'stop' : 'read_on', quote: hit?.score ? hit.line : null, says: stop ? 'Nothing here is about what I care about.' : 'This is close enough to keep reading.', fix: `Say something about this: ${wants.split(',')[0].toLowerCase()}.` };
+  }
   if (/buying committee\.\n/.test(system)) return buyer(system, user);
   if (/^You are a product marketer/.test(system)) {
     const need = /^Need: (.*)$/m.exec(user)?.[1] ?? 'this need';

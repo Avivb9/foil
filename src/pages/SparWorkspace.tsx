@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AiBuyers } from '../components/spar/AiBuyers';
 import { COMPONENT_COLORS, DeltaChip, ScoreRing } from '../components/spar/bits';
 import { ComponentBars, ScoreRadar, Sparkline } from '../components/spar/charts';
 import { FieldsEditor } from '../components/spar/FieldsEditor';
@@ -52,7 +53,7 @@ const MODES: { value: PressureMode; label: string; title: string }[] = [
   { value: 'brutal', label: 'Brutal', title: 'Stricter scoring, harsher buyers. For launch week.' },
 ];
 
-type Tab = 'panel' | 'scorecard' | 'rewrite' | 'history';
+type Tab = 'panel' | 'ai' | 'scorecard' | 'rewrite' | 'history';
 type Phase = 'idle' | 'convening' | 'streaming' | 'done';
 
 export default function SparWorkspace() {
@@ -173,7 +174,7 @@ function Workspace({ spar }: { spar: Spar }) {
     if (busy) return;
     if (!validate()) return;
     if (!enabled.length) {
-      toast({ tone: 'error', title: 'No buyers are turned on', body: 'Turn on at least one buyer.', action: { label: 'Choose buyers', onClick: () => nav('/buyers') } });
+      toast({ tone: 'error', title: 'No readers are turned on', body: 'Turn on at least one reader for the quick check.', action: { label: 'Choose readers', onClick: () => nav('/buyers') } });
       return;
     }
     timers.current.forEach((t) => window.clearTimeout(t));
@@ -193,7 +194,8 @@ function Workspace({ spar }: { spar: Spar }) {
       personaIds: enabled.map((p) => p.id),
     };
     const objections = generateObjections(spar.company, draft, spar.mode, enabled, weights);
-    const delay = 1300 + Math.round(Math.random() * 500);
+    // Long enough to see that something ran. The check itself takes no time.
+    const delay = 250;
     timers.current.push(
       window.setTimeout(() => {
         setRun({ snapshot, objections, personas: enabled });
@@ -424,7 +426,8 @@ function Workspace({ spar }: { spar: Spar }) {
               value={tab}
               onChange={setTab}
               tabs={[
-                { value: 'panel', label: 'Buyers', count: showing ? showing.objections.length : undefined },
+                { value: 'panel', label: 'Quick check', count: showing ? showing.objections.length : undefined },
+                { value: 'ai', label: 'AI buyers' },
                 { value: 'scorecard', label: 'Scorecard' },
                 { value: 'rewrite', label: 'Rewrite' },
                 { value: 'history', label: 'History', count: spar.versions.length },
@@ -440,6 +443,7 @@ function Workspace({ spar }: { spar: Spar }) {
                   onCardStreamed={onCardStreamed}
                   onSkip={skipAhead}
                   onStart={start}
+                  onAi={() => setTab('ai')}
                   dealCount={dealCount}
                   onRewrite={() => {
                     setTab('rewrite');
@@ -447,6 +451,7 @@ function Workspace({ spar }: { spar: Spar }) {
                   }}
                 />
               </div>
+              <div hidden={tab !== 'ai'}>{tab === 'ai' && <AiBuyers spar={spar} statement={statement} />}</div>
               <div hidden={tab !== 'scorecard'}>
                 {displayScore ? (
                   <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -540,7 +545,7 @@ function Workspace({ spar }: { spar: Spar }) {
                     <div className="absolute inset-0 animate-spin rounded-full border-[10px] border-sand-200 border-t-ember-500" style={{ animationDuration: '1.4s' }} />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">The buyers are reading…</p>
+                    <p className="text-sm font-semibold">Checking…</p>
                     <p className="text-xs text-sand-500">
                       {phase === 'convening' ? 'Reading your statement' : `${Math.min(revealed, run?.objections.length ?? 0)} of ${run?.objections.length ?? 0} have answered`}
                     </p>
@@ -655,6 +660,7 @@ function PanelTab({
   onSkip,
   onStart,
   onRewrite,
+  onAi,
   dealCount,
 }: {
   phase: Phase;
@@ -665,6 +671,7 @@ function PanelTab({
   onSkip: () => void;
   onStart: () => void;
   onRewrite: () => void;
+  onAi: () => void;
   dealCount: number;
 }) {
   if (phase === 'convening') {
@@ -678,10 +685,10 @@ function PanelTab({
               </motion.span>
             ))}
           </div>
-          <p className="mt-5 font-display text-[22px] font-bold">The buyers are reading…</p>
+          <p className="mt-5 font-display text-[22px] font-bold">Checking your statement…</p>
           <p className="mt-1 text-sm text-sand-500">Each one looks for the thing they care about.</p>
           <div className="mt-5 h-1 w-56 overflow-hidden rounded-full bg-sand-200">
-            <motion.div className="h-full bg-ember-500" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: 1.5, ease: 'easeInOut' }} />
+            <motion.div className="h-full bg-ember-500" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: 0.25, ease: 'easeOut' }} />
           </div>
         </div>
       </div>
@@ -692,8 +699,8 @@ function PanelTab({
       <div className="card">
         <EmptyState
           icon={<Target className="h-5 w-5" />}
-          title="No buyer has read this yet"
-          body={`Run the check and ${enabled.length} buyer${enabled.length === 1 ? '' : 's'} will tell you what stops them, one at a time.`}
+          title="Nothing checked yet"
+          body={`The quick check is free and answers at once. ${enabled.length} reader${enabled.length === 1 ? '' : 's'} with written rules look${enabled.length === 1 ? 's' : ''} for what would stop a buyer.`}
           action={
             <Button variant="primary" icon={<Play className="h-4 w-4" />} onClick={onStart}>
               Run the check
@@ -711,7 +718,7 @@ function PanelTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-sand-600">
           {streaming ? (
-            <>The buyers are answering…</>
+            <>Here come the answers…</>
           ) : (
             <>
               <span className="font-semibold text-sand-900">{dealCount}</span> deal-breaker{dealCount === 1 ? '' : 's'},{' '}
@@ -740,6 +747,15 @@ function PanelTab({
       {waiting.slice(0, 3).map((p) => (
         <PersonaCardSkeleton key={p.id} persona={p} />
       ))}
+      {!streaming && (
+        <section className="flex flex-wrap items-center justify-between gap-4 border border-ember-200 bg-white p-5">
+          <div>
+            <h3 className="text-[18px] font-bold text-sand-900">Now ask your five AI buyers</h3>
+            <p className="mt-1 max-w-[52ch] text-[15.5px] text-sand-700">The quick check follows rules. The AI buyers read the statement and say, in their own words, where they would stop.</p>
+          </div>
+          <Button size="lg" onClick={onAi}>Ask the AI buyers</Button>
+        </section>
+      )}
     </div>
   );
 }

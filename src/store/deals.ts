@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Panel } from '../../api/_lib/buyers';
 import { briefChanged } from '../logic/brief';
 
 export interface DraftRequirement {
@@ -42,6 +43,8 @@ export interface DraftDeal {
   edit?: EditDraft;
   /** Drafted by Foil and not checked by the user yet. */
   drafted?: boolean;
+  /** The buyers as they are now. Added when a test is opened, and never saved with it: they belong to the workspace. */
+  buyers?: Panel;
 }
 
 interface DealsState {

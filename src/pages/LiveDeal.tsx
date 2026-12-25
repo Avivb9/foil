@@ -1,6 +1,8 @@
 import { AlertTriangle, Loader2, Pencil, RefreshCw, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import type { RoleKey } from '../../api/_lib/agent';
+import { SEATS, STANDARD, type Panel } from '../../api/_lib/buyers';
 import { BriefReview } from '../components/deals/BriefReview';
 import { ACTION, ACTION_QUIET, LINK } from '../components/result/actions';
 import { BeforeAfter, CallTag } from '../components/result/BeforeAfter';
@@ -12,8 +14,9 @@ import { RUNS_PER_MONTH } from '../data/pricing';
 import { api, supabase, usageThisMonth, useCloud } from '../lib/cloud';
 import { briefOf, useRuns } from '../lib/useRuns';
 import { relativeTime } from '../logic/format';
-import { EDIT_RUNS, FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, earlierRuns, editTests, inTurns, isEarly, kOfN, likelyRange, method, publishedOnly, runsOf, share, summarise, type Run, type SavedCopy } from '../logic/pageTest';
+import { EDIT_RUNS, FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, earlierRuns, editTests, inTurns, isEarly, kOfN, likelyRange, method, publishedOnly, resultOn, share, summarise, versionsIn, type Run, type SavedCopy } from '../logic/pageTest';
 import { pagesChanged } from '../logic/brief';
+import { useApp } from '../store/app';
 import { useDeals, type DraftDeal, type EditDraft } from '../store/deals';
 
 interface PageRow {
@@ -30,6 +33,12 @@ const WHY: Record<string, string> = {
   economic_buyer_veto: 'the economic buyer vetoed',
 };
 
+/** What a buyer is and asks for, without the version. */
+const seat = (p: Panel | undefined, r: RoleKey) => {
+  const b = p?.[r];
+  const { who, cares, no } = b ?? STANDARD[r];
+  return [who, cares, no, (b?.always ?? []).map((n) => n.text)];
+};
 const pctOf = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 /** Under this, a page has too little text to judge. The server uses the same number. */
 const readable = (p: PageRow) => !p.error && p.chars >= 200;
@@ -41,7 +50,10 @@ const minutes = (n: number) => {
   return `about ${m} ${m === 1 ? 'minute' : 'minutes'}`;
 };
 
-export function LiveDeal({ deal }: { deal: DraftDeal }) {
+export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
+  // The buyers belong to the workspace, so a change to one of them reaches every test.
+  const panel = useApp((s) => s.panel);
+  const deal = useMemo<DraftDeal>(() => (Object.keys(panel).length ? { ...saved, buyers: panel } : saved), [saved, panel]);
   const { ready, session, account } = useCloud();
   const reviewDraft = useDeals((s) => s.reviewDraft);
   const noteEdit = useDeals((s) => s.noteEdit);
@@ -80,14 +92,14 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
 
   const copies = useMemo(() => publishedOnly(data?.snapshots ?? []), [data]);
   const snapshot = copies.at(-1) ?? null;
-  const runs = useMemo(() => (data && snapshot ? runsOf(data.runs, snapshot.id, deal) : []), [data, snapshot, deal]);
+  const { runs, asked, previous, versus, dated } = useMemo(() => resultOn(data?.runs ?? [], copies, deal), [data, copies, deal]);
   const prevRuns = useMemo(() => (data ? earlierRuns(data.runs, copies, deal) : []), [data, copies, deal]);
   const edits = useMemo(() => (data && snapshot ? editTests(data.snapshots, data.runs, snapshot, deal) : []), [data, snapshot, deal]);
   const edited = edits.find((e) => e.id === shown) ?? edits.find((e) => e.after.n > 0) ?? null;
   const sum = useMemo(() => summarise(runs), [runs]);
   const how = useMemo(() => method(runs), [runs]);
   const mine = deal.vendors[0]?.name;
-  const buyers = useMemo(() => (mine ? buyersFor(runs, mine, deal.requirements, prevRuns) : []), [runs, prevRuns, mine, deal.requirements]);
+  const buyers = useMemo(() => (mine ? buyersFor(runs, mine, asked, previous) : []), [runs, previous, mine, asked]);
   // The list of tests shows the latest answer, so keep it with the test.
   const noteResult = useDeals((s) => s.noteResult);
   const loaded = !!data;
@@ -100,7 +112,10 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
       if (was) noteResult(deal.id, undefined);
     } else if (was?.owner !== lastOwner || was.k !== lastK || was.n !== sum.n) noteResult(deal.id, { owner: lastOwner, k: lastK, n: sum.n });
   }, [loaded, sum.n, lastOwner, lastK, deal.id, deal.last, noteResult]);
-  const kinds = useMemo(() => Object.fromEntries(deal.requirements.map((r) => [r.id, r.kind])), [deal.requirements]);
+  const kinds = useMemo(() => Object.fromEntries(asked.map((r) => [r.id, r.kind])), [asked]);
+  const versions = useMemo(() => Object.fromEntries(SEATS.map((role) => [role, versionsIn(runs, role)]).filter(([, v]) => (v as number[]).some((x) => x > 1)).map(([role, v]) => [role, `Your version ${(v as number[]).join(' and ')} of this buyer`])), [runs]);
+  /** Buyers changed since the answers on screen, by name. */
+  const changed = useMemo(() => (dated ? SEATS.filter((r) => JSON.stringify(seat(runs[0]?.brief?.buyers, r)) !== JSON.stringify(seat(deal.buyers, r))) : []), [dated, runs, deal.buyers]);
   const oldBriefRuns = data && snapshot ? data.runs.filter((r) => r.snapshotId === snapshot.id).length - runs.length : 0;
   const stale = !!snapshot && pagesChanged(deal.vendors, snapshot.vendors);
   const missingUrls = deal.vendors.filter((v) => v.name && !v.url.trim());
@@ -180,6 +195,8 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
   const need = top?.needs[0];
   const unread = snapshot && !stale ? rowsOf(snapshot).filter((p) => !readable(p)) : [];
   const toFull = Math.max(0, FULL_RUNS - sum.n);
+  const changedNames = changed.map((r) => ROLE[r]).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const changedAny = Object.keys(panel).length > 0;
   const spinner = <Loader2 className="h-5 w-5 animate-spin" aria-hidden />;
 
   return (
@@ -316,6 +333,8 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                 buyers={buyers}
                 kinds={kinds}
                 early={isEarly(sum.n)}
+                versus={versus ?? undefined}
+                versions={versions}
                 aside={edited && edited.after.n > 0 && (
                   <>
                     <span className="font-semibold">Your unpublished edit:</span> {theBuyer(edited.edit.owner)} blocks in {kOfN(edited.after)}, was {kOfN(edited.before)}. <CallTag call={edited.call} className="text-[14.5px]" />{' '}
@@ -332,6 +351,9 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                         </li>
                       )}
                       {how.checked > 0 && <li>Foil looked up {how.checked} quotes on the saved pages and found {how.verified}. A “yes” without a real quote counts as unclear.</li>}
+                      <li>
+                        {Object.keys(versions).length ? `Buyers you changed: ${SEATS.filter((r) => versions[r]).map((r) => `${ROLE[r]}, version ${versionsIn(runs, r).join(' and ')}`).join('; ')}. The others are as Foil ships them.` : 'All five buyers are as Foil ships them.'} <Link to={`/buyers?from=${deal.id}`} className={LINK}>See your buyers</Link>
+                      </li>
                       <li>Code works out the final decision from the buyers’ answers. The AI does not decide it.</li>
                       {how.models.length > 0 && <li>AI model: {how.models.join(', ')}.</li>}
                     </ul>
@@ -351,7 +373,15 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                   </>
                 }
               >
-                {top && need && snapshot ? (
+                {dated ? (
+                  <>
+                    <h3 className="text-[18px] font-bold text-sand-900">Ask your changed buyers</h3>
+                    <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
+                      {changedNames ? `You changed ${changedNames} after these answers.` : 'You changed your buyers after these answers.'} Ask again, and you will see each answer before and after. {QUICK_RUNS} runs, about 20 seconds each.
+                    </p>
+                    <button type="button" className={cx(ACTION, 'mt-4')} disabled={blocked} onClick={() => void ask(QUICK_RUNS)}>Ask the buyers again</button>
+                  </>
+                ) : top && need && snapshot ? (
                   <EditPanel
                     key={snapshot.id}
                     deal={deal}
@@ -384,7 +414,7 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                   />
                 )}
 
-                {!busy && (
+                {!busy && !dated && (
                   <div className={cx(top && need && 'mt-8 border-t border-ember-200 pt-6', !(top && need) && 'mt-6')}>
                     <h3 className="text-[18px] font-bold text-sand-900">{toFull > 0 ? (isEarly(sum.n) ? 'Check that this result is not luck' : 'Finish the full test') : 'Published a change?'}</h3>
                     <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
@@ -415,7 +445,19 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                   </div>
                 )}
               </PageResult>
-              {!busy && toFull === 0 && deal.vendors.filter((v) => v.name).length === 1 && (
+              {!busy && !dated && (
+                <section aria-labelledby="tougher-title" className="mt-6 border border-ember-200 bg-white p-5 shadow-card sm:px-6">
+                  <h2 id="tougher-title" className="text-[18px] font-bold text-sand-900">{changedAny ? 'Heard a different no from a real buyer?' : `Is your ${ROLE[top?.id ?? 'security_legal'].toLowerCase()} buyer tougher than this?`}</h2>
+                  <p className="mt-1 max-w-[65ch] text-[15.5px] leading-relaxed text-sand-700">
+                    {changedAny ? 'Add it, or change a buyer, and ask again. Every page test uses the same five buyers, so you only do this once.' : 'These buyers are a starting point. Tell Foil who you really sell to and what makes them say no, then ask again.'}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[15px]">
+                    <Link to={`/buyers?edit=${top?.id ?? 'security_legal'}&from=${deal.id}`} className={cx(LINK, 'py-2')}>Change this buyer</Link>
+                    <Link to={`/buyers?objection=1&from=${deal.id}`} className={cx(LINK, 'py-2')}>Add an objection from a lost deal</Link>
+                  </div>
+                </section>
+              )}
+              {!busy && !dated && toFull === 0 && deal.vendors.filter((v) => v.name).length === 1 && (
                 <section className="mt-6 flex flex-wrap items-center justify-between gap-4 border border-ember-200 bg-white p-5 shadow-card sm:px-6">
                   <div>
                     <h2 className="text-[18px] font-bold text-sand-900">See how a rival’s page does with the same buyers</h2>
@@ -438,7 +480,7 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                             <span className="block text-sand-700">{ROLE[b.owner] ?? b.owner} blocks in {b.count} of {sum.n}</span>
                           </p>
                           <div className="max-w-[65ch] text-[15px] leading-relaxed text-sand-800">
-                            <p>{deal.requirements.find((r) => r.id === b.requirement)?.text ?? b.requirement}</p>
+                            <p>{asked.find((r) => r.id === b.requirement)?.text ?? b.requirement}</p>
                             {ev.quote ? <q className="mt-1 block text-sand-700">{ev.quote.text}</q> : <p className="mt-1 text-sand-600">No sentence on the page was quoted.</p>}
                           </div>
                         </li>

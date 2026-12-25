@@ -1,3 +1,4 @@
+import { unsaid } from '../../api/_lib/buyers';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DraftDeal } from '../store/deals';
 import { ApiError, api, supabase } from './cloud';
@@ -26,7 +27,7 @@ interface Job {
 /** Worth one more try: no answer, or a problem on the server's side. */
 const passing = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500);
 const said = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
-export const briefOf = (d: DraftDeal) => ({ buyer: d.buyer, need: d.need, budget: d.budget, statusQuo: d.statusQuo, requirements: d.requirements });
+export const briefOf = (d: DraftDeal) => ({ buyer: d.buyer, need: d.need, budget: d.budget, statusQuo: d.statusQuo, requirements: d.requirements, buyers: unsaid(d.buyers) });
 
 /**
  * Runs a list of saved copies past the buyers, one run each. As a background job when that is

@@ -66,6 +66,16 @@ export interface RunSnapshot {
 
 export type SparStatus = 'Draft' | 'Needs work' | 'In review' | 'Launch-ready';
 
+/** The five AI buyers reading one wording of the statement, once. */
+export interface StatementRead {
+  at: string;
+  statement: string;
+  /** The buyers as they were, from panelKey. */
+  buyers: string;
+  model: string;
+  answers: { role: string; buyer: number; stops: boolean; quote: string | null; says: string; fix: string }[];
+}
+
 export interface Spar {
   id: string;
   company: string;
@@ -77,6 +87,8 @@ export interface Spar {
   draft: Fields;
   lastRun: RunSnapshot | null;
   versions: RunSnapshot[];
+  /** What the AI buyers said about the statement, oldest first. */
+  reads?: StatementRead[];
   createdAt: string;
   updatedAt: string;
 }

@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Eye, MoreHorizontal, Pencil, Plus, RotateCcw, ShieldAlert, Trash2, UserPlus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PanelSection } from '../components/buyers/PanelSection';
 import { PersonaCard } from '../components/spar/panels';
 import { Avatar, Badge, Button, Field, IconButton, Menu, Modal, Toggle, cx } from '../components/ui';
 import { LENSES, LENS_ORDER } from '../data/personas';
@@ -9,6 +10,7 @@ import { generateObjections } from '../logic/objections';
 import { COMPONENT_LABELS } from '../logic/scoring';
 import type { ComponentKey, Lens, Persona } from '../logic/types';
 import { useApp } from '../store/app';
+import { useDeals } from '../store/deals';
 import { toast } from '../store/ui';
 
 /** Which Dunford components each lens puts pressure on. */
@@ -29,6 +31,11 @@ export default function Personas() {
   const resetPersonas = useApp((s) => s.resetPersonas);
   const spars = useApp((s) => s.spars);
   const weights = useApp((s) => s.weights);
+  const [q, setQ] = useSearchParams();
+  const from = useDeals((s) => s.drafts.find((d) => d.id === q.get('from')));
+  const open = useMemo(() => ({ edit: q.get('edit'), objection: q.has('objection') }), [q]);
+  // The way back to the test stays in the address. The rest is used once.
+  const opened = useCallback(() => setQ((p): Record<string, string> => (p.get('from') ? { from: p.get('from')! } : {}), { replace: true }), [setQ]);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Persona | null>(null);
   const [preview, setPreview] = useState<Persona | null>(null);
@@ -42,7 +49,7 @@ export default function Personas() {
 
   const onToggle = (p: Persona) => {
     if (p.enabled && enabled.length === 1) {
-      toast({ tone: 'error', title: 'Keep at least one buyer turned on' });
+      toast({ tone: 'error', title: 'Keep at least one reader turned on' });
       return;
     }
     toggle(p.id);
@@ -54,11 +61,19 @@ export default function Personas() {
 
   return (
     <div className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      {from && (
+        <p className="mb-3 text-[15px]">
+          <Link to={`/deals/${from.id}`} className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 hover:decoration-ember-700">Back to {from.name}</Link>
+        </p>
+      )}
+      <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Buyers</h1>
+      <PanelSection open={open} onOpened={opened} />
+
+      <div className="mt-14 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[36px] font-extrabold text-ember-900 leading-tight">Buyers</h1>
-          <p className="mt-1 max-w-2xl text-sm text-sand-600">
-            These buyers react to your positioning checks. Each one cares about one thing and pushes back on the part of your statement that covers it. They follow written rules, not AI. Page tests use their own five buyers.
+          <h2 className="font-display text-[26px] font-extrabold leading-tight text-ember-900">Readers for the quick check</h2>
+          <p className="mt-1 max-w-[62ch] text-[16px] leading-relaxed text-sand-700">
+            The quick check on a positioning statement is free and answers at once. These readers do it. Each one looks at one part of the statement and follows written rules, not AI.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -73,7 +88,7 @@ export default function Personas() {
             items={[{ label: 'Reset to the default five', icon: <RotateCcw className="h-4 w-4" />, onSelect: () => setConfirmReset(true) }]}
           />
           <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>
-            Add a buyer
+            Add a reader
           </Button>
         </div>
       </div>
@@ -166,7 +181,7 @@ export default function Personas() {
             className="flex min-h-[240px] flex-col items-center justify-center rounded-[3px] border-2 border-dashed border-sand-300 text-sand-500 transition hover:border-ember-300 hover:bg-ember-50/40 hover:text-ember-700"
           >
             <UserPlus className="h-6 w-6" />
-            <span className="mt-2 text-sm font-semibold">Add a buyer</span>
+            <span className="mt-2 text-sm font-semibold">Add a reader</span>
             <span className="mt-0.5 max-w-[220px] text-center text-xs">Procurement, Legal, or anyone else who can kill a deal</span>
           </motion.button>
         </AnimatePresence>
@@ -221,7 +236,7 @@ export default function Personas() {
                 setRemoving(null);
               }}
             >
-              Remove buyer
+              Remove reader
             </Button>
           </>
         }
@@ -230,8 +245,8 @@ export default function Personas() {
       <Modal
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
-        title="Reset to the default five buyers?"
-        description="This removes the buyers you added and turns the default five back on. It cannot be undone."
+        title="Reset to the default five readers?"
+        description="This removes the readers you added and turns the default five back on. Your AI buyers stay as they are. It cannot be undone."
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmReset(false)}>
@@ -243,10 +258,10 @@ export default function Personas() {
               onClick={() => {
                 resetPersonas();
                 setConfirmReset(false);
-                toast({ tone: 'success', title: 'Back to the default five buyers' });
+                toast({ tone: 'success', title: 'Back to the default five readers' });
               }}
             >
-              Reset buyers
+              Reset readers
             </Button>
           </>
         }
@@ -293,7 +308,7 @@ function PersonaModal({ open, onClose, persona }: { open: boolean; onClose: () =
     <Modal
       open={open}
       onClose={onClose}
-      title={persona ? `Edit ${persona.name}` : 'Add a buyer'}
+      title={persona ? `Edit ${persona.name}` : 'Add a reader'}
       description={persona ? undefined : 'Pick what they care about. That decides which part of your statement they push back on.'}
       footer={
         <>
@@ -301,7 +316,7 @@ function PersonaModal({ open, onClose, persona }: { open: boolean; onClose: () =
             Cancel
           </Button>
           <Button variant="primary" onClick={submit}>
-            {persona ? 'Save changes' : 'Add buyer'}
+            {persona ? 'Save changes' : 'Add reader'}
           </Button>
         </>
       }

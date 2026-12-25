@@ -472,11 +472,11 @@ export function EmptyState({ icon, title, body, action, as: Heading = 'h2' }: { 
 export function Field({ label, hint, error, children, htmlFor }: { label: ReactNode; hint?: ReactNode; error?: string | null; children: ReactNode; htmlFor?: string }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-[13px] font-medium text-sand-800">
+      <label htmlFor={htmlFor} className="block text-[14px] font-semibold text-sand-800">
         {label}
       </label>
       {children}
-      {error ? <p className="text-xs font-medium text-red-600">{error}</p> : hint ? <p className="text-xs text-sand-500">{hint}</p> : null}
+      {error ? <p role="alert" className="text-[13.5px] font-medium text-red-600">{error}</p> : hint ? <p className="text-[13.5px] text-sand-600">{hint}</p> : null}
     </div>
   );
 }

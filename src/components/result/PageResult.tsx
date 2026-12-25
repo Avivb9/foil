@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isStanding } from '../../../api/_lib/brief';
 import { ROLE } from '../../data/committee';
 import { CALL, biggestMove, callIt, isEarly, kOfN, share, type BuyerResult, type Need, type Tally } from '../../logic/pageTest';
 import { cx } from '../ui';
@@ -53,7 +54,7 @@ function NeedRow({ need, kind, wasLabel }: { need: Need; kind?: 'must_have' | 'd
   return (
     <div>
       <p className="text-[16px] leading-snug text-sand-900">
-        <span className="text-sand-600">{kind === 'deal_breaker' ? 'Deal-breaker: ' : 'Needs: '}</span>
+        <span className="text-sand-600">{isStanding(need.id) ? 'From a lost deal: ' : kind === 'deal_breaker' ? 'Deal-breaker: ' : 'Needs: '}</span>
         <span className="font-semibold">{need.text}</span>
       </p>
       {blocks && need.quote && (
@@ -85,7 +86,9 @@ export function PageResult({
   none,
   buyers,
   kinds = {},
-  wasLabel = 'On the earlier copy',
+  versus = 'copy',
+  wasLabel = versus === 'buyers' ? 'Before you changed your buyers' : 'On the earlier copy',
+  versions = {},
   meta,
   noneWhy,
   early,
@@ -99,7 +102,11 @@ export function PageResult({
   none: number;
   buyers: BuyerResult[];
   kinds?: Record<string, 'must_have' | 'deal_breaker'>;
+  /** What changed since the earlier answers: the page, or the buyers. */
+  versus?: 'copy' | 'buyers';
   wasLabel?: string;
+  /** One line under a buyer's name, such as the version that gave these answers. */
+  versions?: Record<string, ReactNode>;
   meta?: ReactNode;
   noneWhy?: string;
   /** Too few runs to trust: say so above the answer. */
@@ -111,6 +118,7 @@ export function PageResult({
   /** The next step. */
   children?: ReactNode;
 }) {
+  const since = versus === 'buyers' ? 'you changed your buyers' : 'the earlier copy';
   const top = buyers[0];
   const move = biggestMove(buyers);
   const blocking = buyers.filter((b) => b.blocked.k > 0);
@@ -131,10 +139,10 @@ export function PageResult({
           <p className="mt-3 text-[16px] text-sand-900">
             {move ? (
               <>
-                <span className="font-semibold">Biggest change since the earlier copy:</span> {ROLE[move.id] ?? move.id} blocked in {often(move.was!)}, now {often(move.blocked)}. <span className="font-semibold">{CALL[callIt(move.was!, move.blocked)]}.</span>
+                <span className="font-semibold">Biggest change since {since}:</span> {ROLE[move.id] ?? move.id} blocked in {often(move.was!)}, now {often(move.blocked)}. <span className="font-semibold">{CALL[callIt(move.was!, move.blocked)]}.</span>
               </>
             ) : (
-              'No buyer changed their answer since the earlier copy.'
+              `No buyer changed their answer since ${since}.`
             )}
           </p>
         )}
@@ -148,6 +156,7 @@ export function PageResult({
           <li key={b.id} className="grid gap-4 py-6 md:grid-cols-[minmax(0,260px)_1fr] md:gap-8">
             <div>
               <h3 className="text-[18px] font-bold leading-tight text-sand-900">{ROLE[b.id] ?? b.id}</h3>
+              {versions[b.id] && <p className="mt-1 text-[14px] text-sand-600">{versions[b.id]}</p>}
               <p className="mt-1.5 flex items-center gap-2 text-[16px] font-semibold text-red-600">
                 <RedCard /> Blocks in {kOfN(b.blocked)} {n === 1 ? 'run' : 'runs'}
               </p>
@@ -166,6 +175,7 @@ export function PageResult({
           <li key={b.id} className="grid gap-2 py-5 md:grid-cols-[minmax(0,260px)_1fr] md:gap-8">
             <div>
               <h3 className="text-[18px] font-bold leading-tight text-sand-900">{ROLE[b.id] ?? b.id}</h3>
+              {versions[b.id] && <p className="mt-1 text-[14px] text-sand-600">{versions[b.id]}</p>}
               <p className="mt-1 text-[15px] text-sand-700">{b.blocked.n ? 'Does not block' : 'Not tested again'}</p>
             </div>
             <div className="max-w-[65ch] space-y-4">
@@ -178,6 +188,7 @@ export function PageResult({
         <li className="grid gap-2 py-5 md:grid-cols-[minmax(0,260px)_1fr] md:gap-8">
           <div>
             <h3 className="text-[18px] font-bold leading-tight text-sand-900">{ROLE.economic_buyer}</h3>
+            {versions.economic_buyer && <p className="mt-1 text-[14px] text-sand-600">{versions.economic_buyer}</p>}
             <p className="mt-1 text-[15px] text-sand-700">Can veto the final decision</p>
           </div>
           <p className="max-w-[65ch] text-[16px] leading-relaxed text-sand-900">

@@ -1,4 +1,6 @@
-import { briefKey, toBrief } from '../../api/_lib/brief';
+import { versionOf } from '../../api/_lib/buyers';
+import { briefKey, isStanding, toBrief } from '../../api/_lib/brief';
+import type { RoleKey } from '../../api/_lib/agent';
 import { editOf, type PageEdit } from '../../api/_lib/edit';
 import { fisher } from '../../api/_lib/stats';
 import type { DraftDeal, DraftRequirement } from '../store/deals';
@@ -39,7 +41,7 @@ export const publishedOnly = (copies: SavedCopy[]) => copies.filter((c) => !edit
 
 /** True when this run answered the brief as it reads now. Change a need back, and its older runs count again. */
 const answers = (r: Run, deal: DraftDeal, key: string) =>
-  r.brief ? briefKey(r.brief) === key : !deal.updatedAt || new Date(r.createdAt).getTime() >= deal.updatedAt;
+  r.brief ? briefKey(r.brief) === key : !deal.buyers && (!deal.updatedAt || new Date(r.createdAt).getTime() >= deal.updatedAt);
 
 /** Runs on one copy of the pages, leaving out any that answered an older brief. */
 export const runsOf = (runs: Run[], snapshotId: string, deal: DraftDeal) => {
@@ -56,6 +58,52 @@ export function earlierRuns(runs: Run[], snapshots: { id: string; vendors: { nam
   }
   return [];
 }
+
+/** Everything the buyers are asked: the needs in the brief, then the ones a buyer brings to every test. */
+export const askedIn = (deal: DraftDeal): DraftRequirement[] => toBrief(deal.id, deal).requirements.map(({ id, text, owner, kind }) => ({ id, text, owner, kind }));
+
+/** The brief of one test on its own, without the buyers who read it. */
+const testKey = (b: Parameters<typeof briefKey>[0]) => briefKey({ ...b, buyers: undefined, requirements: b.requirements.filter((r) => !isStanding(r.id)) });
+const lastAt = (runs: Run[]) => Math.max(0, ...runs.map((r) => new Date(r.createdAt).getTime()));
+
+/** The answer to show for a copy, and what to hold it against. */
+export interface Shown {
+  runs: Run[];
+  /** The needs these runs were asked about. */
+  asked: DraftRequirement[];
+  previous: Run[];
+  /** What changed since `previous`: your page, or your buyers. */
+  versus: 'copy' | 'buyers' | null;
+  /** These runs come from before the buyers were changed. Nobody has asked the new ones yet. */
+  dated: boolean;
+}
+
+export function resultOn(runs: Run[], copies: { id: string; vendors: { name: string }[] }[], deal: DraftDeal): Shown {
+  const copy = copies.at(-1);
+  const asked = askedIn(deal);
+  if (!copy) return { runs: [], asked, previous: [], versus: null, dated: false };
+  const now = runsOf(runs, copy.id, deal);
+  // The same test on the same copy, read by the buyers as they were before.
+  const key = testKey(toBrief(deal.id, deal));
+  const groups = new Map<string, Run[]>();
+  for (const r of runs)
+    if (r.snapshotId === copy.id && r.brief && !now.includes(r) && testKey(r.brief) === key) {
+      const k = briefKey(r.brief);
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+  const before = [...groups.values()].sort((a, b) => lastAt(b) - lastAt(a))[0] ?? [];
+  if (!now.length && before.length) {
+    const was = before[0].brief!.requirements.map(({ id, text, owner, kind }) => ({ id, text, owner, kind }));
+    return { runs: before, asked: was, previous: [], versus: null, dated: true };
+  }
+  const older = earlierRuns(runs, copies, deal);
+  const byBuyers = before.length > 0 && lastAt(before) > lastAt(older);
+  const previous = byBuyers ? before : older;
+  return { runs: now, asked, previous, versus: previous.length ? (byBuyers ? 'buyers' : 'copy') : null, dated: false };
+}
+
+/** Which version of a buyer gave these answers. Runs with the same words count together, so there can be more than one. */
+export const versionsIn = (runs: Run[], role: string): number[] => [...new Set(runs.map((r) => versionOf(r.brief?.buyers, role as RoleKey)))].sort((a, b) => a - b);
 
 /** A first look. Too few runs to be a result. */
 export const QUICK_RUNS = 3;
@@ -201,6 +249,9 @@ const blocksOn = (runs: Run[], vendor: string, req: string, owner: string): Tall
   n: runs.length,
 });
 
+/** False when the need is new: a buyer who was never asked did not say yes. */
+const wasAsked = (previous: Run[], need: DraftRequirement) => previous.length > 0 && previous.every((r) => !r.brief || r.brief.requirements.some((q) => q.id === need.id && q.text === need.text));
+
 /** Every buyer who owns a need, most frequent blocker first, then the one whose answer moved most. */
 export function buyersFor(runs: Run[], vendor: string, requirements: DraftRequirement[], previous: Run[] = []): BuyerResult[] {
   return [...new Set(requirements.map((r) => r.owner))]
@@ -217,7 +268,7 @@ export function buyersFor(runs: Run[], vendor: string, requirements: DraftRequir
             id: r.id,
             text: r.text,
             blocked,
-            was: previous.length ? blocksOn(previous, vendor, r.id, owner) : undefined,
+            was: wasAsked(previous, r) ? blocksOn(previous, vendor, r.id, owner) : undefined,
             // A need that never blocked has nothing to explain.
             quote: blocked.k ? ev.quote : null,
             note: !blocked.k || ev.quote ? undefined : ev.counts.not_met > ev.counts.unclear ? 'They read the page as not offering this. No single sentence was quoted.' : 'They found no sentence on the page that answers this.',
@@ -250,12 +301,13 @@ export interface EditTest {
 export function editTests(copies: SavedCopy[], runs: Run[], base: SavedCopy, deal: DraftDeal): EditTest[] {
   const vendor = deal.vendors[0]?.name ?? '';
   const published = runsOf(runs, base.id, deal);
+  const asked = askedIn(deal);
   return copies
     .flatMap((c) => {
       const edit = editOf(c);
-      const need = deal.requirements.find((r) => r.id === edit?.need && r.owner === edit.owner);
+      const need = asked.find((r) => r.id === edit?.need && r.owner === edit.owner);
       if (!edit || !need || edit.of !== base.id) return [];
-      const buyers = buyersFor(runsOf(runs, c.id, deal), vendor, deal.requirements, published);
+      const buyers = buyersFor(runsOf(runs, c.id, deal), vendor, asked, published);
       const own = buyers.find((b) => b.id === edit.owner)?.needs ?? [];
       const target = own.find((x) => x.id === edit.need);
       if (!target) return [];
