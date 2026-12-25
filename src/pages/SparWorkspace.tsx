@@ -273,7 +273,7 @@ function Workspace({ spar }: { spar: Spar }) {
               Positioning
             </Link>
             <ChevronRight className="h-3.5 w-3.5" />
-            <span className="text-sand-700">{spar.segment}</span>
+            <span className="text-sand-700">{spar.segment || spar.product || 'Positioning check'}</span>
           </nav>
           <h1 className="sr-only">Positioning check: {spar.company || 'untitled'}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-3">

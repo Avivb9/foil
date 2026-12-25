@@ -1,5 +1,5 @@
 import { lazy, useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { IntroOverlay } from './components/IntroOverlay';
 import { Screen } from './components/Screen';
@@ -44,7 +44,9 @@ function Moved({ to }: { to: string }) {
 const TITLES: [RegExp, string][] = [
   [/^\/deals\/new/, 'New page test'],
   [/^\/deals\/berlin/, 'Example page test'],
-  [/^\/deals/, 'Page tests'],
+  [/^\/deals\/[^/]+\/edit/, 'Edit page test'],
+  // An open test puts its own name on the tab.
+  [/^\/deals\/?$/, 'Page tests'],
   [/^\/positioning/, 'Positioning'],
   [/^\/buyers/, 'Buyers'],
   [/^\/(reports|share)/, 'Reports'],
@@ -62,6 +64,13 @@ export default function App() {
   const inApp = !PUBLIC.some((r) => r.test(pathname));
   const welcomed = useOnboarding((s) => s.welcomed);
   const hasAccount = useCloud((s) => !!s.account);
+
+  // Signed in, but the account was never finished: do that before anything else.
+  const unfinished = useCloud((s) => !!s.session && s.needsProfile);
+  const nav = useNavigate();
+  useEffect(() => {
+    if (inApp && unfinished) nav('/start', { replace: true });
+  }, [inApp, unfinished, nav]);
 
   // A new account sees the welcome once, never on top of their own page test. Visitors who came for the example go straight to it.
   useEffect(() => {

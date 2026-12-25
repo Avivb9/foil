@@ -36,6 +36,8 @@ const seat = (p: Panel | undefined, r: RoleKey) => {
   const { who, cares, no } = b ?? STANDARD[r];
   return [who, cares, no, (b?.always ?? []).map((n) => n.text)];
 };
+const REAL: Record<string, string> = { economic_buyer: 'economic buyer', technical_evaluator: 'technical evaluator', champion: 'champion', procurement: 'procurement team', security_legal: 'security team' };
+const HEAD_BTN = 'press inline-flex h-10 items-center gap-2 rounded-[3px] border border-ember-700 bg-white px-4 text-[14px] font-semibold text-ember-700 hover:bg-ember-50';
 const TABS = ['result', 'evidence', 'deal'] as const;
 type Tab = (typeof TABS)[number];
 const pctOf = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
@@ -84,6 +86,9 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   useEffect(() => {
     if (account) usageThisMonth().then(setUsed).catch(() => setUsed(null));
   }, [account]);
+  useEffect(() => {
+    document.title = `${deal.name} | Foil`;
+  }, [deal.name]);
   const running = !!progress;
   useEffect(() => {
     if (running) stopBtn.current?.focus();
@@ -248,17 +253,19 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
         <Link to="/deals" className="hover:text-ember-700">Page tests</Link> <span aria-hidden>/</span> {deal.name}
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <h1 className="min-w-0 break-words font-display text-[36px] font-extrabold leading-tight text-ember-900">{deal.name}</h1>
+        <div className="min-w-0">
+          <h1 className="break-words font-display text-[36px] font-extrabold leading-tight text-ember-900">{deal.name}</h1>
+          {!(reviewing && canRun) && <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{deal.need || deal.buyer}</p>}
+        </div>
         {!(reviewing && canRun) && (
           <div className="flex flex-wrap gap-2">
-            <Link to={`/deals/${deal.id}/edit`} className="press inline-flex h-10 items-center gap-2 rounded-[3px] border border-ember-700 bg-white px-4 text-[14px] font-semibold text-ember-700 hover:bg-ember-50">
+            <Link to={`/deals/${deal.id}/edit`} className={HEAD_BTN}>
               <Pencil className="h-4 w-4" /> Edit the deal
             </Link>
-            {canRun && sum.n > 0 && !dated && !busy && <Button icon={<Link2 className="h-4 w-4" />} onClick={makeReport}>Share</Button>}
+            {canRun && sum.n > 0 && !dated && !busy && <button type="button" className={HEAD_BTN} onClick={makeReport}><Link2 className="h-4 w-4" aria-hidden /> Share</button>}
           </div>
         )}
       </div>
-      {!(reviewing && canRun) && <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{deal.need || deal.buyer}</p>}
 
       {!canRun ? (
         <section className="mt-8 rounded-[3px] border border-canary-400 bg-canary-50 p-6">
@@ -406,14 +413,19 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                 early={isEarly(sum.n)}
                 versus={versus ?? undefined}
                 versions={versions}
-                aside={edited && edited.after.n > 0 && (
+                aside={dated ? (
+                  <>
+                    <span className="font-semibold">These answers are from before you changed {changedNames || 'your buyers'}.</span>{' '}
+                    <a href="#again-title" className={cx(LINK, 'whitespace-nowrap')} onClick={(e) => { e.preventDefault(); document.getElementById('again-title')?.focus(); }}>Ask them again</a>
+                  </>
+                ) : edited && edited.after.n > 0 && (
                   <>
                     <span className="font-semibold">Your unpublished edit:</span> {theBuyer(edited.edit.owner)} blocks in {kOfN(edited.after)}, was {kOfN(edited.before)}. <CallTag call={edited.call} className="text-[14.5px]" />{' '}
                     <a href="#edit-title" className={cx(LINK, 'whitespace-nowrap')} onClick={(e) => { e.preventDefault(); document.getElementById('edit-title')?.focus(); }}>See before and after</a>
                   </>
                 )}
                 meta={snapshot ? `Pages read ${relativeTime(snapshot.createdAt)}` : undefined}
-                evidence={(b, x) => <Link to={`?tab=evidence&buyer=${b}&need=${x.id}`} className={LINK}>{x.blocked.n === 1 ? 'See the full answer' : `See all ${x.blocked.n} answers`}<span className="sr-only"> on “{x.text}”</span></Link>}
+                evidence={(b, x) => <Link to={`?tab=evidence&buyer=${b}&need=${x.id}`} className={cx(LINK, '-my-1.5 inline-block py-1.5')}>{x.blocked.n === 1 ? 'See the full answer' : `See all ${x.blocked.n} answers`}<span className="sr-only"> on “{x.text}”</span></Link>}
                 how={
                   <Method
                     deal={deal}
@@ -430,7 +442,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
               >
                 {dated ? (
                   <>
-                    <h3 className="text-[18px] font-bold text-sand-900">Ask your changed buyers</h3>
+                    <h3 id="again-title" tabIndex={-1} className="scroll-mt-24 text-[18px] font-bold text-sand-900 focus:outline-none">Ask your changed buyers</h3>
                     <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
                       {changedNames ? `You changed ${changedNames} after these answers.` : 'You changed your buyers after these answers.'} Ask again, and you will see each answer before and after. {QUICK_RUNS} runs, about 20 seconds each.
                     </p>
@@ -515,7 +527,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                       </Idea>
                     )}
                     <Idea
-                      title={changedAny ? 'Heard a different no from a real buyer?' : `Is your ${ROLE[top?.id ?? 'security_legal'].toLowerCase()} buyer tougher than this?`}
+                      title={changedAny ? 'Heard a different no from a real buyer?' : `Is your real ${REAL[top?.id ?? 'security_legal'] ?? 'buyer'} tougher than this?`}
                       action={
                         <>
                           <Link to={`/buyers?edit=${top?.id ?? 'security_legal'}&from=${deal.id}`} className={cx(LINK, 'py-2')}>Change this buyer</Link>

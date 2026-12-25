@@ -21,7 +21,7 @@ export default function NewSpar() {
   const [params] = useSearchParams();
   const [company, setCompany] = useState((params.get('company') ?? '').slice(0, 40));
   const [product, setProduct] = useState('');
-  const [segment, setSegment] = useState(SEGMENTS[0]);
+  const [segment, setSegment] = useState('');
   const [start, setStart] = useState<Start>('blank');
   const [exampleId, setExampleId] = useState('weak');
   const [copyId, setCopyId] = useState(spars[0]?.id ?? '');
@@ -63,8 +63,9 @@ export default function NewSpar() {
           <Field label="Product line" htmlFor="ns-product" hint="Optional">
             <input id="ns-product" value={product} onChange={(e) => setProduct(e.target.value)} placeholder="e.g. Kestrel Triage" className="input" />
           </Field>
-          <Field label="Segment" htmlFor="ns-seg">
+          <Field label="Market" htmlFor="ns-seg" hint="Only a label, so you can find this check later.">
             <select id="ns-seg" value={segment} onChange={(e) => setSegment(e.target.value)} className="input">
+              <option value="">No label</option>
               {SEGMENTS.map((s) => (
                 <option key={s}>{s}</option>
               ))}

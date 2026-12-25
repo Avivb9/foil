@@ -205,7 +205,7 @@ export const useApp = create<AppState>()(
           id,
           company: company.trim(),
           product: product?.trim() || company.trim(),
-          segment: segment?.trim() || 'Unassigned',
+          segment: segment?.trim() ?? '',
           owner: get().profile.name || 'You',
           status: 'Draft',
           mode: mode ?? get().defaultMode,

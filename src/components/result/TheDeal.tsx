@@ -1,13 +1,11 @@
-import { Pencil } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { isStanding } from '../../../api/_lib/brief';
 import { ROLE } from '../../data/committee';
 import type { DraftDeal, DraftRequirement } from '../../store/deals';
-import { ACTION_QUIET, LINK } from './actions';
+import { LINK } from './actions';
 
 /** Everything the buyers were told. They judge the page against this, so it explains their answers. */
 export function TheDeal({ deal, asked }: { deal: DraftDeal; asked: DraftRequirement[] }) {
-  const edit = `/deals/${deal.id}/edit`;
   const facts: [string, string, string][] = [
     ['Who buys', deal.buyer, ''],
     ['What they need', deal.need, ''],
@@ -17,10 +15,7 @@ export function TheDeal({ deal, asked }: { deal: DraftDeal; asked: DraftRequirem
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <section aria-labelledby="deal-facts" className="border border-ember-200 bg-white p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="deal-facts" className="font-display text-[26px] font-extrabold leading-tight text-ember-900">The deal</h2>
-          <Link to={edit} className={ACTION_QUIET}><Pencil className="h-4 w-4" aria-hidden /> Edit</Link>
-        </div>
+        <h2 id="deal-facts" className="font-display text-[26px] font-extrabold leading-tight text-ember-900">What the buyers were told</h2>
         <dl className="mt-4 space-y-4">
           {facts.map(([k, v, empty]) => (
             <div key={k}>
@@ -35,7 +30,7 @@ export function TheDeal({ deal, asked }: { deal: DraftDeal; asked: DraftRequirem
             ))}
           </div>
         </dl>
-        <p className="mt-5 text-[14.5px] leading-relaxed text-sand-700">If you change the deal, the buyers have to be asked again. Change it back, and the earlier result returns.</p>
+        <p className="mt-5 text-[14.5px] leading-relaxed text-sand-700"><Link to={`/deals/${deal.id}/edit`} className={LINK}>Edit the deal</Link> and the buyers have to be asked again. Change it back, and the earlier result returns.</p>
       </section>
       <section aria-labelledby="deal-needs" className="border border-ember-200 bg-white p-5 sm:p-6">
         <h2 id="deal-needs" className="font-display text-[26px] font-extrabold leading-tight text-ember-900">What each buyer needs</h2>

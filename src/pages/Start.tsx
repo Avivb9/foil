@@ -8,7 +8,7 @@ import { useApp } from '../store/app';
 import { useOnboarding } from '../store/onboarding';
 import { useUI } from '../store/ui';
 import { firstStop, readFirstPage, shortPage } from '../logic/firstPage';
-import { resendConfirmation, signUp, startAccount, useCloud } from '../lib/cloud';
+import { resendConfirmation, signOut, signUp, startAccount, useCloud } from '../lib/cloud';
 
 const ROLES = ['Product marketing', 'Founder', 'Marketing lead', 'Sales or solutions', 'Product', 'Other'];
 const FOCUS = [
@@ -141,7 +141,8 @@ export default function Start() {
           <Link to="/" className="mb-10 inline-block lg:hidden" aria-label="Foil home">
             <Logo />
           </Link>
-          <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Create your account</h1>
+          <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">{profileOnly ? 'Finish your account' : 'Create your account'}</h1>
+          {profileOnly && <p className="mt-2 text-[15px] text-sand-700">You are signed in as <b className="break-all font-semibold text-sand-900">{session?.user.email}</b>. Foil only needs your name.</p>}
           <p className="mt-2 break-words text-[15px] text-sand-700">{page ? <>Page to test: <b className="font-semibold text-sand-900">{shortPage(page)}</b></> : 'Then add the page you want to test.'}</p>
           <p className="mt-4 flex flex-wrap items-baseline justify-between gap-2 rounded-[2px] border border-ember-200 bg-canary-50 px-3 py-2 text-[13.5px] text-sand-800 lg:hidden">
             <span>
@@ -253,7 +254,11 @@ export default function Start() {
             </Link>
           </p>
           <p className="mt-4 text-center text-[13px] text-sand-600">
-            Already have an account? <Link to="/signin" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Sign in</Link>
+            {profileOnly ? (
+              <>Not you? <button type="button" onClick={() => void signOut()} className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Sign out</button></>
+            ) : (
+              <>Already have an account? <Link to="/signin" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Sign in</Link></>
+            )}
           </p>
         </form>
         )}

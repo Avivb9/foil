@@ -184,7 +184,7 @@ export default function SparsList() {
                           </Link>
                           <p className="truncate text-xs text-sand-500">
                             <span className="sm:hidden">{s.status}</span>
-                            <span className="hidden sm:inline">{s.product} · {s.segment}</span>
+                            <span className="hidden sm:inline">{[s.product, s.segment].filter(Boolean).join(' · ')}</span>
                           </p>
                         </div>
                       </div>
