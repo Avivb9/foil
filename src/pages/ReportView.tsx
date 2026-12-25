@@ -1,8 +1,8 @@
-import { ArrowLeft, Check, Copy, Download, ExternalLink, FileDown, Globe, Link2, Lock, Swords, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Download, ExternalLink, FileDown, Link2, Target, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ReportDocument, useReportData } from '../components/ReportDocument';
-import { Button, Modal, Segmented } from '../components/ui';
+import { Button, Modal } from '../components/ui';
 import { reportToMarkdown } from '../logic/markdown';
 import type { Report } from '../logic/types';
 import { useApp } from '../store/app';
@@ -13,7 +13,7 @@ import { shareUrl } from './Reports';
 export default function ReportView() {
   const { id } = useParams();
   const report = useApp((s) => s.reports.find((r) => r.id === id));
-  if (!report) return <NotFound title="Report not found" body="It may have been deleted. Reports you save from a spar appear under Reports." />;
+  if (!report) return <NotFound title="Report not found" body="It may have been deleted. Reports you save from a positioning check appear under Reports." />;
   return <View key={report.id} report={report} />;
 }
 
@@ -26,7 +26,6 @@ function View({ report }: { report: Report }) {
   const nav = useNavigate();
   const data = useReportData(report, personas, weights);
   const [shareOpen, setShareOpen] = useState(false);
-  const [access, setAccess] = useState<'link' | 'workspace'>('link');
   const [copied, setCopied] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -34,9 +33,9 @@ function View({ report }: { report: Report }) {
   const sparExists = spars.some((s) => s.id === report.sparId);
 
   const copyMarkdown = async () => {
-    const md = reportToMarkdown(report, data.result, data.objections, data.panel, data.rewrite, weights, url);
+    const md = reportToMarkdown(report, data.result, data.objections, data.panel, data.rewrite, weights);
     const ok = await copyText(md);
-    toast(ok ? { tone: 'success', title: 'Copied as markdown', body: `${md.split('\n').length} lines, ready for Notion, Confluence or Slack.` } : { tone: 'error', title: 'Couldn’t access the clipboard' });
+    toast(ok ? { tone: 'success', title: 'Copied as markdown', body: `${md.split('\n').length} lines, ready to paste into a doc.` } : { tone: 'error', title: 'Couldn’t access the clipboard' });
   };
 
   const downloadPdf = () => {
@@ -54,7 +53,7 @@ function View({ report }: { report: Report }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     }
-    toast(ok ? { tone: 'success', title: 'Share link copied' } : { tone: 'error', title: 'Couldn’t access the clipboard' });
+    toast(ok ? { tone: 'success', title: 'Link copied' } : { tone: 'error', title: 'Couldn’t access the clipboard' });
   };
 
   return (
@@ -65,8 +64,8 @@ function View({ report }: { report: Report }) {
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           {sparExists && (
-            <Button size="sm" variant="ghost" icon={<Swords className="h-3.5 w-3.5" />} onClick={() => nav(`/spars/${report.sparId}`)}>
-              Open spar
+            <Button size="sm" variant="ghost" icon={<Target className="h-3.5 w-3.5" />} onClick={() => nav(`/positioning/${report.sparId}`)}>
+              Open the check
             </Button>
           )}
           <Button size="sm" icon={<Copy className="h-3.5 w-3.5" />} onClick={copyMarkdown}>
@@ -76,7 +75,7 @@ function View({ report }: { report: Report }) {
             Download PDF
           </Button>
           <Button size="sm" variant="primary" icon={<Link2 className="h-3.5 w-3.5" />} onClick={() => setShareOpen(true)}>
-            Share link
+            Share
           </Button>
           <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-50" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDeleteOpen(true)} aria-label="Delete report" />
         </div>
@@ -94,59 +93,51 @@ function View({ report }: { report: Report }) {
 
       <ReportDocument report={report} personas={personas} weights={weights} />
 
-      <p className="print-only mt-6 text-center text-xs text-sand-500">Generated with Foil · {url}</p>
+      <p className="print-only mt-6 text-center text-xs text-sand-500">Made with Foil</p>
 
       <Modal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         title="Share this report"
-        description="Recipients see a read-only copy. They can’t edit the spar or see the rest of the workspace."
+        description="To send it to someone else, download the PDF or copy it as markdown. The link below only opens in this browser or when you are signed in to your account."
         footer={
           <>
             <Button variant="ghost" icon={<ExternalLink className="h-4 w-4" />} onClick={() => nav(`/share/${report.slug}`)}>
-              Preview as a viewer
+              Open clean view
             </Button>
-            <Button variant="primary" icon={copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} onClick={copyLink}>
-              {copied ? 'Copied' : 'Copy link'}
+            <Button icon={<Copy className="h-4 w-4" />} onClick={copyMarkdown}>
+              Copy as markdown
+            </Button>
+            <Button
+              variant="primary"
+              data-autofocus
+              icon={<FileDown className="h-4 w-4" />}
+              onClick={() => {
+                setShareOpen(false);
+                downloadPdf();
+              }}
+            >
+              Download PDF
             </Button>
           </>
         }
       >
         <div className="space-y-4 pb-2">
           <div className="flex items-center gap-2 rounded-[3px] border border-sand-200 bg-sand-50 p-1.5 pl-3">
-            <Globe className="h-4 w-4 shrink-0 text-sand-400" />
-            <input readOnly value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[12.5px] text-sand-700 outline-none" aria-label="Share URL" />
+            <Link2 className="h-4 w-4 shrink-0 text-sand-600" />
+            <input readOnly value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[13px] text-sand-700 outline-none" aria-label="Link to this report" />
             <Button size="sm" onClick={copyLink} icon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}>
               {copied ? 'Copied' : 'Copy'}
             </Button>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-[13px] text-sand-700">
-              {access === 'link' ? <Globe className="h-4 w-4 text-sand-500" /> : <Lock className="h-4 w-4 text-sand-500" />}
-              {access === 'link' ? 'Anyone with the link can view' : 'Only Northbeam members can view'}
-            </span>
-            <Segmented
-              size="sm"
-              layoutId="share-access"
-              value={access}
-              onChange={(v) => {
-                setAccess(v);
-                toast({ title: v === 'link' ? 'Link sharing on' : 'Restricted to Northbeam' });
-              }}
-              options={[
-                { value: 'link', label: 'Anyone with link' },
-                { value: 'workspace', label: 'Workspace' },
-              ]}
-            />
-          </div>
           <button
             onClick={() => {
-              const md = `**${report.title}**: ${data.result.overall}/100, ${data.objections.filter((o) => o.severity === 'dealbreaker').length} deal-breakers. ${url}`;
-              copyText(md).then((ok) => toast(ok ? { tone: 'success', title: 'Slack-ready summary copied' } : { tone: 'error', title: 'Couldn’t access the clipboard' }));
+              const md = `**${report.title}**: ${data.result.overall}/100, ${data.objections.filter((o) => o.severity === 'dealbreaker').length} deal-breakers.`;
+              copyText(md).then((ok) => toast(ok ? { tone: 'success', title: 'Summary copied' } : { tone: 'error', title: 'Couldn’t access the clipboard' }));
             }}
             className="flex items-center gap-1.5 text-[13px] font-medium text-ember-600 hover:text-ember-700"
           >
-            <Download className="h-3.5 w-3.5 rotate-180" /> Copy a one-line summary for Slack
+            <Download className="h-3.5 w-3.5 rotate-180" /> Copy a one-line summary
           </button>
         </div>
       </Modal>
@@ -155,7 +146,7 @@ function View({ report }: { report: Report }) {
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title="Delete this report?"
-        description="The share link will stop working for anyone who has it."
+        description="This removes the report for good. The check it came from stays."
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeleteOpen(false)}>

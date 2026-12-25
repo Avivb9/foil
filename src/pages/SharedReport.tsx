@@ -5,13 +5,12 @@ import { ReportDocument } from '../components/ReportDocument';
 import { Button, EmptyState } from '../components/ui';
 import { useApp } from '../store/app';
 
-/** Read-only report view for people outside the workspace. No app chrome. */
+/** A clean, read-only view of a report. Reads this browser's copy only: there is no public share yet. */
 export default function SharedReport() {
   const { slug } = useParams();
   const report = useApp((s) => s.reports.find((r) => r.slug === slug));
   const personas = useApp((s) => s.personas);
   const weights = useApp((s) => s.weights);
-  const workspace = useApp((s) => s.workspaceName);
 
   return (
     <div className="min-h-screen bg-[#f8f9fb]">
@@ -19,8 +18,8 @@ export default function SharedReport() {
         <div className="mx-auto flex h-14 max-w-[1040px] items-center justify-between gap-3 px-4 sm:px-8">
           <div className="flex items-center gap-3">
             <Logo />
-            <span className="hidden items-center gap-1.5 rounded-full bg-sand-200/70 px-2.5 py-1 text-[11.5px] font-medium text-sand-600 sm:flex">
-              <Eye className="h-3.5 w-3.5" /> Read-only · shared by {workspace}
+            <span className="hidden items-center gap-1.5 rounded-full bg-sand-200/70 px-2.5 py-1 text-[12px] font-medium text-sand-600 sm:flex">
+              <Eye className="h-3.5 w-3.5" /> Read-only
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -41,9 +40,10 @@ export default function SharedReport() {
         ) : (
           <div className="card">
             <EmptyState
+              as="h1"
               icon={<Eye className="h-5 w-5" />}
-              title="This link has expired"
-              body="The report was deleted or its link was turned off. Ask the person who shared it for a new link."
+              title="This report can’t be opened here"
+              body="Report links only open in the browser or account that made them. Ask the person who sent it for the PDF."
               action={
                 <Link to="/" className="inline-flex h-9 items-center rounded-[3px] bg-ember-500 px-4 text-sm font-medium text-white hover:bg-ember-600">
                   Go to Foil
@@ -52,7 +52,7 @@ export default function SharedReport() {
             />
           </div>
         )}
-        <p className="mt-10 text-center text-xs text-sand-500">Pressure-tested with Foil · Attack your positioning before the market does.</p>
+        <p className="mt-10 text-center text-xs text-sand-500">Made with Foil</p>
       </main>
     </div>
   );

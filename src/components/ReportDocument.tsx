@@ -38,10 +38,10 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
     <article className="space-y-6">
       <header className="card overflow-hidden">
         <div className="border-b border-ember-200/80 bg-ember-900 px-6 py-6 text-sand-50 sm:px-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ember-400">Positioning report</p>
-          <h1 className="display mt-2 text-[30px] font-semibold leading-tight">{report.title}</h1>
-          <p className="mt-2 text-sm text-sand-300">
-            {s.company} · {s.mode} mode · run {formatDate(s.at)} · prepared by {report.createdBy}
+          <p className="text-[14px] font-semibold text-ember-200">Positioning report</p>
+          <h1 className="mt-2 font-display text-[34px] font-extrabold leading-tight text-white">{report.title}</h1>
+          <p className="mt-2 text-sm text-ember-200">
+            {s.company} · {s.mode} buyers · run {formatDate(s.at)} · prepared by {report.createdBy}
           </p>
         </div>
         <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-[auto_1fr]">
@@ -53,7 +53,7 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
             <Summary icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} label="Serious" value={counts.serious} />
             <Summary icon={<CircleDot className="h-4 w-4 text-sand-500" />} label="Minor" value={counts.minor} />
             <p className="text-[13.5px] leading-relaxed text-sand-700 sm:col-span-3">
-              <span className="font-semibold text-sand-900">Verdict: {scoreBand(result.overall).label}.</span> The weakest component is{' '}
+              <span className="font-semibold text-sand-900">Verdict: {scoreBand(result.overall).label}.</span> The weakest part is{' '}
               <span className="font-semibold">{COMPONENT_LABELS[weakest].toLowerCase()}</span> ({result.components[weakest].score}/100):{' '}
               {result.components[weakest].explanation.charAt(0).toLowerCase() + result.components[weakest].explanation.slice(1)}
             </p>
@@ -75,13 +75,13 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
           <ScoreRadar result={result} />
         </div>
         <div className="card p-6">
-          <p className="label mb-4">Component scores</p>
+          <p className="label mb-4">Score by part</p>
           <ComponentBars result={result} weights={weights} />
         </div>
       </section>
 
       <section>
-        <h2 className="display mb-3 text-xl font-semibold">What the panel said</h2>
+        <h2 className="mb-3 font-display text-[24px] font-bold text-ember-900">What the buyers said</h2>
         <div className="space-y-4">
           {objections.map((o) => {
             const p = panel.find((x) => x.id === o.personaId);
@@ -92,7 +92,7 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
 
       <section className="card p-6 sm:p-8">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="display text-xl font-semibold">Suggested rewrite</h2>
+          <h2 className="font-display text-[24px] font-bold text-ember-900">Suggested rewrite</h2>
           {rewrite.placeholders > 0 && <Badge tone="amber">{rewrite.placeholders} gaps to fill</Badge>}
         </div>
         <div className="rounded-[3px] bg-sand-50 p-4">

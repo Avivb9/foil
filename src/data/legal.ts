@@ -9,7 +9,7 @@ export const LEGAL = {
   contact: 'hello@avivbraun.com',
   /** e.g. 'the State of Israel' or 'England and Wales'. Leave null until decided. */
   GOVERNING_LAW: null as string | null,
-  updated: '2026-12-10',
+  updated: '2026-12-25',
 };
 
 export interface LegalSection {
@@ -65,7 +65,7 @@ export function terms(p: ProductLegal): LegalSection[] {
       body: [
         `You own what you put into ${p.name}: ${p.content}. You give us permission to store, process and display it only to run the service for you, including sending it to the processors listed in the Privacy Policy.`,
         'You confirm you have the right to use that content, and that it does not break any law or anyone else’s rights.',
-        'We do not use your content to train AI models, and we do not sell it.',
+        'We do not sell your content.',
       ],
     },
     {

@@ -12,7 +12,7 @@ import {
   MoreHorizontal,
   Play,
   Sparkles,
-  Swords,
+  Target,
   Trash2,
   Users,
   Wand2,
@@ -35,6 +35,7 @@ import { COMPONENT_KEYS, COMPONENT_SHORT, scorePositioning, scoreSnapshot } from
 import { wordCount } from '../logic/text';
 import type { ComponentKey, Objection, Persona, PressureMode, RunSnapshot, ScoreResult, Spar, SparStatus } from '../logic/types';
 import { uid, useApp } from '../store/app';
+import { useOnboarding } from '../store/onboarding';
 import { copyText, toast } from '../store/ui';
 import NotFound from './NotFound';
 
@@ -47,8 +48,8 @@ export const STATUS_TONE: Record<SparStatus, BadgeTone> = {
 
 const MODES: { value: PressureMode; label: string; title: string }[] = [
   { value: 'friendly', label: 'Friendly', title: 'Lenient scoring, softer tone. For early drafts.' },
-  { value: 'tough', label: 'Tough', title: 'The default: how a real buying committee reacts.' },
-  { value: 'brutal', label: 'Brutal', title: 'Stricter scoring, harsher panel. For launch week.' },
+  { value: 'tough', label: 'Tough', title: 'The usual setting.' },
+  { value: 'brutal', label: 'Brutal', title: 'Stricter scoring, harsher buyers. For launch week.' },
 ];
 
 type Tab = 'panel' | 'scorecard' | 'rewrite' | 'history';
@@ -57,7 +58,7 @@ type Phase = 'idle' | 'convening' | 'streaming' | 'done';
 export default function SparWorkspace() {
   const { id } = useParams();
   const spar = useApp((s) => s.spars.find((x) => x.id === id));
-  if (!spar) return <NotFound title="Spar not found" body="It may have been deleted, or the link is from another workspace." />;
+  if (!spar) return <NotFound title="Check not found" body="It may have been deleted, or it belongs to another account." />;
   return <Workspace key={spar.id} spar={spar} />;
 }
 
@@ -73,8 +74,9 @@ function Workspace({ spar }: { spar: Spar }) {
   const createReport = useApp((s) => s.createReport);
   const duplicateSpar = useApp((s) => s.duplicateSpar);
   const deleteSpar = useApp((s) => s.deleteSpar);
+  const complete = useOnboarding((s) => s.complete);
   const pushNotification = useApp((s) => s.pushNotification);
-  const prefs = useApp((s) => s.notificationPrefs);
+  const notify = useApp((s) => s.notifyDealbreakers);
 
   const enabled = useMemo(() => personas.filter((p) => p.enabled), [personas]);
   const [tab, setTab] = useState<Tab>('panel');
@@ -137,7 +139,7 @@ function Workspace({ spar }: { spar: Spar }) {
     toast({
       tone: 'info',
       title: `Loaded “${ex.label}” (${ex.quality.toLowerCase()})`,
-      body: silent ? 'Press Start spar to see how the panel reacts.' : ex.description,
+      body: silent ? 'Press Run the check to see how the buyers react.' : ex.description,
       action: { label: 'Undo', onClick: () => updateSpar(spar.id, before) },
     });
   }
@@ -159,11 +161,11 @@ function Workspace({ spar }: { spar: Spar }) {
       const errs: Partial<Record<ComponentKey, string>> = {};
       COMPONENT_KEYS.filter((k) => !draft[k].trim())
         .slice(0, 2 - filled.length + 1)
-        .forEach((k) => (errs[k] = 'The panel needs at least two components to react to'));
+        .forEach((k) => (errs[k] = 'The buyers need at least two parts to react to'));
       setErrors(errs);
       ok = false;
     }
-    if (!ok) toast({ tone: 'error', title: 'Not enough to spar with yet', body: 'Fill in at least two of the five components.' });
+    if (!ok) toast({ tone: 'error', title: 'Not enough to check yet', body: 'Fill in at least two of the five parts.' });
     return ok;
   };
 
@@ -171,7 +173,7 @@ function Workspace({ spar }: { spar: Spar }) {
     if (busy) return;
     if (!validate()) return;
     if (!enabled.length) {
-      toast({ tone: 'error', title: 'Your panel is empty', body: 'Turn on at least one persona.', action: { label: 'Manage personas', onClick: () => nav('/personas') } });
+      toast({ tone: 'error', title: 'No buyers are turned on', body: 'Turn on at least one buyer.', action: { label: 'Choose buyers', onClick: () => nav('/buyers') } });
       return;
     }
     timers.current.forEach((t) => window.clearTimeout(t));
@@ -223,11 +225,12 @@ function Workspace({ spar }: { spar: Spar }) {
     const deal = run?.objections.filter((o) => o.severity === 'dealbreaker').length ?? 0;
     toast({
       tone: 'success',
-      title: `Spar complete: ${newScore}/100${delta !== null && delta !== 0 ? ` (${delta > 0 ? '+' : ''}${delta})` : ''}`,
+      title: `Check finished: ${newScore}/100${delta !== null && delta !== 0 ? ` (${delta > 0 ? '+' : ''}${delta})` : ''}`,
       body: deal ? `${deal} deal-breaker${deal > 1 ? 's' : ''} to fix. Try Rewrite with Foil.` : 'No deal-breakers. Save it as a version.',
     });
-    if (deal && prefs.dealbreakers) {
-      pushNotification({ kind: 'objection', title: `${deal} deal-breaker${deal > 1 ? 's' : ''} on ${spar.company}`, body: run!.objections.find((o) => o.severity === 'dealbreaker')!.gut, href: `/spars/${spar.id}` });
+    complete('check');
+    if (deal && notify) {
+      pushNotification({ kind: 'objection', title: `${deal} deal-breaker${deal > 1 ? 's' : ''} on ${spar.company}`, body: run!.objections.find((o) => o.severity === 'dealbreaker')!.gut, href: `/positioning/${spar.id}` });
     }
   };
 
@@ -245,7 +248,7 @@ function Workspace({ spar }: { spar: Spar }) {
 
   const makeReport = () => {
     if (!spar.lastRun) {
-      toast({ tone: 'error', title: 'Run a spar first', body: 'Reports capture a completed spar.' });
+      toast({ tone: 'error', title: 'Run the check first', body: 'A report saves a finished check.' });
       return;
     }
     const r = createReport(spar.id, spar.lastRun, `${spar.company} positioning report`);
@@ -264,12 +267,13 @@ function Workspace({ spar }: { spar: Spar }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <nav className="flex items-center gap-1 text-[13px] text-sand-500" aria-label="Breadcrumb">
-            <Link to="/spars" className="hover:text-sand-900">
-              Spars
+            <Link to="/positioning" className="hover:text-sand-900">
+              Positioning
             </Link>
             <ChevronRight className="h-3.5 w-3.5" />
             <span className="text-sand-700">{spar.segment}</span>
           </nav>
+          <h1 className="sr-only">Positioning check: {spar.company || 'untitled'}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <input
               value={spar.company}
@@ -280,7 +284,7 @@ function Workspace({ spar }: { spar: Spar }) {
               aria-label="Company or product name"
               placeholder="Company name"
               className={cx(
-                'display -ml-1.5 w-auto min-w-[120px] max-w-[420px] rounded-md bg-transparent px-1.5 text-[30px] font-semibold text-sand-900 outline-none transition hover:bg-sand-200/50 focus:bg-white focus:ring-2 focus:ring-ember-200',
+                'font-display -ml-1.5 w-auto min-w-[120px] max-w-full rounded-md bg-transparent px-1.5 text-[34px] font-extrabold text-ember-900 sm:max-w-[420px] outline-none transition hover:bg-sand-200/50 focus:bg-white focus:ring-2 focus:ring-ember-200',
                 companyError && 'ring-2 ring-red-300',
               )}
               size={Math.max(6, spar.company.length + 1)}
@@ -291,7 +295,7 @@ function Workspace({ spar }: { spar: Spar }) {
                   <Badge tone={STATUS_TONE[spar.status]} dot>
                     {spar.status}
                   </Badge>
-                  <ChevronDown className="h-3 w-3 text-sand-400" />
+                  <ChevronDown className="h-3 w-3 text-sand-600" />
                 </button>
               )}
               width="w-48"
@@ -322,11 +326,11 @@ function Workspace({ spar }: { spar: Spar }) {
             width="w-80"
             trigger={({ toggle, open }) => (
               <Button onClick={toggle} aria-expanded={open} icon={<FlaskConical className="h-4 w-4" />}>
-                Load example <ChevronDown className="h-3.5 w-3.5 text-sand-400" />
+                Load example <ChevronDown className="h-3.5 w-3.5 text-sand-600" />
               </Button>
             )}
             items={[
-              { label: 'Kestrel examples', heading: true },
+              { label: 'Made-up examples', heading: true },
               ...EXAMPLES.map((ex) => ({
                 label: (
                   <span className="block">
@@ -355,19 +359,19 @@ function Workspace({ spar }: { spar: Spar }) {
               { label: 'Save as version', icon: <BookmarkPlus className="h-4 w-4" />, onSelect: () => setSaveOpen(true) },
               { label: 'Create report', icon: <FileText className="h-4 w-4" />, onSelect: makeReport },
               {
-                label: 'Duplicate spar',
+                label: 'Duplicate',
                 icon: <CopyPlus className="h-4 w-4" />,
                 onSelect: () => {
                   const nid = duplicateSpar(spar.id);
                   if (nid) {
-                    toast({ tone: 'success', title: 'Spar duplicated' });
-                    nav(`/spars/${nid}`);
+                    toast({ tone: 'success', title: 'Check duplicated' });
+                    nav(`/positioning/${nid}`);
                   }
                 },
               },
-              { label: 'Manage personas', icon: <Users className="h-4 w-4" />, onSelect: () => nav('/personas') },
+              { label: 'Choose buyers', icon: <Users className="h-4 w-4" />, onSelect: () => nav('/buyers') },
               { divider: true, label: '' },
-              { label: 'Delete spar', icon: <Trash2 className="h-4 w-4" />, danger: true, onSelect: () => setDeleteOpen(true) },
+              { label: 'Delete check', icon: <Trash2 className="h-4 w-4" />, danger: true, onSelect: () => setDeleteOpen(true) },
             ]}
           />
         </div>
@@ -380,16 +384,16 @@ function Workspace({ spar }: { spar: Spar }) {
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-[15px] font-semibold">Positioning</h2>
-                <p className="text-[13px] text-sand-500">April Dunford’s five components, in order. Each one feeds a persona.</p>
+                <p className="text-[13px] text-sand-500">April Dunford’s five parts, in order. Each one matters to a different buyer.</p>
               </div>
               <Segmented layoutId="mode" value={spar.mode} onChange={(m) => updateSpar(spar.id, { mode: m })} options={MODES} />
             </div>
             <FieldsEditor fields={draft} onChange={setField} score={live} errors={errors} disabled={busy} />
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-sand-200/80 pt-5">
-              <p className="text-[12.5px] text-sand-500">
-                {enabled.length} persona{enabled.length === 1 ? '' : 's'} on the panel · {MODES.find((m) => m.value === spar.mode)!.label} mode ·{' '}
-                <Link to="/personas" className="font-medium text-sand-700 underline-offset-2 hover:underline">
-                  change panel
+              <p className="text-[13px] text-sand-500">
+                {enabled.length} buyer{enabled.length === 1 ? '' : 's'} · {MODES.find((m) => m.value === spar.mode)!.label} ·{' '}
+                <Link to="/buyers" className="font-medium text-sand-700 underline-offset-2 hover:underline">
+                  change buyers
                 </Link>
               </p>
               <div className="flex items-center gap-2">
@@ -397,8 +401,8 @@ function Workspace({ spar }: { spar: Spar }) {
                   Rewrite with Foil
                 </Button>
                 <Button variant="primary" size="lg" icon={<Play className="h-4 w-4" />} onClick={start} loading={busy}>
-                  {busy ? 'Sparring…' : 'Start spar'}
-                  {!busy && <span className="ml-1 hidden rounded bg-white/20 px-1 font-mono text-[10px] sm:inline">{modKey}↵</span>}
+                  {busy ? 'Reading…' : 'Run the check'}
+                  {!busy && <span className="ml-1 hidden rounded bg-white/20 px-1 font-mono text-[12px] sm:inline">{modKey}↵</span>}
                 </Button>
               </div>
             </div>
@@ -408,7 +412,7 @@ function Workspace({ spar }: { spar: Spar }) {
           <div className="card flex items-start gap-4 p-5 lg:hidden">
             <ScoreRing score={displayScore?.overall ?? live.overall} size={84} label={false} />
             <div className="min-w-0 flex-1">
-              <p className="label mb-1.5">{displayScore ? 'Spar score · statement' : 'Live estimate · statement'}</p>
+              <p className="label mb-1.5">{displayScore ? 'Score · statement' : 'Live estimate · statement'}</p>
               <StatementPreview company={spar.company} fields={draft} size="md" />
             </div>
           </div>
@@ -420,7 +424,7 @@ function Workspace({ spar }: { spar: Spar }) {
               value={tab}
               onChange={setTab}
               tabs={[
-                { value: 'panel', label: 'Panel', count: showing ? showing.objections.length : undefined },
+                { value: 'panel', label: 'Buyers', count: showing ? showing.objections.length : undefined },
                 { value: 'scorecard', label: 'Scorecard' },
                 { value: 'rewrite', label: 'Rewrite' },
                 { value: 'history', label: 'History', count: spar.versions.length },
@@ -450,18 +454,18 @@ function Workspace({ spar }: { spar: Spar }) {
                       <p className="label">Shape of your positioning</p>
                       <ScoreRadar result={displayScore} previous={justRan ? prevResult : null} />
                       <p className="text-center text-xs text-sand-500">
-                        {justRan && prevResult ? 'Dashed line: previous run' : 'Each axis is one Dunford component, 0–100'}
+                        {justRan && prevResult ? 'Dashed line: previous run' : 'Each corner is one of the five parts, 0 to 100'}
                       </p>
                     </div>
                     <div className="card p-5">
                       <div className="mb-4 flex items-center justify-between">
-                        <p className="label">Component scores</p>
+                        <p className="label">Score for each part</p>
                         <Link to="/settings/scoring" className="text-xs font-medium text-ember-600 hover:text-ember-700">
                           Adjust weights
                         </Link>
                       </div>
                       <ComponentBars result={displayScore} previous={justRan ? prevResult : null} weights={weights} />
-                      <div className="mt-4 rounded-[3px] bg-sand-50 p-3 text-[12.5px] text-sand-600">
+                      <div className="mt-4 rounded-[3px] bg-sand-50 p-3 text-[13px] text-sand-600">
                         <span className="font-semibold text-sand-800">Readability {displayScore.readability.adjustment >= 0 ? '+' : ''}{displayScore.readability.adjustment}: </span>
                         {displayScore.readability.note}
                       </div>
@@ -469,7 +473,7 @@ function Workspace({ spar }: { spar: Spar }) {
                   </div>
                 ) : (
                   <div className="card">
-                    <EmptyState icon={<Gauge className="h-5 w-5" />} title={busy ? 'Scoring in progress…' : 'No scorecard yet'} body="Run a spar to score each component and see the radar." action={!busy && <Button variant="primary" onClick={start}>Start spar</Button>} />
+                    <EmptyState icon={<Gauge className="h-5 w-5" />} title={busy ? 'Scoring in progress…' : 'No scorecard yet'} body="Run the check to score each part of your statement." action={!busy && <Button variant="primary" onClick={start}>Run the check</Button>} />
                   </div>
                 )}
               </div>
@@ -518,7 +522,7 @@ function Workspace({ spar }: { spar: Spar }) {
             <StatementPreview company={spar.company} fields={draft} />
             <div className="mt-4 space-y-2 border-t border-sand-200/80 pt-3">
               <PreviewLegend />
-              <p className="text-[11.5px] text-sand-500">
+              <p className="text-[12px] text-sand-500">
                 {wordCount(statement)} words · first line ≈ {readAloudSeconds(leadSentence(statement))}s out loud
               </p>
             </div>
@@ -526,7 +530,7 @@ function Workspace({ spar }: { spar: Spar }) {
 
           <div className="card p-5">
             <div className="flex items-center justify-between">
-              <p className="label">Spar score</p>
+              <p className="label">Score</p>
               {displayScore && prevResult && justRan && <DeltaChip delta={displayScore.overall - prevResult.overall} />}
             </div>
             <AnimatePresence mode="wait">
@@ -536,9 +540,9 @@ function Workspace({ spar }: { spar: Spar }) {
                     <div className="absolute inset-0 animate-spin rounded-full border-[10px] border-sand-200 border-t-ember-500" style={{ animationDuration: '1.4s' }} />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">The panel is scoring…</p>
+                    <p className="text-sm font-semibold">The buyers are reading…</p>
                     <p className="text-xs text-sand-500">
-                      {phase === 'convening' ? 'Convening your panel' : `${Math.min(revealed, run?.objections.length ?? 0)} of ${run?.objections.length ?? 0} have spoken`}
+                      {phase === 'convening' ? 'Reading your statement' : `${Math.min(revealed, run?.objections.length ?? 0)} of ${run?.objections.length ?? 0} have answered`}
                     </p>
                   </div>
                 </motion.div>
@@ -557,7 +561,7 @@ function Workspace({ spar }: { spar: Spar }) {
                     </ul>
                   </div>
                   {dirty && (
-                    <div className="mt-4 flex items-center justify-between rounded-[3px] bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900 ring-1 ring-inset ring-amber-200">
+                    <div className="mt-4 flex items-center justify-between rounded-[3px] bg-amber-50 px-3 py-2 text-[13px] text-amber-900 ring-1 ring-inset ring-amber-200">
                       <span>
                         Draft changed · live estimate <span className="font-semibold tabular-nums">{live.overall}</span>
                       </span>
@@ -578,7 +582,7 @@ function Workspace({ spar }: { spar: Spar }) {
                     <ScoreRing score={live.overall} size={96} label={false} />
                     <div>
                       <p className="text-sm font-semibold">Live estimate</p>
-                      <p className="text-xs text-sand-500">Updates as you type. Start a spar to hear the panel and lock in a score.</p>
+                      <p className="text-xs text-sand-500">Updates as you type. Run the check to hear the buyers and save a score.</p>
                     </div>
                   </div>
                 </motion.div>
@@ -603,7 +607,7 @@ function Workspace({ spar }: { spar: Spar }) {
       <SaveVersionModal
         open={saveOpen}
         onClose={() => setSaveOpen(false)}
-        defaultLabel={`v${spar.versions.length + 1}${justRan ? ' · after spar' : ''}`}
+        defaultLabel={`v${spar.versions.length + 1}${justRan ? ' · after check' : ''}`}
         dirty={dirty}
         onSave={(label) => {
           const v = saveVersion(spar.id, label, { fields: { ...draft }, company: spar.company, mode: spar.mode, personaIds: enabled.map((p) => p.id) });
@@ -618,7 +622,7 @@ function Workspace({ spar }: { spar: Spar }) {
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title={`Delete ${spar.company}?`}
-        description="This removes the spar, its versions and its reports for everyone in the workspace."
+        description="This removes the check, its versions and its reports. It cannot be undone."
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeleteOpen(false)}>
@@ -630,10 +634,10 @@ function Workspace({ spar }: { spar: Spar }) {
               onClick={() => {
                 deleteSpar(spar.id);
                 toast({ title: `${spar.company} deleted` });
-                nav('/spars');
+                nav('/positioning');
               }}
             >
-              Delete spar
+              Delete check
             </Button>
           </>
         }
@@ -674,8 +678,8 @@ function PanelTab({
               </motion.span>
             ))}
           </div>
-          <p className="display mt-5 text-xl font-semibold">Convening your panel…</p>
-          <p className="mt-1 text-sm text-sand-500">Each persona is reading your statement through their own lens.</p>
+          <p className="mt-5 font-display text-[22px] font-bold">The buyers are reading…</p>
+          <p className="mt-1 text-sm text-sand-500">Each one looks for the thing they care about.</p>
           <div className="mt-5 h-1 w-56 overflow-hidden rounded-full bg-sand-200">
             <motion.div className="h-full bg-ember-500" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: 1.5, ease: 'easeInOut' }} />
           </div>
@@ -687,12 +691,12 @@ function PanelTab({
     return (
       <div className="card">
         <EmptyState
-          icon={<Swords className="h-5 w-5" />}
-          title="Your panel hasn’t seen this yet"
-          body={`Start a spar and ${enabled.length} buyer-side personas will attack your positioning, one at a time.`}
+          icon={<Target className="h-5 w-5" />}
+          title="No buyer has read this yet"
+          body={`Run the check and ${enabled.length} buyer${enabled.length === 1 ? '' : 's'} will tell you what stops them, one at a time.`}
           action={
             <Button variant="primary" icon={<Play className="h-4 w-4" />} onClick={onStart}>
-              Start spar
+              Run the check
             </Button>
           }
         />
@@ -707,13 +711,13 @@ function PanelTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-sand-600">
           {streaming ? (
-            <>The panel is responding…</>
+            <>The buyers are answering…</>
           ) : (
             <>
               <span className="font-semibold text-sand-900">{dealCount}</span> deal-breaker{dealCount === 1 ? '' : 's'},{' '}
               <span className="font-semibold text-sand-900">{showing.objections.filter((o) => o.severity === 'serious').length}</span> serious,{' '}
               <span className="font-semibold text-sand-900">{showing.objections.filter((o) => o.severity === 'minor').length}</span> minor
-              {phase === 'idle' && <span className="text-sand-400"> · from the last run</span>}
+              {phase === 'idle' && <span className="text-sand-600"> · from the last run</span>}
             </>
           )}
         </p>
@@ -759,7 +763,7 @@ function SaveVersionModal({ open, onClose, onSave, defaultLabel, dirty }: { open
       open={open}
       onClose={onClose}
       title="Save as version"
-      description={dirty ? 'Your draft has changed since the last spar. The version saves the draft as it is now.' : 'Saves the fields, pressure mode and score from this spar.'}
+      description={dirty ? 'Your draft has changed since the last check. The version saves the draft as it is now.' : 'Saves the five parts, the setting and the score from this check.'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

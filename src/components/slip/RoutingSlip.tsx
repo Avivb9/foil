@@ -5,24 +5,21 @@ import { Stamp } from './Stamp';
 
 export type SlipState = 'before' | 'after';
 
-const ANGLES = [-7, 4, -3, 6, -5];
-
 function measured(d: Desk, state: SlipState) {
-  const what = d.id === 'economic_buyer' ? 'walked away' : 'blocked';
+  const what = d.id === 'economic_buyer' ? 'chose no vendor' : 'blocked';
   if (state === 'after' && d.after) {
-    const extra = d.id === 'economic_buyer' ? `${VENDOR_NAME} won ${d.after.n - d.after.k}` : fmtP(d.after.p);
+    const extra = d.id === 'economic_buyer' ? `chose ${VENDOR_NAME} ${d.after.n - d.after.k}` : fmtP(d.after.p);
     return { verdict: d.after.verdict, line: `${what} ${ofN(d.after.k, d.after.n)} · ${pct(d.after.k / d.after.n)}`, extra };
   }
   return {
     verdict: d.before.verdict,
     line: `${what} ${ofN(d.before.k, d.before.n)} · ${pct(d.before.k / d.before.n)}`,
-    extra: state === 'after' ? 'not re-measured' : null,
+    extra: state === 'after' ? 'not measured again' : null,
   };
 }
 
 /**
- * The interoffice routing slip for the Berlin sample deal. Each desk stamps the
- * vendor's page; toggling the edit re-stamps the desks that moved.
+ * What each buyer decided in the example, before and after the added text.
  */
 export function RoutingSlip({
   state: controlled,
@@ -46,22 +43,22 @@ export function RoutingSlip({
       <div className="relative border-t-[6px] border-canary-300 bg-white shadow-card ring-1 ring-ember-200">
         <div className="border-b-2 border-ember-900 px-5 pb-3 pt-4 sm:px-6">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <p className="form-title text-[22px] leading-none text-ember-900">Team sheet</p>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ember-700">Five players · one decision</p>
+            <p className="font-display text-[24px] font-extrabold leading-none text-ember-900">What each buyer decided</p>
+            <p className="text-[13px] font-semibold text-ember-700">Five buyers, one decision</p>
           </div>
-          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[11px] uppercase tracking-[0.06em] text-ember-700">
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] text-ember-700">
             <div>
               <dt className="font-semibold">Deal</dt>
-              <dd className="typed mt-0.5 text-[13px] normal-case tracking-normal text-sand-900">Berlin analytics, Series B</dd>
+              <dd className="typed mt-0.5 text-[14px] text-sand-900">Berlin analytics, Series B</dd>
             </div>
             <div>
-              <dt className="font-semibold">Page under review</dt>
-              <dd className="typed mt-0.5 text-[13px] normal-case tracking-normal text-sand-900">{VENDOR_NAME} pricing</dd>
+              <dt className="font-semibold">Page read</dt>
+              <dd className="typed mt-0.5 text-[14px] text-sand-900">{VENDOR_NAME} pricing</dd>
             </div>
             <div className="col-span-2">
-              <dt className="font-semibold">Copy</dt>
+              <dt className="font-semibold">Version</dt>
               <dd className="mt-1">
-                <div role="radiogroup" aria-label="Which version of the page" className="inline-flex rounded-[2px] border border-ember-700 bg-white p-0.5 normal-case tracking-normal">
+                <div role="radiogroup" aria-label="Which version of the page" className="inline-flex rounded-[2px] border border-ember-700 bg-white p-0.5">
                   {(['before', 'after'] as const).map((s) => (
                     <button
                       key={s}
@@ -101,7 +98,7 @@ export function RoutingSlip({
                   )}
                 </div>
                 <div className="flex w-[104px] justify-end sm:w-[160px] [&_svg]:h-auto [&_svg]:w-full sm:[&_svg]:w-auto">
-                  <Stamp verdict={m.verdict} stampKey={`${d.id}-${state}-${m.verdict}`} angle={ANGLES[i]} size={compact ? 'sm' : 'md'} />
+                  <Stamp verdict={m.verdict} stampKey={`${d.id}-${state}-${m.verdict}`} size={compact ? 'sm' : 'md'} />
                 </div>
               </li>
             );
@@ -110,13 +107,13 @@ export function RoutingSlip({
 
         <div className="flex flex-wrap items-end justify-between gap-3 border-t-2 border-ember-700 px-5 py-3.5 sm:px-6">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ember-700">Committee support for {VENDOR_NAME}</p>
+            <p className="text-[13px] font-semibold text-ember-700">Buyers who support {VENDOR_NAME}</p>
             <p className="typed mt-0.5 text-[22px] font-bold leading-none text-sand-900">
               {support.toFixed(1)} <span className="text-[13px] font-normal text-sand-700">of 5</span>
             </p>
           </div>
-          <p className="max-w-[16rem] text-right text-[11.5px] leading-snug text-sand-700">
-            {state === 'before' ? '20 simulated committees read the live page.' : '18 committees re-read the page with two paragraphs added. Nothing else changed.'}
+          <p className="max-w-[16rem] text-right text-[12px] leading-snug text-sand-700">
+            {state === 'before' ? 'Read 20 times as published.' : 'Read 18 times with two paragraphs added. Nothing else changed.'}
           </p>
         </div>
       </div>

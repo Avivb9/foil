@@ -4,32 +4,29 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GUIDE, useOnboarding } from '../store/onboarding';
 import { useUI } from '../store/ui';
+import { useCloud } from '../lib/cloud';
 import { LogoMark } from './Logo';
+import { useDialogFocus } from './ui';
 
-/** First-run welcome memo. Opens once after signup; reopen any time from "Getting started". */
+/** First-run welcome. Opens once after signup; reopen any time from "Getting started". */
 export function IntroOverlay() {
   const { introOpen, closeIntro } = useUI();
   const signup = useOnboarding((s) => s.signup);
   const nav = useNavigate();
-  const primary = useRef<HTMLButtonElement>(null);
+  const account = useCloud((s) => s.account);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, introOpen, closeIntro);
 
   useEffect(() => {
     if (!introOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeIntro();
-    };
-    window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const t = window.setTimeout(() => primary.current?.focus(), 60);
     return () => {
-      window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
-      window.clearTimeout(t);
     };
-  }, [introOpen, closeIntro]);
+  }, [introOpen]);
 
-  const first = signup?.name.split(' ')[0];
+  const first = (account?.name || signup?.name)?.split(' ')[0];
 
   return (
     <AnimatePresence>
@@ -44,6 +41,7 @@ export function IntroOverlay() {
           onMouseDown={(e) => e.target === e.currentTarget && closeIntro()}
         >
           <motion.div
+            ref={box}
             role="dialog"
             aria-modal="true"
             aria-labelledby="welcome-title"
@@ -55,25 +53,21 @@ export function IntroOverlay() {
           >
             <div className="bg-ember-900 px-6 pb-5 pt-5 text-white sm:px-8">
               <div className="flex items-center justify-between">
-                <p className="flex items-center gap-2 font-display text-[15px] font-extrabold uppercase italic">
-                  <span className="bg-red-500 px-2 py-0.5">Pre-match</span>
-                  <span className="text-ember-200">Briefing for {signup?.name || 'you'}{signup?.company ? `, ${signup.company}` : ''}</span>
-                </p>
+                <p className="text-[14px] font-semibold text-canary-300">Get started</p>
                 <LogoMark size={26} />
               </div>
-              <h2 id="welcome-title" className="broadcast mt-4 text-[44px] leading-[0.88]">
-                {first ? `${first}, the sample match` : 'The sample match'}
-                <span className="block text-canary-300">is ready to watch.</span>
+              <h2 id="welcome-title" className="mt-3 text-balance font-display text-[36px] font-extrabold leading-[1.02] sm:text-[42px]">
+                {first ? `${first}, find out who says no to your page.` : 'Find out who says no to your page.'}
               </h2>
             </div>
             <div className="px-6 py-6 sm:px-8">
               <p className="text-[15px] leading-relaxed text-sand-700">
-                A real experiment: five players, three analytics vendors, one Berlin deal. Four stops show you how to read it, and the same steps work on your own pages.
+                Five AI buyers read a page and tell you what stops them. Start with a finished example: a real pricing page, read before and after two paragraphs were added.
               </p>
               <ol className="mt-5 divide-y divide-ember-100 border-y border-ember-100">
                 {GUIDE.map((g, i) => (
                   <li key={g.id} className="grid grid-cols-[2.25rem_1fr] gap-2 py-3">
-                    <span className="font-display text-[22px] font-extrabold leading-none text-ember-900">{String(i + 1).padStart(2, '0')}</span>
+                    <span className="font-display text-[22px] font-extrabold leading-none text-ember-900">{i + 1}</span>
                     <span>
                       <span className="block text-[14.5px] font-semibold text-sand-900">{g.title}</span>
                       <span className="block text-[13px] text-sand-600">{g.hint}</span>
@@ -83,17 +77,17 @@ export function IntroOverlay() {
               </ol>
               <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <button onClick={closeIntro} className="press h-12 px-4 text-[15px] font-semibold text-ember-700 hover:bg-ember-50">
-                  I’ll look around first
+                  Look around first
                 </button>
                 <button
-                  ref={primary}
+                  data-autofocus
                   onClick={() => {
                     closeIntro();
                     nav(GUIDE[0].to);
                   }}
-                  className="press inline-flex h-12 items-center justify-center gap-2 bg-canary-300 px-6 font-display text-[20px] font-extrabold uppercase text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300"
+                  className="press inline-flex h-12 items-center justify-center gap-2 bg-canary-300 px-6 font-display text-[20px] font-bold text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300"
                 >
-                  Watch the match <ArrowRight className="h-4 w-4" />
+                  See the example <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>

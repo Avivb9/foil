@@ -2,18 +2,18 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export interface GuideStep {
-  id: 'slip' | 'edit' | 'evidence' | 'spar';
+  id: 'slip' | 'page' | 'evidence' | 'check';
   title: string;
   hint: string;
   to: string;
 }
 
-/** The getting-started route: four stops, each completed by visiting it. */
+/** Getting started. Each step ticks when it is done, not when its page is opened. */
 export const GUIDE: GuideStep[] = [
-  { id: 'slip', title: 'Read the match report', hint: 'Which players block the Berlin deal, and on what.', to: '/deals/berlin' },
-  { id: 'edit', title: 'Play the second half', hint: 'Add two paragraphs and watch which players turn.', to: '/deals/berlin?tab=edit' },
-  { id: 'evidence', title: 'Check the evidence', hint: 'Every verdict quotes the page. See how often that holds.', to: '/deals/berlin?tab=evidence' },
-  { id: 'spar', title: 'Spar your positioning', hint: 'Five buyer personas push back on one statement.', to: '/spars' },
+  { id: 'slip', title: 'Compare the example', hint: 'See who said no to a real pricing page, then what two new paragraphs changed.', to: '/deals/berlin' },
+  { id: 'page', title: 'Save your own page test', hint: 'Give the address of your page and what the buyer needs.', to: '/deals/new' },
+  { id: 'evidence', title: 'See how the AI is checked', hint: 'Every quote is looked up on the page before it counts.', to: '/deals/berlin?tab=evidence' },
+  { id: 'check', title: 'Run a positioning check', hint: 'Five buyers react to one positioning statement.', to: '/positioning/new' },
 ];
 
 export interface Signup {

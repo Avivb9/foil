@@ -1,15 +1,13 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
-import { DEFAULT_PERSONAS, PERSONA_COLORS } from '../data/personas';
+import { DEFAULT_PERSONAS, LENSES, PERSONA_COLORS } from '../data/personas';
 import {
-  CURRENT_USER,
-  WORKSPACE_NAME,
-  buildMembers,
-  buildNotifications,
+  EXAMPLE_OWNER,
   buildReports,
   buildSpars,
+  isUntouchedReport,
+  isUntouchedSpar,
   type AppNotification,
-  type Member,
 } from '../data/seed';
 import { EMPTY_FIELDS } from '../data/examples';
 import { DEFAULT_WEIGHTS } from '../logic/scoring';
@@ -49,15 +47,6 @@ export interface Profile {
   timezone: string;
 }
 
-export interface NotificationPrefs {
-  sparComplete: boolean;
-  dealbreakers: boolean;
-  reportShared: boolean;
-  weeklyDigest: boolean;
-  mentions: boolean;
-  productUpdates: boolean;
-}
-
 interface AppState {
   spars: Spar[];
   personas: Persona[];
@@ -66,9 +55,11 @@ interface AppState {
   defaultMode: PressureMode;
   profile: Profile;
   workspaceName: string;
-  members: Member[];
   notifications: AppNotification[];
-  notificationPrefs: NotificationPrefs;
+  /** Put an alert in the bell when a check finds a deal-breaker. */
+  notifyDealbreakers: boolean;
+  /** The examples were already taken out for this account. */
+  adopted: boolean;
 
   createSpar: (input: { company: string; product?: string; segment?: string; fields?: Fields; mode?: PressureMode }) => string;
   updateSpar: (id: string, patch: Partial<Omit<Spar, 'id'>>) => void;
@@ -94,38 +85,54 @@ interface AppState {
   setDefaultMode: (m: PressureMode) => void;
   setProfile: (p: Profile) => void;
   setWorkspaceName: (name: string) => void;
-  inviteMember: (email: string, role: Member['role']) => void;
-  updateMember: (id: string, patch: Partial<Member>) => void;
-  removeMember: (id: string) => void;
 
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   pushNotification: (n: Omit<AppNotification, 'id' | 'at' | 'read'>) => void;
-  setNotificationPrefs: (p: Partial<NotificationPrefs>) => void;
+  setNotifyDealbreakers: (on: boolean) => void;
 
-  resetAll: () => void;
+  /** First load after sign-in: take out untouched examples and put the account's name on the rest. */
+  adoptAccount: (a: { name: string; email: string }) => void;
+  addExamples: () => void;
+  /** Signed in: start empty again. Signed out: back to the examples. */
+  resetAll: (signedIn: boolean) => void;
 }
 
-function seedState() {
+const examples = () => {
   const spars = buildSpars();
+  return { spars, reports: buildReports(spars) };
+};
+
+/** Signed-out visitors start with the labelled examples. Accounts drop them in adoptAccount. */
+function seedState() {
   return {
-    spars,
+    ...examples(),
     personas: DEFAULT_PERSONAS.map((p) => ({ ...p })),
-    reports: buildReports(spars),
     weights: { ...DEFAULT_WEIGHTS },
     defaultMode: 'tough' as PressureMode,
-    profile: { ...CURRENT_USER, timezone: 'Asia/Jerusalem (GMT+3)' },
-    workspaceName: WORKSPACE_NAME,
-    members: buildMembers(),
-    notifications: buildNotifications(),
-    notificationPrefs: {
-      sparComplete: true,
-      dealbreakers: true,
-      reportShared: true,
-      weeklyDigest: true,
-      mentions: true,
-      productUpdates: false,
-    },
+    profile: { name: '', title: '', email: '', timezone: '' } as Profile,
+    workspaceName: '',
+    notifications: [] as AppNotification[],
+    notifyDealbreakers: true,
+    adopted: false,
+  };
+}
+
+/** Saved state from version 1 held invented teammates, alerts and a made-up person as the user. */
+function migrate(old: unknown, version: number) {
+  const s = (old ?? {}) as Partial<AppState> & { members?: unknown; notificationPrefs?: { dealbreakers?: boolean } };
+  if (version >= 2) return s;
+  const { members: _members, notificationPrefs, ...rest } = s;
+  const invented = rest.profile?.email === 'aviv@northbeam.io';
+  return {
+    ...rest,
+    profile: invented ? { name: '', title: '', email: '', timezone: '' } : { ...(rest.profile as Profile), timezone: '' },
+    workspaceName: rest.workspaceName === 'Northbeam' ? '' : rest.workspaceName ?? '',
+    notifications: (rest.notifications ?? []).filter((n) => !/^n[1-5]$/.test(n.id)),
+    notifyDealbreakers: notificationPrefs?.dealbreakers ?? true,
+    spars: (rest.spars ?? []).map((x) => (isUntouchedSpar(x) ? { ...x, owner: EXAMPLE_OWNER } : x)),
+    reports: (rest.reports ?? []).map((r) => (isUntouchedReport(r) ? { ...r, createdBy: EXAMPLE_OWNER } : r)),
+    adopted: false,
   };
 }
 
@@ -137,13 +144,13 @@ export const useApp = create<AppState>()(
       ...seedState(),
 
       createSpar: ({ company, product, segment, fields, mode }) => {
-        const id = `${company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'spar'}-${Math.random().toString(36).slice(2, 6)}`;
+        const id = `${company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'check'}-${Math.random().toString(36).slice(2, 6)}`;
         const spar: Spar = {
           id,
           company: company.trim(),
           product: product?.trim() || company.trim(),
           segment: segment?.trim() || 'Unassigned',
-          owner: get().profile.name,
+          owner: get().profile.name || 'You',
           status: 'Draft',
           mode: mode ?? get().defaultMode,
           draft: { ...(fields ?? EMPTY_FIELDS) },
@@ -172,7 +179,7 @@ export const useApp = create<AppState>()(
           ...src,
           id: newId,
           company: `${src.company} (copy)`,
-          owner: get().profile.name,
+          owner: get().profile.name || 'You',
           status: 'Draft',
           versions: [],
           lastRun: null,
@@ -219,7 +226,7 @@ export const useApp = create<AppState>()(
           name: name.trim(),
           role: role.trim(),
           lens,
-          bio: bio?.trim() || `Joins the panel through the ${lens} lens.`,
+          bio: bio?.trim() || `Reads your statement for ${LENSES[lens].label.toLowerCase()}.`,
           color: PERSONA_COLORS[used % PERSONA_COLORS.length],
           enabled: true,
           custom: true,
@@ -239,9 +246,9 @@ export const useApp = create<AppState>()(
         const r: Report = {
           id: uid('r'),
           sparId,
-          title: title?.trim() || `${sp?.company ?? 'Spar'} positioning report`,
+          title: title?.trim() || `${sp?.company ?? 'Untitled'} positioning report`,
           createdAt: now(),
-          createdBy: get().profile.name,
+          createdBy: get().profile.name || 'You',
           slug: `${(sp?.company ?? 'spr').slice(0, 3).toLowerCase()}-${Math.random().toString(36).slice(2, 8)}`,
           snapshot: { ...snapshot, fields: { ...snapshot.fields } },
         };
@@ -258,35 +265,33 @@ export const useApp = create<AppState>()(
       setProfile: (profile) => set({ profile }),
       setWorkspaceName: (workspaceName) => set({ workspaceName }),
 
-      inviteMember: (email, role) =>
-        set((s) => ({
-          members: [
-            ...s.members,
-            {
-              id: uid('m'),
-              name: email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-              email,
-              title: 'Pending invite',
-              role,
-              status: 'Invited',
-              lastActive: now(),
-            },
-          ],
-        })),
-      updateMember: (id, patch) => set((s) => ({ members: s.members.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
-      removeMember: (id) => set((s) => ({ members: s.members.filter((m) => m.id !== id) })),
-
       markNotificationRead: (id) => set((s) => ({ notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
       markAllNotificationsRead: () => set((s) => ({ notifications: s.notifications.map((n) => ({ ...n, read: true })) })),
       pushNotification: (n) =>
         set((s) => ({ notifications: [{ ...n, id: uid('n'), at: now(), read: false }, ...s.notifications].slice(0, 20) })),
-      setNotificationPrefs: (p) => set((s) => ({ notificationPrefs: { ...s.notificationPrefs, ...p } })),
+      setNotifyDealbreakers: (notifyDealbreakers) => set({ notifyDealbreakers }),
 
-      resetAll: () => set(seedState()),
+      adoptAccount: ({ name, email }) =>
+        set((s) => {
+          if (s.adopted) return s;
+          const mine = (who: string) => (['', 'You', 'Aviv Braun', EXAMPLE_OWNER].includes(who) ? name : who);
+          const spars = s.spars.filter((x) => !isUntouchedSpar(x)).map((x) => ({ ...x, owner: mine(x.owner) }));
+          const reports = s.reports.filter((r) => !isUntouchedReport(r)).map((r) => ({ ...r, createdBy: mine(r.createdBy) }));
+          return { adopted: true, spars, reports, profile: { ...s.profile, name: s.profile.name || name, email: s.profile.email || email } };
+        }),
+      addExamples: () =>
+        set((s) => {
+          const ex = examples();
+          const have = new Set([...s.spars, ...s.reports].map((x) => x.id));
+          return { spars: [...s.spars, ...ex.spars.filter((x) => !have.has(x.id))], reports: [...s.reports, ...ex.reports.filter((x) => !have.has(x.id))] };
+        }),
+      resetAll: (signedIn) =>
+        set((s) => ({ ...seedState(), profile: s.profile, workspaceName: s.workspaceName, ...(signedIn ? { spars: [], reports: [], adopted: true } : {}) })),
     }),
     {
       name: 'foil-workspace-v1',
-      version: 1,
+      version: 2,
+      migrate: (old, version) => migrate(old, version) as AppState,
       storage: createJSONStorage(() => safeStorage),
     },
   ),

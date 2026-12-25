@@ -1,91 +1,117 @@
-import { ArrowRight, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { HalfToggle, MatchReport, Scoreboard } from '../components/match/MatchDay';
+import { BriefForm } from '../components/deals/BriefForm';
+import { PageResult } from '../components/result/PageResult';
 import { RoutingSlip, type SlipState } from '../components/slip/RoutingSlip';
-import { Stamp } from '../components/slip/Stamp';
-import { Button, Tabs, cx } from '../components/ui';
+import { Button, Modal, Segmented, Tabs, cx } from '../components/ui';
 import { AB, BASELINE, BRIEF, JUDGE, RELIABILITY, REQ_SHORT, ROLE, TOTALS, VENDORS, fmtP, ofN, pct } from '../data/committee';
+import { ADDED, EXAMPLE_KINDS, example } from '../data/example';
+import { blankNeed, type BriefFields } from '../logic/brief';
+import { clearFirstPage, nameFromPage, readFirstPage, shortPage } from '../logic/firstPage';
+import { relativeTime } from '../logic/format';
 import { useDeals, type DraftDeal } from '../store/deals';
 import { useOnboarding } from '../store/onboarding';
 import { toast } from '../store/ui';
 import { LiveDeal } from './LiveDeal';
 import { useCloud } from '../lib/cloud';
 
-const OWNERS = Object.keys(ROLE).filter((r) => r !== 'economic_buyer');
+const BIG = 'press inline-flex h-12 items-center justify-center px-6 font-display text-[20px] font-bold';
 
 // ─── List ──────────────────────────────────────────────────────────────────
 
 export function DealsList() {
   const drafts = useDeals((s) => s.drafts);
   const deleteDraft = useDeals((s) => s.deleteDraft);
-  const nav = useNavigate();
+  const [doomed, setDoomed] = useState<DraftDeal | null>(null);
   return (
-    <div className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-8">
+    <div className="mx-auto max-w-[1100px] px-4 pb-20 pt-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[44px] leading-none text-ember-900">Deals</h1>
-          <p className="mt-1 text-[15px] text-sand-600">Each deal routes vendor pages past one buying committee.</p>
+          <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Page tests</h1>
+          <p className="mt-1 text-[16px] text-sand-700">Five AI buyers read your page and tell you who would say no, and why.</p>
         </div>
-        <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => nav('/deals/new')}>
-          New deal
-        </Button>
+        {drafts.length > 0 && (
+          <Link to="/deals/new" className={cx(BIG, 'gap-2 bg-canary-300 text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>
+            <Plus className="h-5 w-5" /> New page test
+          </Link>
+        )}
       </div>
 
-      <div className="mt-8 overflow-hidden rounded-[3px] border border-ember-200 bg-white shadow-card">
-        <div className="hidden grid-cols-[1fr_160px_150px_120px] gap-4 border-b-2 border-ember-700 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ember-700 md:grid">
-          <span>Deal</span>
-          <span>Vendors</span>
-          <span>Outcome</span>
-          <span className="text-right">Runs</span>
-        </div>
-        <Link to="/deals/berlin" className="grid gap-3 px-5 py-4 transition-colors hover:bg-canary-50 md:grid-cols-[1fr_160px_150px_120px] md:items-center md:gap-4">
-          <div className="min-w-0">
-            <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-sand-900">
-              Berlin analytics, Series B
-              <span className="rounded-[2px] border border-ember-300 px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.06em] text-ember-700">Sample</span>
-            </p>
-            <p className="mt-0.5 truncate text-[13px] text-sand-600">{BRIEF.need}</p>
+      {drafts.length === 0 ? (
+        <section className="mt-8 rounded-[3px] border border-ember-200 bg-white p-6 shadow-card sm:p-10">
+          <h2 className="font-display text-[28px] font-extrabold leading-tight text-ember-900">Test your first page</h2>
+          <p className="mt-2 max-w-[60ch] text-[16px] leading-relaxed text-sand-800">
+            Give Foil a page address and a few lines about the deal. You get back who blocks it, and the sentence behind each no.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link to="/deals/new" className={cx(BIG, 'bg-canary-300 text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>Test my page</Link>
+            <Link to="/deals/berlin" className={cx(BIG, 'border-2 border-ember-900 text-ember-900 hover:bg-ember-900 hover:text-white')}>See an example</Link>
           </div>
-          <p className="text-[13.5px] text-sand-700">{VENDORS.join(', ')}</p>
-          <div>
-            <Stamp verdict="no-decision" size="sm" angle={-4} />
-          </div>
-          <p className="typed text-[13px] text-sand-700 md:text-right">{TOTALS.committeeRuns} runs</p>
-        </Link>
-        {drafts.map((d) => (
-          <div key={d.id} className="grid gap-3 border-t border-ember-100 px-5 py-4 md:grid-cols-[1fr_160px_150px_120px] md:items-center md:gap-4">
-            <div className="min-w-0">
-              <Link to={`/deals/${d.id}`} className="text-[15px] font-semibold text-sand-900 underline-offset-4 hover:text-ember-700 hover:underline">{d.name}</Link>
-              <p className="mt-0.5 truncate text-[13px] text-sand-600">{d.need || 'No need written yet'}</p>
-            </div>
-            <p className="text-[13.5px] text-sand-700">{d.vendors.map((v) => v.name).filter(Boolean).join(', ') || '—'}</p>
-            <Link to={`/deals/${d.id}`} className="text-[13px] font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Open and run</Link>
-            <div className="flex justify-end">
+        </section>
+      ) : (
+        <ul className="mt-8 divide-y divide-ember-100 rounded-[3px] border border-ember-200 bg-white shadow-card">
+          {drafts.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 pr-3 transition-colors hover:bg-canary-50">
+              <Link to={`/deals/${d.id}`} className="grid min-w-0 flex-1 gap-1 px-5 py-4 md:grid-cols-[minmax(0,1fr)_220px_140px] md:items-center md:gap-6">
+                <span className="min-w-0">
+                  <span className="block text-[17px] font-semibold text-sand-900">{d.name}</span>
+                  <span className="block truncate text-[14px] text-sand-600">{d.vendors[0]?.url ? shortPage(d.vendors[0].url) : 'No page address yet'}</span>
+                </span>
+                <span className="truncate text-[14px] text-sand-700">{d.vendors.map((v) => v.name).filter(Boolean).join(', ')}</span>
+                <span className="text-[14px] text-sand-600">Saved {relativeTime(new Date(d.updatedAt ?? d.createdAt).toISOString())}</span>
+              </Link>
               <button
-                onClick={() => {
-                  deleteDraft(d.id);
-                  toast({ title: `Deleted “${d.name}”` });
-                }}
-                className="press inline-flex h-8 w-8 items-center justify-center rounded-[3px] text-sand-500 hover:bg-red-50 hover:text-red-600"
+                onClick={() => setDoomed(d)}
+                className="press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[3px] text-sand-600 hover:bg-red-50 hover:text-red-600"
                 aria-label={`Delete ${d.name}`}
               >
                 <Trash2 className="h-4 w-4" />
               </button>
-            </div>
-          </div>
-        ))}
-      </div>
-      {drafts.length === 0 && (
-        <p className="mt-5 text-[14px] text-sand-600">
-          Your own deals appear here. <Link to="/deals/new" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Write a deal brief</Link> to start one.
-        </p>
+            </li>
+          ))}
+        </ul>
       )}
+
+      <section aria-labelledby="example-row" className="mt-10">
+        <h2 id="example-row" className="text-[19px] font-bold text-sand-900">Example</h2>
+        <Link to="/deals/berlin" className="mt-3 grid gap-1 rounded-[3px] border border-ember-200 bg-white px-5 py-4 transition-colors hover:bg-canary-50 md:grid-cols-[minmax(0,1fr)_220px_140px] md:items-center md:gap-6">
+          <span className="min-w-0">
+            <span className="block text-[17px] font-semibold text-sand-900">Berlin analytics, Series B</span>
+            <span className="block text-[14px] text-sand-600">Real pages, {TOTALS.committeeRuns} real runs</span>
+          </span>
+          <span className="text-[14px] text-sand-700">{VENDORS.join(', ')}</span>
+          <span className="text-[14px] font-semibold text-sand-900">No vendor chosen</span>
+        </Link>
+      </section>
+
+      <Modal
+        open={!!doomed}
+        onClose={() => setDoomed(null)}
+        title={`Delete “${doomed?.name ?? ''}”?`}
+        description="This removes the test from your list. The page copies and runs already made stay on our server. Email hello@avivbraun.com to have those deleted too."
+        footer={
+          <>
+            <Button variant="ghost" data-autofocus onClick={() => setDoomed(null)}>Keep it</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (!doomed) return;
+                deleteDraft(doomed.id);
+                toast({ title: `Deleted “${doomed.name}”` });
+                setDoomed(null);
+              }}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }
 
-// ─── Sample deal ───────────────────────────────────────────────────────────
+// ─── Example ───────────────────────────────────────────────────────────────
 
 type Tab = 'slip' | 'edit' | 'evidence' | 'brief';
 
@@ -111,20 +137,29 @@ export function DealView() {
   const [slip, setSlip] = useState<SlipState>(tab === 'edit' ? 'after' : 'before');
   const draft = useDeals((s) => s.drafts.find((d) => d.id === id));
 
+  const seen = useRef(new Set<SlipState>());
   useEffect(() => {
-    complete(tab === 'edit' ? 'edit' : tab === 'evidence' ? 'evidence' : 'slip');
-  }, [tab, complete]);
+    if (id !== 'berlin') return;
+    if (tab === 'evidence') complete('evidence');
+    if (tab === 'slip' || tab === 'edit') seen.current.add(slip);
+    if (seen.current.size === 2) complete('slip');
+  }, [id, tab, slip, complete]);
 
   if (draft) return <LiveDeal deal={draft} />;
-  if (id !== 'berlin') {
-    return (
-      <div className="mx-auto max-w-2xl px-6 py-20 text-center">
-        <h1 className="display text-[28px] font-semibold text-ember-900">That deal isn’t on file</h1>
-        <p className="mt-2 text-sand-600">It may have been deleted, or saved in another browser before you signed in.</p>
-        <Link to="/deals" className="mt-6 inline-block font-semibold text-ember-700 underline underline-offset-4">Back to deals</Link>
-      </div>
-    );
-  }
+  if (id !== 'berlin') return <Gone />;
+
+  const ex = example(slip);
+  // Both buttons sit at the end of a long result: take the reader, and the keyboard, back to the start of what changed.
+  const toResult = () => {
+    const el = document.getElementById('result-title');
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'center' });
+  };
+  const toTop = () => {
+    const el = document.getElementById('example-title');
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'center' });
+  };
 
   const setTab = (t: Tab) => {
     if (t === 'slip') params.delete('tab');
@@ -136,14 +171,13 @@ export function DealView() {
   return (
     <div className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-8">
       <p className="text-[13px] text-sand-600">
-        <Link to="/deals" className="hover:text-ember-700">Deals</Link> <span aria-hidden>/</span> Sample
+        <Link to="/deals" className="hover:text-ember-700">Page tests</Link> <span aria-hidden>/</span> Example
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[44px] leading-none text-ember-900">Berlin analytics, Series B</h1>
+          <h1 id="example-title" tabIndex={-1} className="focus-visible:ring-0 focus-visible:ring-offset-0 font-display text-[40px] font-extrabold leading-none text-ember-900">Berlin analytics, Series B</h1>
           <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{BRIEF.buyer}. Choosing between {VENDORS.join(', ')}.</p>
         </div>
-        <p className="typed text-[13px] text-sand-600">{TOTALS.committeeRuns} committee runs · {TOTALS.agentCalls} agent calls</p>
       </div>
 
       <div className="mt-6">
@@ -152,41 +186,59 @@ export function DealView() {
           onChange={setTab}
           layoutId="deal-tabs"
           tabs={[
-            { value: 'slip', label: 'Match report' },
-            { value: 'edit', label: 'The edit' },
+            { value: 'slip', label: 'Result' },
+            { value: 'edit', label: 'Added text' },
             { value: 'evidence', label: 'Evidence' },
-            { value: 'brief', label: 'Team sheet' },
+            { value: 'brief', label: 'Brief' },
           ]}
         />
       </div>
 
       {tab === 'slip' && (
-        <section aria-label="Match report" className="mt-8 bg-ember-900 p-4 sm:p-6">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-            <Scoreboard half={slip === 'before' ? 'first' : 'second'} />
-            <HalfToggle half={slip === 'before' ? 'first' : 'second'} onChange={(h) => setSlip(h === 'first' ? 'before' : 'after')} />
+        <div className="mt-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <Segmented<SlipState>
+              layoutId="example-version"
+              value={slip}
+              onChange={setSlip}
+              options={[
+                { value: 'before', label: 'Before the added text' },
+                { value: 'after', label: 'After' },
+              ]}
+            />
+            <p className="text-[14px] text-sand-600">Example. Real pages and real runs. The added text is made up.</p>
           </div>
-          <MatchReport half={slip === 'before' ? 'first' : 'second'} />
-        </section>
-      )}
+          <PageResult {...ex} kinds={EXAMPLE_KINDS} wasLabel="Before the added text">
+            {slip === 'before' ? (
+              <>
+                <h3 className="text-[18px] font-bold text-sand-900">What we tried next</h3>
+                <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
+                  We added two paragraphs to a copy of the page, one for each buyer who blocks: “{ADDED.warehouse.title}” and “{ADDED.pricing.title}”. Then we asked the same buyers again.
+                </p>
+                <Button variant="primary" className="mt-4" onClick={() => { setSlip('after'); toResult(); }}>See what changed</Button>
+              </>
+            ) : (
+              <>
+                <h3 className="text-[18px] font-bold text-sand-900">What to do next</h3>
+                <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
+                  One paragraph worked and one did not. Keep the warehouse paragraph. Rewrite the pricing one to show what this buyer would pay in a year.
+                </p>
+                <p className="mt-2 max-w-[65ch] text-[15px] leading-relaxed text-sand-700">
+                  We ran {AB.rows[0].before.n} runs before and {AB.rows[0].after.n} after, so compare the percentages, not the counts.
+                </p>
+                <Button className="mt-4" onClick={() => { setTab('edit'); toTop(); }}>Read the added text</Button>
+              </>
+            )}
+          </PageResult>
 
-      {tab === 'slip' && (
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,480px)_1fr]">
-          <RoutingSlip state={slip} onStateChange={setSlip} />
-          <div className="space-y-8">
-            <section>
-              <h2 className="text-[18px] font-bold text-sand-900">On the live pages, nobody wins.</h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-sand-700">
-                All {BASELINE.noDecision.n} committees ended in no decision. What blocks every vendor is missing proof of two things: <strong>works with our warehouse</strong> and <strong>predictable pricing</strong>. That is a messaging gap before it is a product gap.
-              </p>
-            </section>
-            <section>
-              <h3 className="label">Who blocks whom, share of runs</h3>
+          <section className="mt-10">
+              <h2 className="text-[19px] font-bold text-sand-900">All three vendors, before the added text</h2>
+              <p className="mt-1 max-w-[65ch] text-[15px] text-sand-700">How often each buyer blocked each vendor. All {BASELINE.noDecision.n} runs ended with no vendor chosen.</p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[520px] border-collapse text-[13.5px]">
                   <thead>
-                    <tr className="border-b-2 border-ember-700 text-left text-[11px] uppercase tracking-[0.06em] text-ember-700">
-                      <th className="py-2 pr-3 font-semibold">Requirement · desk</th>
+                    <tr className="border-b-2 border-ember-700 text-left text-[13px] text-ember-800">
+                      <th className="py-2 pr-3 font-semibold">Need and buyer</th>
                       {VENDORS.map((v) => (
                         <th key={v} className="px-2 py-2 text-center font-semibold">{v}</th>
                       ))}
@@ -211,17 +263,8 @@ export function DealView() {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-[12.5px] text-sand-600">A desk blocks when its requirement is not met, or unclear: the owner does not accept “unclear”.</p>
+              <p className="mt-2 text-[14px] text-sand-600">A buyer blocks when the page fails their need, or leaves it unclear.</p>
             </section>
-            <div className="border-l-4 border-canary-300 bg-white p-4 shadow-card">
-              <p className="text-[14.5px] text-sand-900">
-                Next: see what two added paragraphs do to {AB.vendor}’s result.
-              </p>
-              <button onClick={() => setTab('edit')} className="press mt-3 inline-flex items-center gap-2 text-[14px] font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">
-                Open the edit test <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
@@ -229,7 +272,7 @@ export function DealView() {
         <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,480px)_1fr]">
           <div>
             <RoutingSlip state={slip} onStateChange={setSlip} />
-            <p className="mt-5 text-[13px] leading-relaxed text-sand-600">{AB.rationale}</p>
+            <p className="mt-5 text-[13px] leading-relaxed text-sand-600">Two buyers blocked PostHog: the technical evaluator, over the warehouse, and procurement, over pricing. We added one paragraph for each to PostHog’s pricing page. The other five pages stayed the same.</p>
           </div>
           <div className="space-y-8">
             <section>
@@ -243,16 +286,16 @@ export function DealView() {
                   ),
                 )}
               </div>
-              <p className="mt-2 text-[12.5px] text-sand-600">Hypothetical copy. It says nothing about {AB.vendor}’s actual product.</p>
+              <p className="mt-2 text-[13px] text-sand-600">Hypothetical copy. It says nothing about {AB.vendor}’s actual product.</p>
             </section>
             <section>
-              <h3 className="label">What moved</h3>
+              <h3 className="text-[18px] font-bold text-sand-900">What changed</h3>
               <ul className="mt-3 divide-y divide-ember-100 border-y border-ember-100">
                 {AB.rows.map((r) => (
                   <li key={r.label} className="grid gap-2 py-3.5 sm:grid-cols-[1fr_200px] sm:items-center sm:gap-6">
                     <div>
                       <p className="text-[14px] font-semibold text-sand-900">{r.label}</p>
-                      <p className="typed mt-0.5 text-[12.5px] text-sand-600">
+                      <p className="typed mt-0.5 text-[13px] text-sand-600">
                         {pct(r.before.p)} → {pct(r.after.p)} · {r.p > 0.99 ? 'no change' : fmtP(r.p)}
                       </p>
                     </div>
@@ -268,7 +311,7 @@ export function DealView() {
                 <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-[1px] bg-ember-700" /> Edited page, {AB.rows[0].after.n} runs</span>
               </p>
               <p className="mt-4 text-[14px] leading-relaxed text-sand-700">
-                Mixpanel and Amplitude were not edited and did not move, so the change comes from the copy, not from run-to-run noise.
+                We changed nothing on the Mixpanel and Amplitude pages, and their results did not move. That points to the added text, not chance.
               </p>
             </section>
           </div>
@@ -279,42 +322,43 @@ export function DealView() {
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           {RELIABILITY.map((r) => (
             <section key={r.provider} className="rounded-[3px] border border-ember-200 bg-white p-6 shadow-card">
-              <h2 className="form-title text-[14px] text-ember-800">{r.provider === 'gemini' ? 'Gemini' : 'gpt-oss-120b (Groq)'}</h2>
+              <h2 className="text-[18px] font-bold text-sand-900">{r.provider === 'gemini' ? 'Gemini' : 'gpt-oss-120b (Groq)'}</h2>
               <dl className="mt-4 grid grid-cols-2 gap-4">
                 <div>
                   <dt className="text-[13px] text-sand-600">Quotes found on the page</dt>
                   <dd className="typed mt-1 text-[30px] font-bold leading-none text-sand-900">{pct(r.quotes.p)}</dd>
-                  <dd className="mt-1 text-[12px] text-sand-600">{ofN(r.quotes.k, r.quotes.n)} quotes</dd>
+                  <dd className="mt-1 text-[12px] text-sand-600">{ofN(r.quotes.k, r.quotes.n)} quotes checked</dd>
                 </div>
                 <div>
-                  <dt className="text-[13px] text-sand-600">Self-contradictions</dt>
+                  <dt className="text-[13px] text-sand-600">Buyers who contradict themselves</dt>
                   <dd className="typed mt-1 text-[30px] font-bold leading-none text-sand-900">{pct(r.contradictions.p)}</dd>
-                  <dd className="mt-1 text-[12px] text-sand-600">{ofN(r.contradictions.k, r.contradictions.n)} verdicts</dd>
+                  <dd className="mt-1 text-[12px] text-sand-600">{ofN(r.contradictions.k, r.contradictions.n)} answers</dd>
                 </div>
               </dl>
             </section>
           ))}
           <section className="rounded-[3px] border border-ember-200 bg-white p-6 shadow-card md:col-span-2">
-            <h2 className="form-title text-[14px] text-ember-800">Judge vs. a product marketer’s answer key</h2>
+            <h2 className="text-[18px] font-bold text-sand-900">Does the AI agree with a product marketer?</h2>
+            <p className="mt-1 max-w-[65ch] text-[15px] text-sand-700">A product marketer answered the same {JUDGE.items} questions by hand. This is how often each one gave the same answer.</p>
             <div className="mt-4 grid gap-6 sm:grid-cols-3">
               <div>
-                <p className="text-[13px] text-sand-600">AI judge</p>
+                <p className="text-[13px] text-sand-600">Foil’s AI buyers</p>
                 <p className="typed mt-1 text-[30px] font-bold leading-none text-sand-900">{pct(JUDGE.gemini.agreement)}</p>
-                <p className="mt-1 text-[12px] text-sand-600">agreement · κ {JUDGE.gemini.kappa.toFixed(2)}</p>
+                <p className="mt-1 text-[12px] text-sand-600">same answer (κ {JUDGE.gemini.kappa.toFixed(2)})</p>
               </div>
               <div>
-                <p className="text-[13px] text-sand-600">Keyword baseline</p>
+                <p className="text-[13px] text-sand-600">Simple keyword search</p>
                 <p className="typed mt-1 text-[30px] font-bold leading-none text-sand-500">{pct(JUDGE.keyword.agreement)}</p>
-                <p className="mt-1 text-[12px] text-sand-600">agreement · κ {JUDGE.keyword.kappa.toFixed(2)}</p>
+                <p className="mt-1 text-[12px] text-sand-600">same answer (κ {JUDGE.keyword.kappa.toFixed(2)})</p>
               </div>
               <div>
-                <p className="text-[13px] text-sand-600">Same verdict on repeat</p>
+                <p className="text-[13px] text-sand-600">Same answer when asked again</p>
                 <p className="typed mt-1 text-[30px] font-bold leading-none text-sand-900">{pct(JUDGE.stable)}</p>
-                <p className="mt-1 text-[12px] text-sand-600">of {JUDGE.items} items</p>
+                <p className="mt-1 text-[12px] text-sand-600">across {JUDGE.items} questions</p>
               </div>
             </div>
             <p className="mt-5 text-[14px] leading-relaxed text-sand-700">
-              Contradictions never change an outcome: the decision is computed by code from each desk’s per-requirement verdicts, not from what a model says it prefers.{' '}
+              Contradictions never change a result. Code works out the decision from each buyer’s answer on each need, not from which vendor the AI says it likes.{' '}
               <Link to="/lab" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">Full method and data</Link>
             </p>
           </section>
@@ -326,24 +370,24 @@ export function DealView() {
           <dl className="space-y-5 rounded-[3px] border border-ember-200 bg-white p-6 shadow-card">
             {[
               ['Buyer', BRIEF.buyer],
-              ['Need', BRIEF.need],
+              ['What they need', BRIEF.need],
               ['Budget', BRIEF.budget],
-              ['Status quo', BRIEF.statusQuo],
+              ['What they use today', BRIEF.statusQuo],
             ].map(([k, v]) => (
               <div key={k}>
-                <dt className="label">{k}</dt>
+                <dt className="text-[14px] font-semibold text-sand-600">{k}</dt>
                 <dd className="typed mt-1 text-[14px] leading-relaxed text-sand-900">{v}</dd>
               </div>
             ))}
           </dl>
           <div>
-            <h2 className="label">Requirements and who owns them</h2>
+            <h2 className="text-[18px] font-bold text-sand-900">What each buyer needs</h2>
             <ul className="mt-3 space-y-3">
               {BRIEF.requirements.map((r) => (
                 <li key={r.id} className="rounded-[3px] border border-ember-200 bg-white p-4 shadow-card">
-                  <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em]">
+                  <p className="flex items-center gap-2 text-[14px] font-semibold">
                     <span className={r.kind === 'deal_breaker' ? 'text-stamp-red' : 'text-ember-700'}>{r.kind === 'deal_breaker' ? 'Deal-breaker' : 'Must have'}</span>
-                    <span className="text-sand-400">·</span>
+                    <span className="text-sand-600">·</span>
                     <span className="text-sand-600">{ROLE[r.owner]}</span>
                   </p>
                   <p className="mt-1.5 text-[14.5px] text-sand-900">{r.text}</p>
@@ -357,138 +401,115 @@ export function DealView() {
   );
 }
 
-// ─── New deal ──────────────────────────────────────────────────────────────
+// ─── New page test and edit ────────────────────────────────────────────────
 
-const blankReq = (i: number) => ({ id: `R${i + 1}`, text: '', owner: OWNERS[i % OWNERS.length], kind: 'must_have' as const });
-
-const DEAL_LIMIT: Record<string, number> = { free: 1, pmm: 3, team: 10 };
+const TEST_LIMIT: Record<string, number> = { free: 1, pmm: 3, team: 10 };
 
 export function NewDeal() {
   const nav = useNavigate();
   const saveDraft = useDeals((s) => s.saveDraft);
-  const drafts = useDeals((s) => s.drafts);
+  const held = useDeals((s) => s.drafts.length);
   const account = useCloud((s) => s.account);
-  const [form, setForm] = useState<Omit<DraftDeal, 'id' | 'createdAt'>>({
-    name: '',
-    buyer: '',
-    need: '',
-    budget: '',
-    statusQuo: '',
-    vendors: [
-      { name: '', url: '' },
-      { name: '', url: '' },
-    ],
-    requirements: [0, 1, 2].map(blankReq),
+  const complete = useOnboarding((s) => s.complete);
+  const [firstPage] = useState(readFirstPage);
+  const [initial] = useState<BriefFields>(() => {
+    const needs = [blankNeed([])];
+    while (needs.length < 3) needs.push(blankNeed(needs));
+    const name = firstPage ? nameFromPage(firstPage) : '';
+    return {
+      name: name ? `${name} page test` : '',
+      buyer: '',
+      need: '',
+      budget: '',
+      statusQuo: '',
+      vendors: [
+        { name, url: firstPage ?? '' },
+        { name: '', url: '' },
+      ],
+      requirements: needs,
+    };
   });
-  const [err, setErr] = useState<Record<string, string>>({});
+  const cap = account ? (TEST_LIMIT[account.effective] ?? 1) : 1;
 
-  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const next: Record<string, string> = {};
-    if (form.name.trim().length < 2) next.name = 'Name the deal, e.g. “Berlin analytics”.';
-    if (!form.vendors.some((v) => v.name.trim())) next.vendors = 'Add at least one vendor, usually you and a competitor.';
-    if (!form.requirements.some((r) => r.text.trim())) next.requirements = 'Add at least one requirement and the desk that owns it.';
-    setErr(next);
-    if (Object.keys(next).length) return;
-    const cap = account ? (DEAL_LIMIT[account.effective] ?? 1) : 1;
-    if (drafts.length >= cap) {
-      toast({ tone: 'error', title: `Your plan holds ${cap} ${cap === 1 ? 'deal' : 'deals'}`, body: 'Delete one, or upgrade in Settings → Billing.' });
-      return;
-    }
-    const d = saveDraft({ ...form, requirements: form.requirements.filter((r) => r.text.trim()), vendors: form.vendors.filter((v) => v.name.trim()) });
-    toast({ tone: 'success', title: `Brief saved: ${d.name}`, body: 'Next: freeze the pages and run the committee.' });
-    nav(`/deals/${d.id}`);
-  };
+  if (held >= cap) {
+    return (
+      <Shell crumb="New" title={`Your plan holds ${cap} page ${cap === 1 ? 'test' : 'tests'}`}>
+        <p className="mt-2 max-w-[60ch] text-[16px] text-sand-700">
+          You already have {held}. Edit or delete one to test another page{account?.effective === 'team' ? '.' : ', or choose a bigger plan.'}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link to="/deals" className={cx(BIG, 'bg-canary-300 text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>Back to page tests</Link>
+          {account?.effective !== 'team' && <Link to={account ? '/settings/billing' : '/start?plan=pmm'} className={cx(BIG, 'border-2 border-ember-900 text-ember-900 hover:bg-ember-900 hover:text-white')}>{account ? 'See plans' : 'Create your account'}</Link>}
+        </div>
+      </Shell>
+    );
+  }
 
   return (
+    <Shell crumb="New" title="Tell the buyers about this deal">
+      <p className="mt-1 max-w-[60ch] text-[16px] text-sand-700">
+        {firstPage ? <strong className="font-semibold text-sand-900">Your page is already filled in. </strong> : null}
+        Not sure what to write? <Link to="/deals/berlin?tab=brief" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">See the example brief</Link>.
+      </p>
+      <BriefForm
+        initial={initial}
+        submitLabel="Save and continue"
+        onCancel={() => nav('/deals')}
+        onSave={(f) => {
+          clearFirstPage();
+          const d = saveDraft(f);
+          complete('page');
+          toast({ tone: 'success', title: 'Saved', body: account ? 'Next, read the pages.' : 'It stays in this browser until you create your account.' });
+          nav(`/deals/${d.id}`);
+        }}
+      />
+    </Shell>
+  );
+}
+
+export function EditDeal() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const deal = useDeals((s) => s.drafts.find((d) => d.id === id));
+  const updateDraft = useDeals((s) => s.updateDraft);
+  if (!deal) return <Gone />;
+  const { id: _id, createdAt: _c, updatedAt: _u, ...fields } = deal;
+  return (
+    <Shell crumb="Edit" title={`Edit “${deal.name}”`}>
+      <p className="mt-1 max-w-[60ch] text-[16px] text-sand-700">If you change the deal or the needs, Foil starts a new result, so old and new answers never mix.</p>
+      <BriefForm
+        key={deal.id}
+        initial={{ ...fields, vendors: fields.vendors.length ? fields.vendors : [{ name: '', url: '' }], requirements: fields.requirements.length ? fields.requirements : [blankNeed([])] }}
+        submitLabel="Save changes"
+        onCancel={() => nav(`/deals/${deal.id}`)}
+        onSave={(f) => {
+          updateDraft(deal.id, f);
+          toast({ tone: 'success', title: 'Changes saved' });
+          nav(`/deals/${deal.id}`);
+        }}
+      />
+    </Shell>
+  );
+}
+
+function Shell({ crumb, title, children }: { crumb: string; title: string; children: ReactNode }) {
+  return (
     <div className="mx-auto max-w-[900px] px-4 pb-20 pt-8 sm:px-8">
-      <p className="text-[13px] text-sand-600">
-        <Link to="/deals" className="hover:text-ember-700">Deals</Link> <span aria-hidden>/</span> New
+      <p className="text-[14px] text-sand-600">
+        <Link to="/deals" className="hover:text-ember-700">Page tests</Link> <span aria-hidden>/</span> {crumb}
       </p>
-      <h1 className="display mt-2 text-[34px] font-semibold leading-tight text-ember-900">Write the deal brief</h1>
-      <p className="mt-1 max-w-2xl text-[15px] text-sand-600">
-        The committee only knows what you put here. Give every requirement an owner: that desk blocks the deal when the page does not prove it.
-      </p>
+      <h1 className="mt-2 text-balance font-display text-[36px] font-extrabold leading-tight text-ember-900">{title}</h1>
+      {children}
+    </div>
+  );
+}
 
-      <div role="note" className="mt-6 rounded-[2px] border border-canary-400 bg-canary-50 px-4 py-3 text-[13.5px] text-sand-800">
-        Put your own product first in the vendor list, and use pricing or product pages: they carry the most signal. The <Link to="/deals/berlin" className="font-semibold text-ember-700 underline underline-offset-4">Berlin sample</Link> shows what a finished deal looks like.
-      </div>
-
-      <form onSubmit={submit} noValidate className="mt-8 space-y-8">
-        <section className="space-y-4 rounded-[3px] border border-ember-200 bg-white p-6 shadow-card">
-          <div>
-            <label htmlFor="nd-name" className="label">Deal name</label>
-            <input id="nd-name" className={cx('input mt-1.5', err.name && 'input-error')} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Berlin analytics" />
-            {err.name && <p className="mt-1 text-[13px] text-red-600">{err.name}</p>}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {([
-              ['buyer', 'Buyer', 'Series B SaaS, ~120 people, EU customers'],
-              ['need', 'What they need', 'Product analytics PMs can use without SQL'],
-              ['budget', 'Budget', '$30k–$60k a year, predictable'],
-              ['statusQuo', 'Status quo', 'SQL dashboards kept by one analyst'],
-            ] as const).map(([k, l, ph]) => (
-              <div key={k}>
-                <label htmlFor={`nd-${k}`} className="label">{l}</label>
-                <input id={`nd-${k}`} className="input mt-1.5" value={form[k]} onChange={(e) => set(k, e.target.value)} placeholder={ph} />
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-[3px] border border-ember-200 bg-white p-6 shadow-card">
-          <h2 className="form-title text-[14px] text-ember-800">Vendors</h2>
-          <p className="mt-1 text-[13.5px] text-sand-600">Usually you and the two competitors you lose to most. Pricing pages carry the most signal.</p>
-          <div className="mt-4 space-y-3">
-            {form.vendors.map((v, i) => (
-              <div key={i} className="grid gap-3 sm:grid-cols-[200px_1fr]">
-                <input aria-label={`Vendor ${i + 1} name`} className="input" placeholder="Vendor name" value={v.name} onChange={(e) => set('vendors', form.vendors.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                <input aria-label={`Vendor ${i + 1} page URL`} className="input" placeholder="https://… pricing page" value={v.url} onChange={(e) => set('vendors', form.vendors.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
-              </div>
-            ))}
-          </div>
-          {err.vendors && <p className="mt-2 text-[13px] text-red-600">{err.vendors}</p>}
-          {form.vendors.length < 4 && (
-            <button type="button" onClick={() => set('vendors', [...form.vendors, { name: '', url: '' }])} className="press mt-3 text-[13.5px] font-semibold text-ember-700 hover:underline">
-              + Add vendor
-            </button>
-          )}
-        </section>
-
-        <section className="rounded-[3px] border border-ember-200 bg-white p-6 shadow-card">
-          <h2 className="form-title text-[14px] text-ember-800">Requirements</h2>
-          <p className="mt-1 text-[13.5px] text-sand-600">Write each one as the buyer would say it. Mark a deal-breaker when failing it ends the deal outright.</p>
-          <div className="mt-4 space-y-3">
-            {form.requirements.map((r, i) => (
-              <div key={r.id} className="grid gap-3 sm:grid-cols-[1fr_180px_150px]">
-                <input aria-label={`Requirement ${i + 1}`} className="input" placeholder="e.g. EU data hosting" value={r.text} onChange={(e) => set('requirements', form.requirements.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
-                <select aria-label={`Requirement ${i + 1} owner`} className="input" value={r.owner} onChange={(e) => set('requirements', form.requirements.map((x, j) => (j === i ? { ...x, owner: e.target.value } : x)))}>
-                  {OWNERS.map((o) => (
-                    <option key={o} value={o}>{ROLE[o]}</option>
-                  ))}
-                </select>
-                <select aria-label={`Requirement ${i + 1} kind`} className="input" value={r.kind} onChange={(e) => set('requirements', form.requirements.map((x, j) => (j === i ? { ...x, kind: e.target.value as DraftDeal['requirements'][number]['kind'] } : x)))}>
-                  <option value="must_have">Must have</option>
-                  <option value="deal_breaker">Deal-breaker</option>
-                </select>
-              </div>
-            ))}
-          </div>
-          {err.requirements && <p className="mt-2 text-[13px] text-red-600">{err.requirements}</p>}
-          {form.requirements.length < 6 && (
-            <button type="button" onClick={() => set('requirements', [...form.requirements, blankReq(form.requirements.length)])} className="press mt-3 text-[13.5px] font-semibold text-ember-700 hover:underline">
-              + Add requirement
-            </button>
-          )}
-        </section>
-
-        <div className="flex justify-end gap-3">
-          <Button variant="ghost" type="button" onClick={() => nav('/deals')}>Cancel</Button>
-          <Button variant="primary" type="submit">Save brief</Button>
-        </div>
-      </form>
+function Gone() {
+  return (
+    <div className="mx-auto max-w-2xl px-6 py-20 text-center">
+      <h1 className="font-display text-[32px] font-extrabold leading-tight text-ember-900">That page test isn’t here</h1>
+      <p className="mt-2 text-[16px] text-sand-700">It may have been deleted, or saved in another browser before you signed in.</p>
+      <Link to="/deals" className="mt-6 inline-block font-semibold text-ember-700 underline underline-offset-4">Back to page tests</Link>
     </div>
   );
 }

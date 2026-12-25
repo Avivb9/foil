@@ -1,24 +1,26 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
+  CircleHelp,
   CreditCard,
   FileText,
   Keyboard,
-  LayoutList,
+  FileSearch,
   Plus,
   Search,
   Settings,
   SlidersHorizontal,
   Sparkles,
-  Swords,
+  Target,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { scorePositioning } from '../logic/scoring';
 import { useApp } from '../store/app';
+import { useDeals } from '../store/deals';
 import { useUI } from '../store/ui';
-import { cx } from './ui';
+import { cx, useDialogFocus } from './ui';
 
 interface Cmd {
   id: string;
@@ -40,6 +42,8 @@ export function CommandPalette() {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const drafts = useDeals((s) => s.drafts);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,40 +60,46 @@ export function CommandPalette() {
     if (paletteOpen) {
       setQ('');
       setActive(0);
-      window.setTimeout(() => inputRef.current?.focus(), 30);
     }
   }, [paletteOpen]);
 
   const close = () => setPalette(false);
+  useDialogFocus(boxRef, paletteOpen, close);
   const go = (path: string) => () => nav(path);
 
   const commands = useMemo<Cmd[]>(() => {
     const list: Cmd[] = [
-      { id: 'new', group: 'Actions', label: 'Start a new spar', icon: <Plus className="h-4 w-4" />, hint: 'N', keywords: 'create positioning', run: go('/spars/new') },
-      { id: 'strong', group: 'Actions', label: 'Open Kestrel with the strong example', icon: <Sparkles className="h-4 w-4" />, keywords: 'load example sample', run: go('/spars/kestrel?example=strong') },
-      { id: 'weights', group: 'Actions', label: 'Adjust scoring weights', icon: <SlidersHorizontal className="h-4 w-4" />, keywords: 'settings scoring', run: go('/settings/scoring') },
-      { id: 'invite', group: 'Actions', label: 'Invite a teammate', icon: <Users className="h-4 w-4" />, keywords: 'member workspace', run: go('/settings/workspace?invite=1') },
-      { id: 'about', group: 'Actions', label: 'Getting started', icon: <BookOpen className="h-4 w-4" />, keywords: 'intro help overview', run: openIntro },
+      { id: 'new-test', group: 'Actions', label: 'New page test', icon: <Plus className="h-4 w-4" />, hint: 'N', keywords: 'create url website', run: go('/deals/new') },
+      { id: 'new', group: 'Actions', label: 'New positioning check', icon: <Plus className="h-4 w-4" />, keywords: 'create statement', run: go('/positioning/new') },
+      ...(spars.some((s) => s.id === 'kestrel')
+        ? [{ id: 'strong', group: 'Actions', label: 'Example: Kestrel with a strong statement', icon: <Sparkles className="h-4 w-4" />, keywords: 'load sample', run: go('/positioning/kestrel?example=strong') }]
+        : []),
+      { id: 'weights', group: 'Actions', label: 'Change scoring weights', icon: <SlidersHorizontal className="h-4 w-4" />, keywords: 'settings scoring', run: go('/settings/scoring') },
+      { id: 'about', group: 'Actions', label: 'Getting started', icon: <BookOpen className="h-4 w-4" />, keywords: 'intro overview', run: openIntro },
+      { id: 'help', group: 'Actions', label: 'Help', icon: <CircleHelp className="h-4 w-4" />, keywords: 'support contact questions', run: go('/help') },
       { id: 'keys', group: 'Actions', label: 'Keyboard shortcuts', icon: <Keyboard className="h-4 w-4" />, run: () => setShortcuts(true) },
-      { id: 'nav-deals', group: 'Go to', label: 'Deals', icon: <LayoutList className="h-4 w-4" />, hint: 'G D', run: go('/deals') },
-      { id: 'nav-berlin', group: 'Go to', label: 'Sample deal: Berlin analytics', icon: <LayoutList className="h-4 w-4" />, run: go('/deals/berlin') },
-      { id: 'nav-spars', group: 'Go to', label: 'Positioning spars', icon: <LayoutList className="h-4 w-4" />, hint: 'G S', run: go('/spars') },
-      { id: 'nav-personas', group: 'Go to', label: 'Personas', icon: <Users className="h-4 w-4" />, hint: 'G P', run: go('/personas') },
+      { id: 'nav-deals', group: 'Go to', label: 'Page tests', icon: <FileSearch className="h-4 w-4" />, hint: 'G D', run: go('/deals') },
+      { id: 'nav-berlin', group: 'Go to', label: 'Example: Berlin analytics', icon: <FileSearch className="h-4 w-4" />, run: go('/deals/berlin') },
+      { id: 'nav-spars', group: 'Go to', label: 'Positioning', icon: <Target className="h-4 w-4" />, hint: 'G S', run: go('/positioning') },
+      { id: 'nav-personas', group: 'Go to', label: 'Buyers', icon: <Users className="h-4 w-4" />, hint: 'G P', run: go('/buyers') },
       { id: 'nav-reports', group: 'Go to', label: 'Reports', icon: <FileText className="h-4 w-4" />, hint: 'G R', run: go('/reports') },
       { id: 'nav-settings', group: 'Go to', label: 'Settings', icon: <Settings className="h-4 w-4" />, run: go('/settings/profile') },
       { id: 'nav-billing', group: 'Go to', label: 'Billing', icon: <CreditCard className="h-4 w-4" />, keywords: 'plan invoice', run: go('/settings/billing') },
     ];
+    for (const d of drafts) {
+      list.push({ id: `deal-${d.id}`, group: 'Page tests', label: d.name, icon: <FileSearch className="h-4 w-4" />, keywords: `${d.buyer} ${d.vendors.map((v) => v.name).join(' ')}`, run: go(`/deals/${d.id}`) });
+    }
     for (const s of spars) {
       const src = s.lastRun ?? { company: s.company, fields: s.draft, mode: s.mode };
       const score = scorePositioning(src.company, src.fields, src.mode, weights).overall;
-      list.push({ id: `spar-${s.id}`, group: 'Spars', label: s.company, hint: `${score}/100`, icon: <Swords className="h-4 w-4" />, keywords: `${s.product} ${s.segment} ${s.owner}`, run: go(`/spars/${s.id}`) });
+      list.push({ id: `spar-${s.id}`, group: 'Positioning checks', label: s.company, hint: `${score}/100`, icon: <Target className="h-4 w-4" />, keywords: `${s.product} ${s.segment} ${s.owner}`, run: go(`/positioning/${s.id}`) });
     }
     for (const r of reports.slice(0, 8)) {
       list.push({ id: `rep-${r.id}`, group: 'Reports', label: r.title, icon: <FileText className="h-4 w-4" />, keywords: r.createdBy, run: go(`/reports/${r.id}`) });
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spars, reports, weights]);
+  }, [spars, reports, weights, drafts]);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -119,9 +129,6 @@ export function CommandPalette() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       exec(filtered[active]);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
     }
   };
 
@@ -138,26 +145,30 @@ export function CommandPalette() {
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.15 }}
             className="relative w-full max-w-xl overflow-hidden rounded-[5px] border border-sand-200 bg-[#ffffff] shadow-lift"
+            ref={boxRef}
             role="dialog"
-            aria-label="Command palette"
+            aria-modal="true"
+            aria-label="Search"
           >
             <div className="flex items-center gap-3 border-b border-sand-200 px-4">
-              <Search className="h-4 w-4 text-sand-400" />
+              <Search className="h-4 w-4 text-sand-600" />
               <input
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Search spars, reports, actions…"
+                placeholder="Search page tests, checks and reports"
                 className="h-12 flex-1 bg-transparent text-[15px] text-sand-900 placeholder:text-sand-400 focus:outline-none"
-                aria-label="Search commands"
+                aria-label="Search"
               />
-              <kbd className="kbd">Esc</kbd>
+              <button onClick={close} className="kbd" aria-label="Close search">
+                Esc
+              </button>
             </div>
             <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-1.5">
               {filtered.length === 0 && (
                 <div className="px-4 py-10 text-center text-sm text-sand-500">
-                  No results for “{q}”. Try a company name like <span className="font-medium text-sand-700">Kestrel</span>.
+                  Nothing matches “{q}”. Try a company name or a page, like “Settings”.
                 </div>
               )}
               {filtered.map((c, i) => {
@@ -165,25 +176,25 @@ export function CommandPalette() {
                 lastGroup = c.group;
                 return (
                   <div key={c.id}>
-                    {header && <div className="px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-sand-400">{header}</div>}
+                    {header && <div className="px-3 pb-1 pt-2.5 text-[12px] font-semibold text-sand-600">{header}</div>}
                     <button
                       data-idx={i}
                       onMouseMove={() => setActive(i)}
                       onClick={() => exec(c)}
                       className={cx('flex w-full items-center gap-3 rounded-[3px] px-3 py-2.5 text-left text-sm', i === active ? 'bg-ember-50 text-sand-900' : 'text-sand-700')}
                     >
-                      <span className={cx(i === active ? 'text-ember-600' : 'text-sand-400')}>{c.icon}</span>
+                      <span className={cx(i === active ? 'text-ember-600' : 'text-sand-600')}>{c.icon}</span>
                       <span className="flex-1 truncate">{c.label}</span>
-                      {c.hint && <span className="text-xs tabular-nums text-sand-400">{c.hint}</span>}
+                      {c.hint && <span className="text-xs tabular-nums text-sand-600">{c.hint}</span>}
                     </button>
                   </div>
                 );
               })}
             </div>
-            <div className="flex items-center gap-4 border-t border-sand-200 bg-sand-50/70 px-4 py-2 text-[11.5px] text-sand-500">
+            <div className="flex items-center gap-4 border-t border-sand-200 bg-sand-50/70 px-4 py-2 text-[12px] text-sand-500">
               <span className="flex items-center gap-1">
                 <kbd className="kbd">↑</kbd>
-                <kbd className="kbd">↓</kbd> navigate
+                <kbd className="kbd">↓</kbd> move
               </span>
               <span className="flex items-center gap-1">
                 <kbd className="kbd">↵</kbd> open

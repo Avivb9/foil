@@ -37,7 +37,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
 
   const start = () => {
     if (!hasContent) {
-      toast({ tone: 'error', title: 'Nothing to rewrite yet', body: 'Fill in at least one component first.' });
+      toast({ tone: 'error', title: 'Nothing to rewrite yet', body: 'Fill in at least one part first.' });
       return;
     }
     const r = rewritePositioning(company, fields);
@@ -82,7 +82,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
         </div>
         <h3 className="mt-4 text-[15px] font-semibold">Rewrite with Foil</h3>
         <p className="mt-1 max-w-md text-sm text-sand-600">
-          Foil rewrites your statement from your own five fields: it strips buzzwords, adds the specificity the panel asked for, and marks anything only you can
+          Foil rewrites your statement from your own five fields: it strips buzzwords, adds the detail the buyers asked for, and marks anything only you can
           supply as a <span className="hl-placeholder">[gap]</span>.
         </p>
         <Button variant="primary" className="mt-5" icon={<Sparkles className="h-4 w-4" />} onClick={start} disabled={!hasContent}>
@@ -123,7 +123,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
             </div>
           )}
           {phase === 'streaming' && result && (
-            <p className="display text-[18px] leading-[1.7] text-sand-900">
+            <p className="text-[17px] font-medium leading-[1.7] text-sand-900">
               <StreamText text={result.statement} speed={32} highlight onDone={() => setPhase('ready')} />
             </p>
           )}
@@ -133,7 +133,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
                 {view === 'diff' ? (
                   <DiffView ops={ops} />
                 ) : (
-                  <p className="display text-[18px] leading-[1.7] text-sand-900">
+                  <p className="text-[17px] font-medium leading-[1.7] text-sand-900">
                     <Highlighted text={result.statement} />
                   </p>
                 )}
@@ -148,9 +148,9 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
             <Stat label="Words added" value={stats.added} tone="text-emerald-600" />
             <Stat label="Gaps to fill" value={result.placeholders} tone="text-amber-700" />
             <div className="bg-[#ffffff] px-5 py-3">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-sand-500">Projected score</p>
+              <p className="text-[13px] font-medium text-sand-600">Projected score</p>
               <p className="mt-0.5 flex items-center gap-2 text-lg font-semibold tabular-nums">
-                {before.overall} <ArrowRight className="h-3.5 w-3.5 text-sand-400" /> {after.overall}
+                {before.overall} <ArrowRight className="h-3.5 w-3.5 text-sand-600" /> {after.overall}
                 <DeltaChip delta={after.overall - before.overall} />
               </p>
             </div>
@@ -192,7 +192,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
                     toast({
                       tone: 'success',
                       title: 'Rewrite applied to your fields',
-                      body: result.placeholders ? `Fill the ${result.placeholders} gaps, then re-run the spar.` : 'Re-run the spar to see the new score.',
+                      body: result.placeholders ? `Fill the ${result.placeholders} gaps, then run the check again.` : 'Run the check again to see the new score.',
                       action: { label: 'Undo', onClick: () => base && onUndo(base) },
                     });
                   }}
@@ -215,11 +215,11 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
             ) : (
               <>
                 <p className="text-[13px] leading-snug text-sand-600">
-                  Applied. {result.placeholders ? <>Fill the highlighted gaps in your fields, then re-run to see how the panel reacts.</> : <>Re-run the spar to lock in the new score.</>}
+                  Applied. {result.placeholders ? <>Fill the highlighted gaps in your fields, then run the check again to see how the buyers react.</> : <>Run the check again to save the new score.</>}
                 </p>
                 <Button variant="primary" icon={<Play className="h-4 w-4" />} onClick={onRerun} loading={busy} className="relative">
                   {!busy && <span className="absolute inset-0 animate-ping rounded-[3px] bg-ember-400/30" />}
-                  Re-run spar
+                  Run it again
                 </Button>
                 <Button
                   variant="ghost"
@@ -244,7 +244,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
 function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="bg-[#ffffff] px-5 py-3">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-sand-500">{label}</p>
+      <p className="text-[13px] font-medium text-sand-600">{label}</p>
       <p className={cx('mt-0.5 text-lg font-semibold tabular-nums', tone)}>{value}</p>
     </div>
   );

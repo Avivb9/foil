@@ -41,7 +41,7 @@
     @apply rounded-[3px] border border-ember-200/70 bg-white shadow-card;
   }
   .label {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ember-700;
+    @apply text-[13px] font-semibold text-ember-800;
   }
   .input {
     @apply w-full rounded-[2px] border border-ember-200 bg-white px-3 py-2 text-sm text-sand-900 placeholder:text-sand-500 transition
@@ -56,15 +56,11 @@
   .display {
     font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0;
-    line-height: 0.95;
+    line-height: 1.1;
   }
   .form-title {
     font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
+    font-weight: 700;
   }
   .narrow {
     font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;

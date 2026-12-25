@@ -47,15 +47,15 @@ export function ComponentBars({ result, previous, weights }: { result: ScoreResu
               <div className="flex items-center gap-3">
                 <span className={cx('h-2 w-2 shrink-0 rounded-full', COMPONENT_COLORS[k].bg)} />
                 <span className="flex-1 text-[13.5px] font-medium text-sand-900">{COMPONENT_LABELS[k]}</span>
-                <span className="text-[11px] text-sand-400">weight {weights[k]}</span>
+                <span className="text-[12px] text-sand-600">weight {weights[k]}</span>
                 {delta !== 0 && (
-                  <span className={cx('text-[11px] font-semibold tabular-nums', delta > 0 ? 'text-emerald-600' : 'text-red-600')}>
+                  <span className={cx('text-[12px] font-semibold tabular-nums', delta > 0 ? 'text-emerald-600' : 'text-red-600')}>
                     {delta > 0 ? '+' : ''}
                     {delta}
                   </span>
                 )}
                 <span className="w-8 text-right text-sm font-semibold tabular-nums">{c.score}</span>
-                <ChevronDown className={cx('h-3.5 w-3.5 text-sand-400 transition', isOpen && 'rotate-180')} />
+                <ChevronDown className={cx('h-3.5 w-3.5 text-sand-600 transition', isOpen && 'rotate-180')} />
               </div>
               <div className="ml-5 mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200/70">
                 <motion.div
@@ -66,7 +66,7 @@ export function ComponentBars({ result, previous, weights }: { result: ScoreResu
                   transition={{ duration: 0.9, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
-              <p className="ml-5 mt-1.5 text-[12.5px] leading-snug text-sand-600">{c.explanation}</p>
+              <p className="ml-5 mt-1.5 text-[13px] leading-snug text-sand-600">{c.explanation}</p>
             </button>
             <AnimatePresence initial={false}>
               {isOpen && (
@@ -74,7 +74,7 @@ export function ComponentBars({ result, previous, weights }: { result: ScoreResu
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  className="ml-5 mt-2 space-y-1 overflow-hidden rounded-[3px] bg-sand-50 p-2.5 font-mono text-[11.5px]"
+                  className="ml-5 mt-2 space-y-1 overflow-hidden rounded-[3px] bg-sand-50 p-2.5 font-mono text-[12px]"
                 >
                   {c.findings.length === 0 && <li className="text-sand-500">No signals found.</li>}
                   {c.findings.map((f, j) => (

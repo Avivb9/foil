@@ -38,12 +38,12 @@ export function FieldsEditor({ fields, onChange, score, errors, disabled }: Prop
           <div key={key} className="group">
             <div className="mb-1.5 flex items-end justify-between gap-3">
               <label htmlFor={`field-${key}`} className="flex items-center gap-2">
-                <span className={cx('flex h-5 w-5 items-center justify-center rounded-md text-[10.5px] font-bold text-white', COMPONENT_COLORS[key].bg)}>{i + 1}</span>
+                <span className={cx('flex h-5 w-5 items-center justify-center rounded-md text-[12px] font-bold', key === 'category' ? 'text-ember-900' : 'text-white', COMPONENT_COLORS[key].bg)}>{i + 1}</span>
                 <span className="text-[14px] font-semibold text-sand-900">{help.label}</span>
-                <span className="hidden text-[11.5px] text-sand-400 sm:inline">· {help.persona}</span>
+                <span className="hidden text-[12px] text-sand-600 sm:inline">· {help.persona}</span>
               </label>
               {value.trim() && (
-                <span className="flex items-center gap-1.5 text-[11.5px] tabular-nums text-sand-500" title="Live component score">
+                <span className="flex items-center gap-1.5 text-[12px] tabular-nums text-sand-500" title="Live score for this part">
                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: toneColor(comp.score) }} />
                   {comp.score}
                 </span>

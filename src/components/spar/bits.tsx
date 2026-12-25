@@ -73,7 +73,7 @@ export function ScoreRing({ score, size = 132, from, label = true, stroke = 10 }
           <AnimatedNumber value={score} from={from} />
         </span>
         {label && (
-          <span className="mt-1 text-[11px] font-medium" style={{ color }}>
+          <span className="mt-1 text-[12px] font-medium" style={{ color }}>
             {band.label}
           </span>
         )}
@@ -122,7 +122,7 @@ const SEV_STYLE: Record<Severity, { cls: string; icon: ReactNode }> = {
 export function SeverityChip({ severity }: { severity: Severity }) {
   const s = SEV_STYLE[severity];
   return (
-    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', s.cls)}>
+    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1 ring-inset', s.cls)}>
       {s.icon}
       {SEVERITY_LABEL[severity]}
     </span>

@@ -1,10 +1,10 @@
 # Foil
 
-**Put your website in front of a buying committee of AI agents. See who blocks the deal, and which sentence changes their mind.**
+**Give Foil a page address. Five AI buyers read it, tell you who would say no, and quote the sentence behind it.**
 
-Foil simulates a B2B buying committee with five role agents (economic buyer, technical evaluator, champion, procurement, security & legal). Each agent reads a frozen copy of competing vendors' pages and judges every requirement, quoting the page. Code verifies every quote and code decides the deal. Every finding is repeated until it's statistically clear. Then you edit one paragraph and measure whether the committee moves.
+The five buyers are an economic buyer, a technical evaluator, a champion, procurement, and security & legal. Each reads a saved copy of the vendors' pages and rates every need, quoting the page. Code checks every quote and works out the decision. You repeat the runs, change the page, and compare.
 
-**Live results:** [foil /lab](https://foil-seven.vercel.app/lab) · **Built by** [Aviv Braun](https://avivbraun.com/?utm_source=github&utm_medium=readme&utm_campaign=foil&utm_content=byline), product marketer
+**Live results:** [foil /lab](https://foil-seven.vercel.app/lab) · **Made by** [Aviv Braun](https://avivbraun.com/?utm_source=github&utm_medium=readme&utm_campaign=foil&utm_content=byline)
 
 ---
 
@@ -58,23 +58,24 @@ flowchart LR
 
 ## Engineering notes
 
-- **$0 to run.** Gemini and Groq free tiers; Supabase and Vercel free plans. Prompts were cut from ~15K to ~3–4K tokens by evidence packs, which also made Groq's 8K tokens/minute limit workable.
+- **Small prompts.** Prompts were cut from ~15K to ~3–4K tokens by evidence packs, which also made Groq's 8K tokens/minute limit workable.
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
 - **Locked-down storage.** Working data lives in an isolated Postgres schema, reachable only through secret-checked `SECURITY DEFINER` functions.
-- **Tested.** 30 unit tests: quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants.
+- **Tested.** Unit tests: quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants.
 
 ## The app
 
 | Route | What it is |
 |---|---|
-| `/` | Landing page: the routing slip with stamped desks and the two-paragraph edit |
+| `/` | Landing page: a form for your page address and a real example result |
 | `/pricing` | Plans with a monthly/yearly toggle. Proposed launch prices and the 14-day trial live in `src/data/pricing.ts` (`TRIAL_DAYS`; set `SHOW_PLACEHOLDER_NOTICE` to label prices as provisional). Paid-plan buttons link to `/start?plan=<id>` |
-| `/tour` | The original intro, kept as a public product tour. Copy lives in `src/data/intro.ts` |
-| `/start` | Sign-up; reads `?plan=` and shows the chosen trial, then a welcome memo and a four-step getting-started checklist |
-| `/deals`, `/deals/berlin` | The lead product: deals, and the Berlin sample deal (routing slip, edit test, evidence, brief). All numbers come from `src/data/lab.json` |
-| `/deals/new` | Write a deal brief (saved; runs are not started from the UI in this preview) |
-| `/spars` | Positioning spar (the v1 feature) |
+| `/tour` | Product tour. Copy lives in `src/data/intro.ts` |
+| `/start` | Sign-up; reads `?plan=` and shows the chosen trial, then a short welcome and a four-step Get started list |
+| `/deals`, `/deals/berlin` | Page tests, and the example (result, added text, evidence, brief). All numbers come from `src/data/lab.json` |
+| `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Write a brief, read the pages, ask the buyers, edit the brief |
+| `/positioning`, `/buyers`, `/reports` | Positioning checks, the buyers who read them, and reports. `/spars` and `/personas` redirect here |
+| `/help`, `/about`, `/changelog` | Help, who makes Foil, what changed (`src/pages/Info.tsx`) |
 | `/lab` | The public experiment write-up |
 
 Design system: [`DESIGN.md`](DESIGN.md). Product context: [`PRODUCT.md`](PRODUCT.md).
@@ -104,7 +105,7 @@ npx tsx scripts/build-lab-data.ts
 
 ## Limits
 
-- A rehearsal, not ground truth. Real buyers also read reviews, ask peers and talk to sales.
+- Not a prediction. Real buyers also read reviews, ask peers and talk to sales.
 - One deal, three vendors, two pages each. Agents read text excerpts, not full sites.
 - Free-tier models, about 20 runs per condition: only large effects reach significance.
 - The edited copy in the experiment is hypothetical and says nothing about the vendors' actual products.

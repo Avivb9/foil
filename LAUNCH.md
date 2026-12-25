@@ -7,7 +7,7 @@ The code for accounts, billing, legal pages and the paid feature is in place. Th
 | Variable | What it does | Status |
 |---|---|---|
 | `SAAS_SERVER_SECRET` | Lets the server meter usage and update billing in Supabase. | Set (production and preview) |
-| `GEMINI_API_KEY` | Runs the committee agents. | Set |
+| `GEMINI_API_KEY` | Runs the AI buyers. | Set |
 | `GROQ_API_KEY` | Fallback model provider. | Set |
 | `STRIPE_SECRET_KEY` | Checkout and the billing portal. | Not set yet (step 3) |
 | `STRIPE_WEBHOOK_SECRET` | Verifies Stripe’s calls to `/api/billing/webhook`. | Not set yet (step 3) |
@@ -45,5 +45,5 @@ Accounts live in the shared Supabase project **event-companion** (schema `saas`)
 ## Known limits
 
 - Team seats: billed per seat, but shared workspaces are not built yet.
-- The open-deal limit per plan is checked in the browser, not on the server. Committee runs are metered on the server.
+- The page-test limit per plan is checked in the browser, not on the server. Runs are metered on the server.
 - Trials are 14 days with no card. When a trial ends, the account drops to the free plan.

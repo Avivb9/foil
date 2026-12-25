@@ -1,55 +1,72 @@
 ---
 name: Foil
-description: A rehearsal for the buying committee, told as a match broadcast. Visual world - Match Day.
+description: A page-testing tool for B2B marketers. A light football accent in the visuals, plain words everywhere.
 colors:
-  pitch-navy: "#0a1330"     # ember-900: marketing background, app sidebar, match report frame
-  stand-navy: "#101c45"     # ember-800: panels, plan cards
-  rule-navy: "#22326a"      # ember-600: borders on navy
-  steel: "#3a4c86"          # ember-500: outline buttons on navy
-  mist: "#c3cbe6"           # ember-200: body text on navy
-  broadcast-yellow: "#ffe14d" # canary-300: primary CTA, scores, active nav, "backed" bars
-  red-card: "#ff2e5b"       # red-500: live/HT/FT tag, blocked verdicts, red cards
-  red-text: "#e0204a"       # red-600 / stamp.red: red text on white
+  navy: "#0a1330"        # ember-900: marketing background, app sidebar, headings
+  navy-panel: "#101c45"  # ember-800
+  rule-navy: "#22326a"   # ember-600: borders on navy
+  steel: "#3a4c86"       # ember-500: outline buttons on navy
+  mist: "#c3cbe6"        # ember-200: body text on navy
+  yellow: "#ffe14d"      # canary-300: the one main action, the active menu item
+  red-card: "#ff2e5b"    # red-500: the red card beside "Blocks"
+  red-text: "#e0204a"    # red-600: red text on white
   app-canvas: "#f3f5fb"
 typography:
-  display: "Barlow Condensed 800, upper case; hero and scoreboard use 900 italic (.broadcast)"
-  body: "Barlow 400-700"
+  headings: "Barlow Condensed 700-800, sentence case"
+  body: "Barlow 400-700, 15-17px in the app, 17-18px on the site"
 ---
 
-# Foil: Match Day
+# Foil design
 
-Foil replays a sales deal in front of a simulated buying committee. The design tells it like a match broadcast: a
-score bug, players who back or block you, commentary, a red card and the coach's play. It turns a dry statistical
-result into something a product marketer wants to watch, without changing any number.
+## The rule
+
+The theme lives in the visuals, never in words people need in order to act. Someone who has never watched football
+must not notice that anything is missing.
+
+What carries the theme: navy and yellow, the condensed type, one scoreboard on the result page, and a red card that
+always sits beside the word "Blocks".
 
 ## Principles
 
-- **Real score only.** The scoreboard and match report read from `lab.json` through `data/committee.ts`. The Berlin
-  sample honestly starts nil-nil (all 20 committees walk away). Never put flattering mock scores on the page.
-- **Navy is the pitch, yellow is the ball.** Marketing pages are full navy. Yellow marks what to look at or click.
-  Red is reserved for the live tag, blocked verdicts and red cards.
-- **Square, skewed, heavy.** No rounded corners. Broadcast tabs are skewed −8°. Headlines are Barlow Condensed upper
-  case; the hero and scoreboard use 900 italic.
-- **The app stays readable.** Work surfaces keep white cards on a light canvas; the brand lives in the navy sidebar
-  with the yellow active tab, the match report block, verdict chips and the pre-match briefing.
+- **Answer first.** A result opens with one sentence: who blocks the page and how often. Then the buyer's need, the
+  sentence on the page, and what to do next. Statistics come last.
+- **One main action per screen.** It is yellow with a navy ring. Everything else is an outline or a link.
+- **Sentence case.** No capitals, italics or skew on headings, labels or buttons.
+- **Real numbers only.** The example reads from `lab.json` through `data/committee.ts`. Added copy is hypothetical and
+  labelled so. Never invent customers, results or activity.
+- **Empty means empty.** A new account shows no made-up work. Examples are labelled Example and sit apart.
+- **Do not promise.** The site describes only what works today.
 
-## Signature pieces
+## Words
 
-- `components/match/MatchDay.tsx`: `Scoreboard` (score bug), `HalfToggle` (live pages vs after the edit),
-  `MatchReport` (who each player backed, commentary with a red card, coach's play). Used on the landing hero and as
-  the first tab of the sample deal.
-- `Stamp` is now a skewed verdict chip: Backed (yellow), Blocked (red card), No decision (navy), Signed.
-- `RoutingSlip` is presented as the Team sheet.
-- The welcome modal is a pre-match briefing; the sidebar guide is "Pre-match".
+| Say | Not |
+|---|---|
+| Page test | Deal, match |
+| Buyer | Persona, player, desk, committee member |
+| Run | Meeting, committee run |
+| Need | Requirement |
+| Blocks | Red card (as a word) |
+| No vendor chosen | No decision, nil-nil |
+| Read the pages | Freeze, snapshot |
+| Ask the buyers | Kick off, run the committee |
+| Before / after the added text | First / second half |
+| Positioning check | Spar |
+| Part (of your positioning) | Component |
+| Example | Sample |
 
-## Vocabulary
+Code keeps some older names (`spar`, `persona`, `deal`, `Stamp`, `RoutingSlip`) because saved data depends on them.
 
-Meeting = one committee run. Player = one committee role (formerly desk). Match report, team sheet, second half (the
-edit), VAR (quote verification), replays (repeat runs).
+## Main pieces
+
+- `components/result/PageResult.tsx`: the result. Used on the landing page, the example and real tests.
+- `components/deals/BriefForm.tsx`: one form for a new page test and for editing it. Rules live in `logic/brief.ts`.
+- `components/marketing/Site.tsx`: site header, footer and the two main links.
+- `components/ui.tsx`: buttons, menu, modal, tabs. `useDialogFocus` keeps the keyboard inside an open dialog and
+  returns it afterwards.
 
 ## Accessibility
 
-- White and mist on pitch navy exceed 9:1; navy on broadcast yellow exceeds 13:1. Red-card red is used as a fill
-  behind white bold text or as a shape, and `red-600` for red text on white.
-- The half toggle is a radiogroup; the scoreboard region is `aria-live="polite"` so the score change is announced.
-- The hero auto-plays the second half once, only without reduced motion and only if the visitor has not touched it.
+- Every action works by keyboard. Dialogs and menus close with Escape and give focus back.
+- Form errors sit under their field, are linked to it, and focus moves to the first one.
+- White and mist on navy exceed 9:1. Navy on yellow exceeds 13:1. Colour never carries meaning alone.
+- Motion stops when the visitor asks for reduced motion.

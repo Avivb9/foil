@@ -14,10 +14,10 @@ import { COMPONENT_COLORS, Highlighted, SeverityChip, StreamText } from './bits'
 export function StatementPreview({ company, fields, size = 'lg' }: { company: string; fields: Fields; size?: 'md' | 'lg' }) {
   const segs = composeSegments(company, fields);
   if (!segs.length) {
-    return <p className="text-sm italic text-sand-400">Your positioning statement appears here as you fill in the five components.</p>;
+    return <p className="text-[15px] text-sand-600">Your positioning statement appears here as you fill in the five parts.</p>;
   }
   return (
-    <p className={cx('display leading-snug text-sand-900', size === 'lg' ? 'text-[21px]' : 'text-[17px]')}>
+    <p className={cx('font-medium leading-snug text-sand-900', size === 'lg' ? 'text-[19px]' : 'text-[17px]')}>
       {segs.map((s, i) =>
         s.key ? (
           <span
@@ -37,7 +37,7 @@ export function StatementPreview({ company, fields, size = 'lg' }: { company: st
 
 export function PreviewLegend() {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-sand-500">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-sand-500">
       {(Object.keys(COMPONENT_COLORS) as (keyof typeof COMPONENT_COLORS)[]).map((k) => (
         <span key={k} className="inline-flex items-center gap-1.5">
           <span className={cx('h-1.5 w-1.5 rounded-full', COMPONENT_COLORS[k].bg)} />
@@ -73,14 +73,14 @@ export function PersonaCard({ persona, objection, stream, onStreamed }: { person
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="text-[15px] font-semibold text-sand-900">{persona.name}</h3>
-            <span className="rounded-md bg-sand-100 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-sand-500">{LENSES[persona.lens].label}</span>
+            <span className="rounded-md bg-sand-100 px-1.5 py-0.5 text-[12px] font-semibold text-sand-600">{LENSES[persona.lens].label}</span>
           </div>
-          <p className="truncate text-[12.5px] text-sand-500">{persona.role}</p>
+          <p className="truncate text-[13px] text-sand-500">{persona.role}</p>
         </div>
         {stage >= 2 ? <SeverityChip severity={objection.severity} /> : <span className="h-5 w-20 animate-pulse rounded-full bg-sand-100" />}
       </header>
 
-      <blockquote className="display mt-4 flex gap-2 text-[19px] leading-snug text-sand-900">
+      <blockquote className="mt-4 flex gap-2 font-medium text-[18px] leading-snug text-sand-900">
         <Quote className="mt-1 h-4 w-4 shrink-0 rotate-180 text-ember-400" />
         <span>
           {stream ? <StreamText text={objection.gut} speed={45} onDone={() => setStage((s) => Math.max(s, 1))} /> : objection.gut}
@@ -108,10 +108,10 @@ export function PersonaCard({ persona, objection, stream, onStreamed }: { person
         <motion.div initial={stream ? { opacity: 0, y: 4 } : false} animate={{ opacity: 1, y: 0 }} className="mt-4 space-y-3">
           {objection.extra && (
             <div className="rounded-[3px] border border-dashed border-sand-300 bg-sand-50 p-3">
-              <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sand-500">
+              <p className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-sand-700">
                 <PhoneOff className="h-3 w-3" /> {objection.extra.label}
               </p>
-              <p className="font-mono text-[12.5px] leading-relaxed text-sand-700">{objection.extra.text}</p>
+              <p className="font-mono text-[13px] leading-relaxed text-sand-700">{objection.extra.text}</p>
             </div>
           )}
           <div className="flex items-start gap-2 rounded-[3px] bg-emerald-50/70 p-3 text-[13px] text-emerald-900 ring-1 ring-inset ring-emerald-200/70">
@@ -135,7 +135,7 @@ export function PersonaCardSkeleton({ persona }: { persona: Persona }) {
         <div className="h-3 w-32 animate-pulse rounded bg-sand-200" />
         <div className="h-2.5 w-52 animate-pulse rounded bg-sand-100" />
       </div>
-      <span className="text-xs text-sand-400">{persona.name.split(' ')[0]} is reading…</span>
+      <span className="text-xs text-sand-600">{persona.name.split(' ')[0]} is reading…</span>
     </div>
   );
 }
@@ -144,12 +144,12 @@ export function PersonaCardSkeleton({ persona }: { persona: Persona }) {
 
 export function DiffView({ ops }: { ops: DiffOp[] }) {
   return (
-    <p className="display text-[18px] leading-[1.7] text-sand-800">
+    <p className="text-[17px] font-medium leading-[1.7] text-sand-800">
       {ops.map((o, i) =>
         o.type === 'same' ? (
           <span key={i}>{o.text}</span>
         ) : o.type === 'del' ? (
-          <del key={i} className="rounded bg-red-50 px-0.5 text-red-500 decoration-red-400 decoration-2">
+          <del key={i} className="rounded bg-red-50 px-0.5 text-red-700 decoration-red-400 decoration-2">
             {o.text}
           </del>
         ) : (

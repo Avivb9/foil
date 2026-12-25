@@ -53,14 +53,14 @@ export async function POST(req: Request): Promise<Response> {
     const dealId = String(body.dealId ?? '');
     const snapshotId = String(body.snapshotId ?? '');
     const brief = toBrief(dealId, body.brief ?? {});
-    if (!brief.requirements.length) return fail('Add at least one requirement to the brief.');
+    if (!brief.requirements.length) return fail('Add at least one need to the brief.');
 
     const snap = await rpc<{ vendors: Vendor[] } | null>('saas_foil_server_snapshot', { p_secret: secret(), p_user: gate.user.id, p_id: snapshotId });
-    if (!snap) return fail('Freeze the pages first.', 404);
+    if (!snap) return fail('Read the pages first.', 404);
 
     const used = await useUnits(gate.user.id, 1, gate.limit);
     if (used === null) {
-      return fail(`You’ve used all ${gate.limit} committee runs on your plan this month. Upgrade or wait for the 1st.`, 402);
+      return fail(`You’ve used all ${gate.limit} runs on your plan this month. Upgrade, or wait for the 1st.`, 402);
     }
     refund = () => useUnits(gate.user.id, -1, gate.limit);
 
@@ -85,6 +85,6 @@ export async function POST(req: Request): Promise<Response> {
     if (refund) await refund().catch(() => undefined);
     const msg = e instanceof Error ? e.message : '';
     if (/429|rate|quota/i.test(msg)) return fail('The model service is busy. Wait a minute and run again.', 503);
-    return fail('That committee run failed and was not counted. Try again.', 500);
+    return fail('That run failed and was not counted. Try again.', 500);
   }
 }

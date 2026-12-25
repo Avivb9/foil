@@ -1,0 +1,152 @@
+import { useEffect, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { PrimaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
+import { TRIAL_DAYS } from '../data/pricing';
+
+const CONTACT = 'hello@avivbraun.com';
+const MAKER = 'https://avivbraun.com/?utm_source=foil&utm_medium=referral&utm_campaign=foil&utm_content=about';
+const A = 'font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 hover:decoration-ember-700';
+
+function Page({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
+  useEffect(() => {
+    document.title = `${title} | Foil`;
+    window.scrollTo(0, 0);
+  }, [title]);
+  return (
+    <div className="min-h-screen bg-[#f6f7fa]">
+      <SiteHeader />
+      <main className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+        <h1 className="text-balance font-display text-[40px] font-extrabold leading-[1.04] text-ember-900 sm:text-[52px]">{title}</h1>
+        <p className="mt-4 max-w-[60ch] text-[18px] leading-relaxed text-sand-800">{intro}</p>
+        {children}
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-12">
+      <h2 className="font-display text-[28px] font-extrabold leading-tight text-ember-900">{title}</h2>
+      <div className="mt-3 max-w-[65ch] space-y-4 text-[17px] leading-relaxed text-sand-800">{children}</div>
+    </section>
+  );
+}
+
+export function About() {
+  return (
+    <Page title="About Foil" intro="Foil shows B2B marketers who would say no to their page, and which line to fix.">
+      <Part title="Why it exists">
+        <p>A page rarely loses a deal because everyone dislikes it. It loses because one person could not find the answer they needed. Often that person never tells you.</p>
+        <p>Foil gives your page to five AI buyers. Each one checks different needs. You see who blocks, how often, and the sentence they stopped at.</p>
+      </Part>
+      <Part title="What it cannot do">
+        <p>Foil does not predict whether you will win a deal. AI buyers are not real people. They read only the pages you give them, and a real buyer also asks colleagues, reads reviews and talks to sales.</p>
+        <p>Use it to find weak spots before you publish. Then talk to customers.</p>
+      </Part>
+      <Part title="How it was checked">
+        <p>
+          Before building the product we ran an experiment on three real pricing pages. The method, the data and the parts that did not work are all public. <Link to="/lab" className={A}>Read the Berlin experiment</Link>.
+        </p>
+      </Part>
+      <Part title="Who makes it">
+        <p>
+          <a href={MAKER} className={A}>Aviv Braun</a>, a product marketer, builds and runs Foil. Questions and complaints go straight to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a>.
+        </p>
+      </Part>
+      <div className="mt-12"><PrimaryLink to="/start?plan=pmm" className="ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300">Test my page</PrimaryLink></div>
+    </Page>
+  );
+}
+
+const FAQ: { group: string; items: [string, ReactNode][] }[] = [
+  {
+    group: 'Your first test',
+    items: [
+      ['How do I test a page?', <>Choose Test my page and paste the address. Describe the deal and what each buyer needs. Then choose Read the pages, and Ask the buyers.</>],
+      ['Which page should I use?', <>One that a buyer reads before a decision. Pricing and product pages give the clearest answers.</>],
+      ['What is a run?', <>One run is all five AI buyers reading your pages once. Answers vary, so one run proves little. Use 10 or more.</>],
+      ['How do I write a good need?', <>Write it the way the buyer would say it, such as “Our data must stay in the EU”. Keep one need to one line. <Link to="/deals/berlin?tab=brief" className={A}>See the example brief</Link>.</>],
+    ],
+  },
+  {
+    group: 'Reading a result',
+    items: [
+      ['What does “blocks” mean?', <>The buyer who checks that need could not confirm it on your page. The page either fails the need or leaves it unclear.</>],
+      ['What does “no vendor chosen” mean?', <>The buyers did not agree on anyone. This is a common result, and usually means every page left something open.</>],
+      ['Can I trust the quotes?', <>Code checks every quote against the page. If the words are not there, the answer counts as unclear.</>],
+      ['How do I test a change?', <>Publish the change, then choose Read the pages again and ask the buyers again. The result shows what moved. You cannot test an unpublished draft yet.</>],
+    ],
+  },
+  {
+    group: 'When something goes wrong',
+    items: [
+      ['Foil could not read my page', <>The page must be public. Pages behind a login, and pages that load their text late, may come back empty. Try another page on your site.</>],
+      ['A run failed', <>Failed runs do not count against your plan. Wait a minute and try again.</>],
+      ['I did not get the email to confirm my account', <>Check your spam folder. Then write to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a>.</>],
+    ],
+  },
+  {
+    group: 'Plans and your data',
+    items: [
+      ['What happens after the free trial?', <>After {TRIAL_DAYS} days your account moves to Free. You keep your work, and you pay nothing unless you choose a plan. <Link to="/pricing" className={A}>See pricing</Link>.</>],
+      ['Where do my pages go?', <>When you run a test, the text goes to an AI model provider. <Link to="/privacy" className={A}>The privacy policy</Link> names each one.</>],
+      ['How do I delete my account?', <>Write to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a> from the address you signed up with.</>],
+    ],
+  },
+];
+
+export function Help() {
+  return (
+    <Page title="Help" intro={<>Short answers to common questions. If yours is missing, write to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a>.</>}>
+      {FAQ.map((g) => (
+        <section key={g.group} className="mt-12">
+          <h2 className="font-display text-[28px] font-extrabold leading-tight text-ember-900">{g.group}</h2>
+          <dl className="mt-3 divide-y divide-ember-200 border-y border-ember-200">
+            {g.items.map(([q, a]) => (
+              <div key={q} className="py-5">
+                <dt className="text-[18px] font-bold text-sand-900">{q}</dt>
+                <dd className="mt-1.5 max-w-[65ch] text-[17px] leading-relaxed text-sand-800">{a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </Page>
+  );
+}
+
+const CHANGES: { date: string; items: string[] }[] = [
+  {
+    date: '25 December 2026',
+    items: [
+      'You can edit a page test after you save it.',
+      'New accounts start empty. The example sits in its own section.',
+      'The result page now opens with who blocks your page, and why.',
+      'Plain words across the site and the app.',
+      'Removed settings that did nothing yet: Slack, email alerts and teammate invites.',
+      'Added this page, Help and About.',
+    ],
+  },
+  { date: '11 December 2026', items: ['New prices: $10 a month for Solo, 20% off when paid yearly.', 'New look for the site and the app.'] },
+  { date: '10 December 2026', items: ['Accounts, and tests on your own pages.', 'Terms and privacy policy.'] },
+  { date: '20 November 2026', items: ['Published the Berlin experiment, with its method and data.'] },
+];
+
+export function Changelog() {
+  return (
+    <Page title="What’s new" intro="Changes to Foil, newest first.">
+      {CHANGES.map((c) => (
+        <section key={c.date} className="mt-10 border-t border-ember-200 pt-6">
+          <h2 className="font-display text-[24px] font-bold leading-tight text-ember-900">{c.date}</h2>
+          <ul className="mt-3 max-w-[65ch] list-disc space-y-2 pl-5 text-[17px] leading-relaxed text-sand-800">
+            {c.items.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </Page>
+  );
+}

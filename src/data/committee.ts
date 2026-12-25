@@ -57,7 +57,7 @@ const win = row('PostHog wins');
 export const DESKS: Desk[] = [
   desk('M1', 'security_legal', null, 'Satisfied by the page as published.'),
   desk('M2', 'champion', null, 'Satisfied by the page as published.'),
-  desk('M3', 'technical_evaluator', tech, 'One warehouse paragraph moved this desk.'),
+  desk('M3', 'technical_evaluator', tech, 'One warehouse paragraph moved this buyer.'),
   desk('D1', 'procurement', proc, 'The spending-cap copy made procurement more suspicious, not less.'),
   {
     id: 'economic_buyer',
@@ -65,7 +65,7 @@ export const DESKS: Desk[] = [
     owns: 'Signs or walks',
     req: null,
     before: { verdict: 'no-decision', k: lab.baseline.noDecision.k, n: lab.baseline.noDecision.n },
-    // Most edited-page committees still walk away; PostHog won win.after.k of them.
+    // Most runs on the edited page still choose no vendor; PostHog won win.after.k of them.
     after: { verdict: win.after.k / win.after.n >= 0.5 ? 'won' : 'no-decision', k: win.after.n - win.after.k, n: win.after.n, p: win.p },
     note: `Owns the final call. ${VENDOR} won ${win.after.k} of ${win.after.n} edited runs.`,
   },

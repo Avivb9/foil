@@ -26,7 +26,7 @@ export function HistoryPanel({ spar, weights, onRestore, onSave }: { spar: Spar;
         <EmptyState
           icon={<History className="h-5 w-5" />}
           title="No saved versions yet"
-          body="Save a version after each spar to track how your positioning improves. Every version keeps its fields, pressure mode and score."
+          body="Save a version after each check to see how your positioning improves. Every version keeps its text, setting and score."
           action={
             <Button variant="primary" icon={<Save className="h-4 w-4" />} onClick={onSave}>
               Save current as version
@@ -80,7 +80,7 @@ export function HistoryPanel({ spar, weights, onRestore, onSave }: { spar: Spar;
                 </p>
               </div>
               {delta !== null && (
-                <span className={cx('w-10 text-right text-xs font-semibold tabular-nums', delta > 0 ? 'text-emerald-600' : delta < 0 ? 'text-red-600' : 'text-sand-400')}>
+                <span className={cx('w-10 text-right text-xs font-semibold tabular-nums', delta > 0 ? 'text-emerald-600' : delta < 0 ? 'text-red-600' : 'text-sand-600')}>
                   {delta > 0 ? '+' : ''}
                   {delta}
                 </span>

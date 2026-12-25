@@ -1,10 +1,10 @@
 import { motion } from 'framer-motion';
-import { ArrowDownUp, CopyPlus, FileText, Filter, MoreHorizontal, Plus, Search, Swords, Trash2, TrendingUp, X } from 'lucide-react';
+import { ArrowDownUp, CopyPlus, FileText, Filter, MoreHorizontal, Plus, Search, Target, Trash2, TrendingUp, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ScorePill } from '../components/spar/bits';
 import { Sparkline } from '../components/spar/charts';
-import { Avatar, Badge, Button, EmptyState, IconButton, Menu, Modal, Skeleton, cx } from '../components/ui';
+import { Avatar, Badge, Button, EmptyState, IconButton, Menu, Modal, cx } from '../components/ui';
 import { formatDateTime, relativeTime } from '../logic/format';
 import { generateObjections } from '../logic/objections';
 import { scoreSnapshot } from '../logic/scoring';
@@ -16,8 +16,6 @@ import { STATUS_TONE } from './SparWorkspace';
 type SortKey = 'recent' | 'score-desc' | 'score-asc' | 'name';
 const SORTS: Record<SortKey, string> = { recent: 'Last run', 'score-desc': 'Highest score', 'score-asc': 'Lowest score', name: 'Company name' };
 const STATUSES: (SparStatus | 'All')[] = ['All', 'Draft', 'Needs work', 'In review', 'Launch-ready'];
-
-let firstLoad = true;
 
 export default function SparsList() {
   const spars = useApp((s) => s.spars);
@@ -32,17 +30,7 @@ export default function SparsList() {
   const [status, setStatus] = useState<SparStatus | 'All'>('All');
   const [owner, setOwner] = useState<string>('Anyone');
   const [sort, setSort] = useState<SortKey>('recent');
-  const [loading, setLoading] = useState(firstLoad);
   const [toDelete, setToDelete] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!loading) return;
-    const t = window.setTimeout(() => {
-      setLoading(false);
-      firstLoad = false;
-    }, 650);
-    return () => window.clearTimeout(t);
-  }, [loading]);
 
   useEffect(() => {
     if (q) params.set('q', q);
@@ -91,27 +79,28 @@ export default function SparsList() {
     <div className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[34px] font-semibold leading-tight text-ember-900">Positioning spars</h1>
-          <p className="mt-1 text-sm text-sand-600">Every positioning statement your team is pressure-testing before it ships.</p>
+          <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Positioning</h1>
+          <p className="mt-1 text-sm text-sand-600">Check a positioning statement before you publish it. Five buyers say what stops them and which part to fix.</p>
         </div>
-        <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => nav('/spars/new')}>
-          New spar
+        <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => nav('/positioning/new')}>
+          New check
         </Button>
       </div>
 
+      {spars.length > 0 && <>
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Average score" value={avg} suffix="/100" loading={loading} />
-        <Stat label="Avg. lift across versions" value={avgLift} prefix={avgLift > 0 ? '+' : ''} suffix=" pts" loading={loading} accent />
-        <Stat label="Launch-ready" value={ready} suffix={` of ${rows.length}`} loading={loading} />
-        <Stat label="Open deal-breakers" value={openDeal} loading={loading} />
+        <Stat label="Average score" value={avg} suffix="/100" />
+        <Stat label="Average gain across versions" value={avgLift} prefix={avgLift > 0 ? '+' : ''} suffix=" pts" accent />
+        <Stat label="Launch-ready" value={ready} suffix={` of ${rows.length}`} />
+        <Stat label="Open deal-breakers" value={openDeal} />
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sand-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company, product, owner" className="input pl-9" aria-label="Search spars" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sand-600" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or product" className="input pl-9" aria-label="Search positioning checks" />
           {q && (
-            <button onClick={() => setQ('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sand-400 hover:text-sand-700">
+            <button onClick={() => setQ('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sand-600 hover:text-sand-700">
               <X className="h-3.5 w-3.5" />
             </button>
           )}
@@ -121,13 +110,14 @@ export default function SparsList() {
             <button
               key={st}
               onClick={() => setStatus(st)}
-              className={cx('rounded-md px-2.5 py-1.5 text-[12.5px] font-medium transition', status === st ? 'bg-white text-sand-900 shadow-card ring-1 ring-sand-200' : 'text-sand-500 hover:text-sand-800')}
+              aria-pressed={status === st}
+              className={cx('rounded-md px-2.5 py-1.5 text-[13px] font-medium transition', status === st ? 'bg-white text-sand-900 shadow-card ring-1 ring-sand-200' : 'text-sand-500 hover:text-sand-800')}
             >
               {st}
             </button>
           ))}
         </div>
-        <Menu
+        {owners.length > 2 && <Menu
           trigger={({ toggle }) => (
             <Button size="md" onClick={toggle} icon={<Filter className="h-3.5 w-3.5" />}>
               {owner === 'Anyone' ? 'Owner' : owner}
@@ -135,7 +125,7 @@ export default function SparsList() {
           )}
           items={owners.map((o) => ({ label: o, checked: o === owner, onSelect: () => setOwner(o) }))}
           width="w-52"
-        />
+        />}
         <Menu
           align="right"
           trigger={({ toggle }) => (
@@ -160,11 +150,13 @@ export default function SparsList() {
         )}
       </div>
 
+      </>}
+
       <div className="card mt-4 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead>
-              <tr className="border-b border-sand-200/80 bg-sand-50/70 text-[11.5px] font-semibold uppercase tracking-wide text-sand-500">
+              <tr className="border-b border-sand-200/80 bg-sand-50/70 text-[13px] font-semibold text-sand-600">
                 <th className="px-5 py-3">Company</th>
                 <th className="px-3 py-3">Score</th>
                 <th className="px-3 py-3">Trend</th>
@@ -175,41 +167,21 @@ export default function SparsList() {
               </tr>
             </thead>
             <tbody>
-              {loading &&
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="border-b border-sand-100 last:border-0">
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="h-9 w-9 rounded-[3px]" />
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-3 w-28" />
-                          <Skeleton className="h-2.5 w-40" />
-                        </div>
-                      </div>
-                    </td>
-                    {Array.from({ length: 5 }).map((__, j) => (
-                      <td key={j} className="px-3 py-4">
-                        <Skeleton className="h-3 w-16" />
-                      </td>
-                    ))}
-                    <td />
-                  </tr>
-                ))}
-              {!loading &&
-                filtered.map(({ s, score, trend, deal }, i) => (
+              {filtered.map(({ s, score, trend, deal }, i) => (
                   <motion.tr
                     key={s.id}
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.035 }}
-                    onClick={() => nav(`/spars/${s.id}`)}
-                    className="group cursor-pointer border-b border-sand-100 transition last:border-0 hover:bg-ember-50/40"
+                    className="group relative border-b border-sand-100 transition last:border-0 hover:bg-ember-50/40"
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
                         <span className="display flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] border border-sand-200 bg-sand-50 text-[15px] font-semibold text-sand-700">{s.company.charAt(0)}</span>
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-sand-900 group-hover:text-ember-700">{s.company}</p>
+                          <Link to={`/positioning/${s.id}`} className="block truncate font-semibold text-sand-900 after:absolute after:inset-0 group-hover:text-ember-700">
+                            {s.company}
+                          </Link>
                           <p className="truncate text-xs text-sand-500">
                             {s.product} · {s.segment}
                           </p>
@@ -220,20 +192,20 @@ export default function SparsList() {
                       <div className="flex items-center gap-2">
                         <ScorePill score={score} />
                         {deal > 0 && (
-                          <span title={`${deal} open deal-breakers`} className="rounded-full bg-red-50 px-1.5 text-[11px] font-semibold text-red-600 ring-1 ring-inset ring-red-200">
+                          <span title={`${deal} open deal-breakers`} className="rounded-full bg-red-50 px-1.5 text-[12px] font-semibold text-red-700 ring-1 ring-inset ring-red-200">
                             {deal}
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-3.5">{trend.length > 1 ? <Sparkline values={trend} width={84} height={28} /> : <span className="text-xs text-sand-400">1 version</span>}</td>
+                    <td className="px-3 py-3.5">{trend.length > 1 ? <Sparkline values={trend} width={84} height={28} /> : <span className="text-xs text-sand-600">1 version</span>}</td>
                     <td className="px-3 py-3.5">
                       <Badge tone={STATUS_TONE[s.status]} dot>
                         {s.status}
                       </Badge>
                     </td>
                     <td className="px-3 py-3.5 text-[13px] text-sand-600" title={s.lastRun ? formatDateTime(s.lastRun.at) : ''}>
-                      {s.lastRun ? relativeTime(s.lastRun.at) : <span className="text-sand-400">Not run</span>}
+                      {s.lastRun ? relativeTime(s.lastRun.at) : <span className="text-sand-600">Not run</span>}
                     </td>
                     <td className="px-3 py-3.5">
                       <span className="flex items-center gap-2 text-[13px] text-sand-700">
@@ -241,7 +213,7 @@ export default function SparsList() {
                         {s.owner}
                       </span>
                     </td>
-                    <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
+                    <td className="relative z-10 px-3 py-3.5">
                       <Menu
                         align="right"
                         width="w-48"
@@ -251,12 +223,12 @@ export default function SparsList() {
                           </IconButton>
                         )}
                         items={[
-                          { label: 'Open spar', icon: <Swords className="h-4 w-4" />, onSelect: () => nav(`/spars/${s.id}`) },
+                          { label: 'Open', icon: <Target className="h-4 w-4" />, onSelect: () => nav(`/positioning/${s.id}`) },
                           {
                             label: 'Create report',
                             icon: <FileText className="h-4 w-4" />,
                             onSelect: () => {
-                              if (!s.lastRun) return toast({ tone: 'error', title: 'Run this spar first' });
+                              if (!s.lastRun) return toast({ tone: 'error', title: 'Run this check first' });
                               const r = createReport(s.id, s.lastRun);
                               toast({ tone: 'success', title: 'Report created', action: { label: 'Open', onClick: () => nav(`/reports/${r.id}`) } });
                             },
@@ -279,11 +251,11 @@ export default function SparsList() {
             </tbody>
           </table>
         </div>
-        {!loading && filtered.length === 0 && (
+        {filtered.length === 0 && (
           <EmptyState
             icon={<Search className="h-5 w-5" />}
-            title={rows.length ? 'No spars match these filters' : 'No spars yet'}
-            body={rows.length ? 'Try a different search or clear the filters.' : 'Start your first spar to see how five buyer personas react to your positioning.'}
+            title={rows.length ? 'No checks match these filters' : 'No positioning checks yet'}
+            body={rows.length ? 'Try a different search or clear the filters.' : 'Write your statement in five parts and see how five buyers react to it.'}
             action={
               rows.length ? (
                 <Button
@@ -296,25 +268,25 @@ export default function SparsList() {
                   Clear filters
                 </Button>
               ) : (
-                <Button variant="primary" onClick={() => nav('/spars/new')}>
-                  New spar
+                <Button variant="primary" onClick={() => nav('/positioning/new')}>
+                  Start a check
                 </Button>
               )
             }
           />
         )}
       </div>
-      {!loading && (
+      {rows.length > 0 && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-sand-500">
-          <TrendingUp className="h-3.5 w-3.5" /> Scores use your workspace weights and recalculate if you change them in Settings.
+          <TrendingUp className="h-3.5 w-3.5" /> Scores use your own weights. Change them in Settings and every score updates.
         </p>
       )}
 
       <Modal
         open={!!toDelete}
         onClose={() => setToDelete(null)}
-        title={`Delete ${spars.find((s) => s.id === toDelete)?.company ?? 'spar'}?`}
-        description="This removes the spar, its versions and its reports for everyone in the workspace."
+        title={`Delete ${spars.find((s) => s.id === toDelete)?.company ?? 'check'}?`}
+        description="This removes the check, its versions and its reports. It cannot be undone."
         footer={
           <>
             <Button variant="ghost" onClick={() => setToDelete(null)}>
@@ -330,7 +302,7 @@ export default function SparsList() {
                 toast({ title: `${name} deleted` });
               }}
             >
-              Delete spar
+              Delete check
             </Button>
           </>
         }
@@ -339,19 +311,15 @@ export default function SparsList() {
   );
 }
 
-function Stat({ label, value, prefix = '', suffix = '', loading, accent }: { label: string; value: number; prefix?: string; suffix?: string; loading: boolean; accent?: boolean }) {
+function Stat({ label, value, prefix = '', suffix = '', accent }: { label: string; value: number; prefix?: string; suffix?: string; accent?: boolean }) {
   return (
     <div className="card px-4 py-3.5">
       <p className="text-[12px] font-medium text-sand-500">{label}</p>
-      {loading ? (
-        <Skeleton className="mt-2 h-7 w-20" />
-      ) : (
-        <p className={cx('display mt-1 text-[28px] font-semibold leading-none tabular-nums', accent ? 'text-emerald-700' : 'text-sand-900')}>
-          {prefix}
-          {value}
-          <span className="font-sans text-sm font-medium text-sand-400">{suffix}</span>
-        </p>
-      )}
+      <p className={cx('mt-1 font-display text-[30px] font-bold leading-none tabular-nums', accent ? 'text-emerald-700' : 'text-sand-900')}>
+        {prefix}
+        {value}
+        <span className="font-sans text-sm font-medium text-sand-500">{suffix}</span>
+      </p>
     </div>
   );
 }

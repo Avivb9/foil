@@ -20,15 +20,15 @@ Deal-level, measured answers instead of "AI visibility" mention counts. Syntheti
 
 ## Operating Context
 
-- Primary flow (v2, leads): deal brief → vendor pages snapshot → committee runs → readout (who blocks, on what, quotes) → edit one paragraph → A/B the committee.
-- Secondary feature (v1, kept): positioning spar, where five buyer-side personas challenge a positioning statement, score its April Dunford components, and propose a rewrite.
+- Primary flow (v2, leads): brief → read the pages → ask the five buyers → result (who blocks, on what need, the quote) → publish a change → read the pages again and compare. Testing an unpublished draft is planned, not built.
+- Secondary feature (v1, kept): positioning check, where AI buyers challenge a positioning statement, score its April Dunford components, and propose a rewrite.
 - Public results page `/lab`, shared reports `/share/:slug`.
 
 ## Capabilities and Constraints
 
-- Vite + React 18 + Tailwind v3 + Zustand. Front end runs in the browser with a sample workspace (Northbeam); experiment back end (`api/`) runs on Vercel functions with free-tier Gemini/Groq and Supabase.
+- Vite + React 18 + Tailwind v3 + Zustand. Signed-out visitors see labelled example data. New accounts start empty. The back end (`api/`) runs on Vercel functions with Gemini/Groq and Supabase.
 - Real published experiment: Series B in Berlin choosing product analytics (PostHog, Mixpanel, Amplitude). 100% of 20 committees end in no decision on public pages; a warehouse-proof paragraph moved the technical evaluator's block from 80% to 0% (p < 0.001) and committee support from 1.0 to 3.1 of 5; a pricing-proof paragraph backfired (procurement block 70% → 94%, p = 0.05); placebo vendors did not move. Data in `src/data/lab.json`.
-- Commercial model: pricing page with plan structure and **placeholder prices**. No customers or testimonials exist.
+- Commercial model: Free, Solo at $10 a month (20% off yearly) and Team, which is shown as coming later. Prices live in `src/data/pricing.ts`. No customers or testimonials exist.
 
 ## Brand Commitments
 
@@ -46,4 +46,5 @@ Deal-level, measured answers instead of "AI visibility" mention counts. Syntheti
 1. Name the blocker: every readout leads with who blocks and why, quoted.
 2. Measured, not vibes: effects come with intervals and a placebo.
 3. One edit at a time: the product is a controlled experiment on copy.
-4. Honest about limits: a rehearsal, not ground truth.
+4. Honest about limits: AI buyers show where to look. They do not predict a deal.
+5. Plain words: the theme lives in the visuals, never in words people need in order to act. See DESIGN.md.

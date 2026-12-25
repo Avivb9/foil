@@ -25,51 +25,53 @@ export interface Plan {
   cta: string;
   featured?: boolean;
   trial?: boolean;
+  /** Shown, but cannot be bought yet. */
+  soon?: boolean;
 }
 
 export const PLANS: Plan[] = [
   {
     id: 'free',
-    name: 'Desk copy',
+    name: 'Free',
     price: 0,
     unit: 'forever',
-    blurb: 'Read the sample deal and run positioning spars.',
-    runs: 'Sample deal + 10 spars a month',
-    features: ['The Berlin sample deal, fully explorable', 'Positioning spar with five buyer personas', 'Shareable read-only reports'],
+    blurb: 'Explore the example and check your positioning.',
+    runs: 'Example and positioning checks',
+    features: ['A finished example, fully open', 'Positioning checks with five buyers', 'Reports you can keep'],
     cta: 'Start free',
   },
   {
     id: 'pmm',
-    name: 'Solo PMM',
+    name: 'Solo',
     price: 10,
     unit: 'per month',
-    blurb: 'One marketer testing their own pages before launch.',
-    runs: '3 deals · 200 meetings a month',
-    features: ['Your deal brief, your competitors', 'Frozen page snapshots with fingerprints', 'A/B one edit against the committee', 'Every quote verified on the page'],
-    cta: 'Start 14-day trial',
+    blurb: 'For one marketer testing their own pages.',
+    runs: '3 page tests, 200 runs a month',
+    features: ['Your page and your competitors’ pages', 'Page text saved, so every run reads the same words', 'Every quote checked against the page'],
+    cta: 'Start 14 days free',
     featured: true,
     trial: true,
   },
   {
     id: 'team',
     name: 'Team',
-    price: 40,
-    unit: 'per month, up to 10 seats',
-    blurb: 'Marketing, sales and product reading the same match report.',
-    runs: '10 deals · 1,000 meetings a month',
-    features: ['Everything in Solo PMM', 'Ten seats, shared personas', 'Placebo check on every experiment', 'Export runs as JSON or CSV'],
-    cta: 'Start 14-day trial',
-    trial: true,
+    price: null,
+    unit: '',
+    blurb: 'For marketing, sales and product working on the same test.',
+    runs: 'Shared workspaces',
+    features: ['Not built yet. Solo works for one person today.'],
+    cta: 'Coming later',
+    soon: true,
   },
   {
     id: 'agency',
     name: 'Agency',
     price: null,
-    unit: 'talk to us',
-    blurb: 'Running deals for several clients.',
-    runs: 'Separate workspaces per client',
-    features: ['Everything in Team', 'Client workspaces and white-label reports', 'Your own model keys'],
-    cta: 'Get in touch',
+    unit: '',
+    blurb: 'For people testing pages for several clients.',
+    runs: 'Contact me',
+    features: ['Tell me how many clients and pages you have'],
+    cta: 'Send an email',
   },
 ];
 
@@ -84,14 +86,10 @@ export const planById = (id: string | null | undefined) => PLANS.find((p) => p.i
 export const BILLING_FAQ = [
   {
     q: 'How does the free trial work?',
-    a: `Solo PMM and Team start with a ${TRIAL_DAYS}-day trial with every feature on. No card is needed. When it ends you pick a plan or drop to Desk copy, and your deals and runs stay put.`,
+    a: `Solo starts with ${TRIAL_DAYS} days free. No card. When it ends you pick a plan or stay on Free, and your work stays where it is.`,
   },
   { q: 'Can I cancel anytime?', a: 'Yes. Monthly plans stop at the end of the month you cancel in. Yearly plans run to the end of the year you paid for.' },
-  {
-    q: 'What is a committee run?',
-    a: 'One simulated committee reading every vendor page in a deal once: five desks, every requirement, every quote checked. A clear result usually takes about 20 runs per version of the page.',
-  },
-  { q: 'What happens if I run out of runs?', a: 'Runs pause until the next month, or until you move up a plan. Nothing is charged as overage.' },
-  { q: 'Can I bring my own model keys?', a: 'On Agency. The published experiment ran on free model tiers, so the cost per run is mostly the time it takes, not the tokens.' },
-  { q: 'What happens to my pages?', a: 'Foil stores a frozen text snapshot of each page so re-runs compare like for like. Delete a deal and its snapshots go with it.' },
+  { q: 'What is a run?', a: 'Five buyers read every page in a test once, rate every need and reach a decision. A clear result usually takes about 20 runs.' },
+  { q: 'What happens if I run out of runs?', a: 'Runs pause until next month. You are never charged extra.' },
+  { q: 'What happens to my pages?', a: 'Foil saves the text of each page, so every run reads the same words.' },
 ];

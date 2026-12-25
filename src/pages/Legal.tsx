@@ -5,12 +5,12 @@ import { LEGAL, privacy, terms, type LegalSection, type ProductLegal } from '../
 
 const PRODUCT: ProductLegal = {
   name: 'Foil',
-  does: 'simulates a B2B buying committee reading your web pages, so you can see who objects and why before real buyers do',
-  content: 'deal briefs, the web pages and copy you ask the committee to read, frozen page snapshots, committee results and reports',
+  does: 'has five AI buyers read your web pages, so you can see who might object and why',
+  content: 'deal briefs, the web pages and text you ask the AI buyers to read, copies of those pages, test results and reports',
   processors: [
-    'Google (Gemini), and where configured Groq or OpenAI: run the simulated committee members on the pages you submit. Submitted pages are sent to the model provider for that run only.',
+    'Google (Gemini), and where configured Groq or OpenAI: run the AI buyers. The text of your pages is sent to the model provider when you run a test, and the provider’s own terms cover how it handles that text.',
   ],
-  aiNote: 'Committee members are AI personas. Their reactions are a rehearsal of how a buying committee might read your pages, not a forecast of what any real buyer will do. Each quote is checked against the page it cites, but the judgement is simulated.',
+  aiNote: 'The buyers are AI. Their answers show how a buyer might read your pages. They do not predict what any real buyer will do. Code checks each quote against the page it cites, but the judgement is the AI’s.',
 };
 
 function Doc({ title, intro, sections }: { title: string; intro: string; sections: LegalSection[] }) {
@@ -24,12 +24,12 @@ function Doc({ title, intro, sections }: { title: string; intro: string; section
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-5 py-14 sm:px-8">
         <p className="typed text-[13px] text-ember-700">Last updated {new Date(LEGAL.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-        <h1 className="display mt-2 text-[clamp(34px,5vw,48px)] font-bold leading-tight text-ember-900">{title}</h1>
+        <h1 className="mt-2 font-display text-[clamp(36px,5vw,52px)] font-extrabold leading-tight text-ember-900">{title}</h1>
         <p className="mt-4 text-[17px] leading-relaxed text-sand-700">{intro}</p>
         <ol className="mt-10 space-y-4">
           {sections.map((s, i) => (
             <li key={s.heading} className="card px-6 py-5">
-              <h2 className="form-title flex items-baseline gap-3 text-[15px] text-ember-800">
+              <h2 className="flex items-baseline gap-3 text-[18px] font-bold text-sand-900">
                 <span className="typed text-[13px] text-ember-500">{String(i + 1).padStart(2, '0')}</span>
                 {s.heading}
               </h2>

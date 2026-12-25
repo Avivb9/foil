@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { IntroOverlay } from './components/IntroOverlay';
 import { Toaster } from './components/Toaster';
-import { DealView, DealsList, NewDeal } from './pages/Deals';
+import { DealView, DealsList, EditDeal, NewDeal } from './pages/Deals';
 import Lab from './pages/Lab';
 import Label from './pages/Label';
 import Landing from './pages/Landing';
@@ -16,25 +16,53 @@ import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import SharedReport from './pages/SharedReport';
 import SignIn, { AuthCallback, BillingDone } from './pages/Auth';
+import { About, Changelog, Help } from './pages/Info';
 import { Privacy, Terms } from './pages/Legal';
 import SparWorkspace from './pages/SparWorkspace';
 import SparsList from './pages/SparsList';
 import Start from './pages/Start';
 import Tour from './pages/Tour';
+import { readFirstPage } from './logic/firstPage';
+import { useCloud } from './lib/cloud';
 import { useOnboarding } from './store/onboarding';
 import { useUI } from './store/ui';
 
-const PUBLIC = [/^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share\//, /^\/signin/, /^\/auth\//, /^\/billing\//, /^\/terms/, /^\/privacy/, /^\/label/, /^\/lab/];
+const PUBLIC = [/^\/about/, /^\/help/, /^\/changelog/, /^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share\//, /^\/signin/, /^\/auth\//, /^\/billing\//, /^\/terms/, /^\/privacy/, /^\/label/, /^\/lab/];
+
+/** Old addresses keep working after the rename. */
+function Moved({ to }: { to: string }) {
+  const rest = useParams()['*'];
+  const { search } = useLocation();
+  return <Navigate to={`${to}${rest ? `/${rest}` : ''}${search}`} replace />;
+}
+
+/** Tab titles for the pages that do not set their own. */
+const TITLES: [RegExp, string][] = [
+  [/^\/deals\/new/, 'New page test'],
+  [/^\/deals\/berlin/, 'Example page test'],
+  [/^\/deals/, 'Page tests'],
+  [/^\/positioning/, 'Positioning'],
+  [/^\/buyers/, 'Buyers'],
+  [/^\/(reports|share)/, 'Reports'],
+  [/^\/settings/, 'Settings'],
+  [/^\/lab/, 'The Berlin experiment'],
+];
 
 export default function App() {
   const { pathname, hash } = useLocation();
+  useEffect(() => {
+    const t = TITLES.find(([re]) => re.test(pathname))?.[1];
+    if (t) document.title = `${t} | Foil`;
+    else if (pathname === '/') document.title = 'Foil | Find out who will say no to your page';
+  }, [pathname]);
   const inApp = !PUBLIC.some((r) => r.test(pathname));
   const welcomed = useOnboarding((s) => s.welcomed);
+  const hasAccount = useCloud((s) => !!s.account);
 
-  // First visit inside the app opens the welcome memo once.
+  // A new account sees the welcome once. Visitors who came for the example go straight to it.
   useEffect(() => {
-    if (inApp && !welcomed) useUI.getState().openIntro();
-  }, [inApp, welcomed]);
+    if (inApp && hasAccount && !welcomed && !readFirstPage()) useUI.getState().openIntro();
+  }, [inApp, hasAccount, welcomed]);
 
   // Marketing pages: honour #anchors, otherwise start at the top.
   useEffect(() => {
@@ -54,10 +82,13 @@ export default function App() {
           <Route path="deals" element={<DealsList />} />
           <Route path="deals/new" element={<NewDeal />} />
           <Route path="deals/:id" element={<DealView />} />
-          <Route path="spars" element={<SparsList />} />
-          <Route path="spars/new" element={<NewSpar />} />
-          <Route path="spars/:id" element={<SparWorkspace />} />
-          <Route path="personas" element={<Personas />} />
+          <Route path="deals/:id/edit" element={<EditDeal />} />
+          <Route path="positioning" element={<SparsList />} />
+          <Route path="positioning/new" element={<NewSpar />} />
+          <Route path="positioning/:id" element={<SparWorkspace />} />
+          <Route path="spars/*" element={<Moved to="/positioning" />} />
+          <Route path="personas" element={<Moved to="/buyers" />} />
+          <Route path="buyers" element={<Personas />} />
           <Route path="reports" element={<Reports />} />
           <Route path="reports/:id" element={<ReportView />} />
           <Route path="settings" element={<Navigate to="/settings/profile" replace />} />
@@ -70,7 +101,10 @@ export default function App() {
         <Route path="billing/done" element={<BillingDone />} />
         <Route path="terms" element={<Terms />} />
         <Route path="privacy" element={<Privacy />} />
-        <Route path="label" element={<Label />} />
+        <Route path="about" element={<About />} />
+        <Route path="help" element={<Help />} />
+        <Route path="changelog" element={<Changelog />} />
+        {import.meta.env.DEV && <Route path="label" element={<Label />} />}
         <Route path="lab" element={<Lab />} />
       </Routes>
       {inApp && <IntroOverlay />}

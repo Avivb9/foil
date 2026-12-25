@@ -8,11 +8,14 @@ import { useApp } from './store/app';
 import { useDeals } from './store/deals';
 import { useOnboarding } from './store/onboarding';
 
-configureSync([
-  { key: 'foil-workspace-v1', store: useApp },
-  { key: 'foil-deals-v1', store: useDeals },
-  { key: 'foil-onboarding-v1', store: useOnboarding },
-]);
+configureSync(
+  [
+    { key: 'foil-workspace-v1', store: useApp },
+    { key: 'foil-deals-v1', store: useDeals },
+    { key: 'foil-onboarding-v1', store: useOnboarding },
+  ],
+  (account, email) => useApp.getState().adoptAccount({ name: account.name, email }),
+);
 initCloud();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

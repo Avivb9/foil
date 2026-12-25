@@ -210,8 +210,12 @@ let unsubs: (() => void)[] = [];
 let timer: number | undefined;
 let lastSent = '';
 
-export function configureSync(stores: SyncStore[]) {
+let onLoaded: ((a: Account, email: string) => void) | null = null;
+
+/** onReady runs once the account's saved work is in the stores. Never after a failed load, so it can't overwrite saved work. */
+export function configureSync(stores: SyncStore[], onReady?: (a: Account, email: string) => void) {
   syncStores = stores;
+  onLoaded = onReady ?? null;
 }
 
 function collect(): Record<string, string> {
@@ -249,6 +253,7 @@ function stopSync() {
 
 async function startSync() {
   if (!syncStores.length || unsubs.length) return;
+  let ok = false;
   try {
     const remote = await rpc<{ state: Record<string, string>; updatedAt: string } | null>('saas_ws_get', { p_product: PRODUCT });
     const localAt = localStorage.getItem(SYNC_AT);
@@ -262,6 +267,7 @@ async function startSync() {
     } else {
       await push();
     }
+    ok = true;
   } catch (e) {
     console.warn('workspace load failed', e);
   }
@@ -271,10 +277,12 @@ async function startSync() {
       timer = window.setTimeout(() => void push(), 2500);
     }),
   );
+  const { account, session } = useCloud.getState();
+  if (ok && account) onLoaded?.(account, session?.user.email ?? '');
   window.addEventListener('pagehide', () => void flushSync());
 }
 
-/** Metered units used this calendar month (committee runs, sorted PRs). */
+/** Metered units used this calendar month (page test runs). */
 export async function usageThisMonth(): Promise<number> {
   if (!useCloud.getState().account) return 0;
   return rpc<number>('saas_usage', { p_product: PRODUCT });

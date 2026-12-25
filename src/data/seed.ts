@@ -1,23 +1,8 @@
 import type { Fields, PressureMode, Report, RunSnapshot, Spar, SparStatus } from '../logic/types';
 import { EXAMPLES } from './examples';
 
-export const CURRENT_USER = {
-  name: 'Aviv Braun',
-  title: 'Product Marketing',
-  email: 'aviv@northbeam.io',
-};
-
-export const WORKSPACE_NAME = 'Northbeam';
-
-export interface Member {
-  id: string;
-  name: string;
-  email: string;
-  title: string;
-  role: 'Owner' | 'Admin' | 'Editor' | 'Viewer';
-  status: 'Active' | 'Invited';
-  lastActive: string;
-}
+/** Shown as the owner of every built-in example, so it never reads as a real person's work. */
+export const EXAMPLE_OWNER = 'Example';
 
 export interface AppNotification {
   id: string;
@@ -26,7 +11,7 @@ export interface AppNotification {
   at: string;
   read: boolean;
   href: string;
-  kind: 'share' | 'score' | 'objection' | 'digest' | 'member';
+  kind: 'score' | 'objection';
 }
 
 const HOUR = 3600_000;
@@ -44,7 +29,6 @@ interface SeedSpar {
   company: string;
   product: string;
   segment: string;
-  owner: string;
   status: SparStatus;
   mode: PressureMode;
   createdDaysAgo: number;
@@ -59,7 +43,6 @@ const SEED_SPARS: SeedSpar[] = [
     company: 'Kestrel',
     product: 'Kestrel Triage',
     segment: 'Security operations',
-    owner: 'Aviv Braun',
     status: 'Needs work',
     mode: 'tough',
     createdDaysAgo: 9,
@@ -83,13 +66,12 @@ const SEED_SPARS: SeedSpar[] = [
     company: 'Ledgerline',
     product: 'Ledgerline AP',
     segment: 'Finance operations',
-    owner: 'Maya Chen',
     status: 'Launch-ready',
     mode: 'brutal',
     createdDaysAgo: 41,
     versions: [
       {
-        label: 'Kickoff',
+        label: 'First draft',
         daysAgo: 41,
         fields: {
           alternatives: 'manual processes',
@@ -140,7 +122,6 @@ const SEED_SPARS: SeedSpar[] = [
     company: 'Tessera',
     product: 'Tessera Lineage',
     segment: 'Data infrastructure',
-    owner: 'Jonah Reyes',
     status: 'In review',
     mode: 'tough',
     createdDaysAgo: 22,
@@ -183,9 +164,8 @@ const SEED_SPARS: SeedSpar[] = [
   {
     id: 'quillmate',
     company: 'Quillmate',
-    product: 'Quillmate Coach',
+    product: 'Quillmate Assist',
     segment: 'Revenue enablement',
-    owner: 'Sofia Alvarez',
     status: 'Needs work',
     mode: 'tough',
     createdDaysAgo: 14,
@@ -219,7 +199,6 @@ const SEED_SPARS: SeedSpar[] = [
     company: 'Harborline',
     product: 'Harborline Fleet',
     segment: 'Logistics',
-    owner: 'Aviv Braun',
     status: 'Draft',
     mode: 'friendly',
     createdDaysAgo: 6,
@@ -250,7 +229,7 @@ export function buildSpars(): Spar[] {
       company: s.company,
       product: s.product,
       segment: s.segment,
-      owner: s.owner,
+      owner: EXAMPLE_OWNER,
       status: s.status,
       mode: s.mode,
       draft: { ...last.fields },
@@ -264,44 +243,28 @@ export function buildSpars(): Spar[] {
 
 export function buildReports(spars: Spar[]): Report[] {
   const find = (id: string) => spars.find((s) => s.id === id)!;
-  const mk = (id: string, sparId: string, title: string, versionIdx: number, daysAgo: number, by: string, slug: string): Report => {
+  const mk = (id: string, sparId: string, title: string, versionIdx: number, daysAgo: number, slug: string): Report => {
     const sp = find(sparId);
     const v = sp.versions[Math.min(versionIdx, sp.versions.length - 1)];
-    return { id, sparId, title, createdAt: ago(daysAgo * DAY), createdBy: by, slug, snapshot: { ...v } };
+    return { id, sparId, title, createdAt: ago(daysAgo * DAY), createdBy: EXAMPLE_OWNER, slug, snapshot: { ...v } };
   };
   return [
-    mk('r-ledgerline-launch', 'ledgerline', 'Ledgerline launch readiness review', 3, 0.1, 'Maya Chen', 'ldg-7f3k2q'),
-    mk('r-tessera-sko', 'tessera', 'Tessera SKO messaging check', 2, 1, 'Jonah Reyes', 'tsr-9a1m4x'),
-    mk('r-quillmate', 'quillmate', 'Quillmate enablement draft teardown', 1, 4, 'Sofia Alvarez', 'qml-2c8v6p'),
-    mk('r-kestrel-baseline', 'kestrel', 'Kestrel baseline before repositioning', 1, 2, 'Aviv Braun', 'kst-5h7d1w'),
-    mk('r-ledgerline-v1', 'ledgerline', 'Ledgerline kickoff baseline', 0, 40, 'Maya Chen', 'ldg-1b4n8r'),
+    mk('r-ledgerline-launch', 'ledgerline', 'Ledgerline launch readiness review', 3, 0.1, 'ldg-7f3k2q'),
+    mk('r-tessera-sko', 'tessera', 'Tessera SKO messaging check', 2, 1, 'tsr-9a1m4x'),
+    mk('r-quillmate', 'quillmate', 'Quillmate enablement draft teardown', 1, 4, 'qml-2c8v6p'),
+    mk('r-kestrel-baseline', 'kestrel', 'Kestrel baseline before repositioning', 1, 2, 'kst-5h7d1w'),
+    mk('r-ledgerline-v1', 'ledgerline', 'Ledgerline first baseline', 0, 40, 'ldg-1b4n8r'),
   ];
 }
 
-export function buildMembers(): Member[] {
-  return [
-    { id: 'm-maya', name: 'Maya Chen', email: 'maya@northbeam.io', title: 'Head of Product Marketing', role: 'Owner', status: 'Active', lastActive: ago(1 * HOUR) },
-    { id: 'm-aviv', name: 'Aviv Braun', email: 'aviv@northbeam.io', title: 'Product Marketing', role: 'Admin', status: 'Active', lastActive: ago(0) },
-    { id: 'm-jonah', name: 'Jonah Reyes', email: 'jonah@northbeam.io', title: 'Senior PMM', role: 'Editor', status: 'Active', lastActive: ago(5 * HOUR) },
-    { id: 'm-sofia', name: 'Sofia Alvarez', email: 'sofia@northbeam.io', title: 'Sales Enablement Lead', role: 'Editor', status: 'Active', lastActive: ago(1 * DAY) },
-    { id: 'm-dev', name: 'Dev Patel', email: 'dev@northbeam.io', title: 'VP Sales', role: 'Viewer', status: 'Active', lastActive: ago(3 * DAY) },
-    { id: 'm-ren', name: 'Ren Takahashi', email: 'ren@northbeam.io', title: 'Founder’s Office', role: 'Viewer', status: 'Invited', lastActive: ago(2 * DAY) },
-  ];
+const SPAR_IDS = new Map(SEED_SPARS.map((s) => [s.id, s.versions.length]));
+const REPORT_TITLES = new Map(buildReports(buildSpars()).map((r) => [r.id, r.title]));
+
+/** True for a built-in example nobody has edited, run again or saved a version of. */
+export function isUntouchedSpar(s: Spar): boolean {
+  const last = s.versions[s.versions.length - 1];
+  return SPAR_IDS.get(s.id) === s.versions.length && !!last && s.updatedAt === last.at && s.lastRun?.id === last.id;
 }
 
-export function buildNotifications(): AppNotification[] {
-  return [
-    { id: 'n1', kind: 'share', title: 'Maya Chen shared a report', body: 'Ledgerline launch readiness review', at: ago(2 * HOUR), read: false, href: '/reports/r-ledgerline-launch' },
-    { id: 'n2', kind: 'score', title: 'Tessera moved up 14 points', body: 'Jonah’s rewrite cleared two deal-breakers', at: ago(1 * DAY), read: false, href: '/spars/tessera' },
-    { id: 'n3', kind: 'objection', title: 'New deal-breaker on Quillmate', body: 'Helen Ortiz: “revenue intelligence platform” puts you next to Gong', at: ago(2 * DAY), read: false, href: '/spars/quillmate' },
-    { id: 'n4', kind: 'digest', title: 'Your weekly positioning digest', body: '5 spars · average score 51 · 3 reports shared', at: ago(4 * DAY), read: true, href: '/reports' },
-    { id: 'n5', kind: 'member', title: 'Sofia Alvarez joined Northbeam', body: 'Added as Editor by Maya Chen', at: ago(6 * DAY), read: true, href: '/settings/workspace' },
-  ];
-}
-
-export const INVOICES = [
-  { id: 'INV-2026-009', date: '2026-09-01', amount: 294, status: 'Paid', seats: 6 },
-  { id: 'INV-2026-008', date: '2026-08-01', amount: 245, status: 'Paid', seats: 5 },
-  { id: 'INV-2026-007', date: '2026-07-01', amount: 245, status: 'Paid', seats: 5 },
-  { id: 'INV-2026-006', date: '2026-06-01', amount: 196, status: 'Paid', seats: 4 },
-];
+/** True for a built-in example report that still has its original title. */
+export const isUntouchedReport = (r: Report): boolean => REPORT_TITLES.get(r.id) === r.title;

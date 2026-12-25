@@ -40,7 +40,7 @@ export function Toaster() {
                 {t.action.label}
               </button>
             )}
-            <button aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="shrink-0 rounded p-0.5 text-sand-400 hover:text-sand-100">
+            <button aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="shrink-0 rounded p-0.5 text-sand-600 hover:text-sand-100">
               <X className="h-3.5 w-3.5" />
             </button>
           </motion.div>

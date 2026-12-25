@@ -3,20 +3,19 @@ import type { Verdict } from '../../data/committee';
 
 const STYLE: Record<Verdict, string> = {
   approved: 'bg-canary-300 text-ember-900',
-  blocked: 'bg-red-500 text-white',
+  blocked: 'bg-red-600 text-white',
   'no-decision': 'bg-ember-800 text-white',
   won: 'bg-canary-300 text-ember-900 ring-2 ring-ember-900',
 };
 const WORD: Record<Verdict, string> = {
-  approved: 'Backed',
-  blocked: 'Blocked',
-  'no-decision': 'No decision',
-  won: 'Signed',
+  approved: 'Backs it',
+  blocked: 'Blocks',
+  'no-decision': 'No vendor chosen',
+  won: 'Chosen',
 };
 
 /**
- * A broadcast verdict chip: a skewed score tab in the result's colour. Blocked
- * reads as a red card. Change `stampKey` to replay the entrance.
+ * One buyer's verdict in the result's colour. The red card always sits beside the word. Change `stampKey` to replay the entrance.
  */
 export function Stamp({
   verdict,
@@ -34,7 +33,7 @@ export function Stamp({
   label?: string;
 }) {
   const word = label ?? WORD[verdict];
-  const box = size === 'lg' ? 'h-12 px-5 text-[26px]' : size === 'sm' ? 'h-7 px-2.5 text-[15px]' : 'h-9 px-3.5 text-[20px]';
+  const box = size === 'lg' ? 'h-12 px-5 text-[26px]' : size === 'sm' ? 'h-7 px-2.5 text-[15px]' : 'h-8 px-3 text-[17px]';
   return (
     <span
       key={stampKey}
@@ -43,7 +42,7 @@ export function Stamp({
       role="img"
       aria-label={word}
     >
-      <span aria-hidden className={cx('inline-flex -skew-x-[8deg] items-center gap-2 font-display font-extrabold uppercase italic leading-none', box, STYLE[verdict])}>
+      <span aria-hidden className={cx('inline-flex items-center gap-2 whitespace-nowrap font-display font-bold leading-none', box, STYLE[verdict])}>
         {verdict === 'blocked' && <span className="h-[0.9em] w-[0.62em] rotate-6 bg-white/90" />}
         {word}
       </span>

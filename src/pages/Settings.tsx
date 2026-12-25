@@ -1,25 +1,22 @@
 import { motion } from 'framer-motion';
-import { Check, CreditCard, Hash, Mail, MoreHorizontal, RotateCcw, Send, Trash2, UserPlus } from 'lucide-react';
+import { Check, CreditCard, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ScorePill } from '../components/spar/bits';
-import { Avatar, Badge, Button, Field, IconButton, Menu, Modal, Segmented, Toggle, cx } from '../components/ui';
+import { Avatar, Badge, Button, Field, Modal, Segmented, Toggle, cx } from '../components/ui';
 import { BUZZWORDS } from '../data/lexicon';
-import { type Member } from '../data/seed';
 import { PLANS, TRIAL_DAYS, planById, priceFor, type Billing } from '../data/pricing';
 import { BillingToggle } from '../components/marketing/Plans';
 import { openPortal, planSummary, startCheckout, usageThisMonth, useCloud } from '../lib/cloud';
-import { relativeTime } from '../logic/format';
 import { COMPONENT_KEYS, COMPONENT_LABELS, DEFAULT_WEIGHTS, scoreSnapshot } from '../logic/scoring';
 import type { PressureMode, Weights } from '../logic/types';
-import { useApp, type NotificationPrefs } from '../store/app';
+import { useApp } from '../store/app';
 import { toast } from '../store/ui';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
   { id: 'workspace', label: 'Workspace' },
   { id: 'scoring', label: 'Scoring' },
-  { id: 'notifications', label: 'Notifications' },
   { id: 'billing', label: 'Billing' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -29,17 +26,19 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export default function Settings() {
   const { tab } = useParams();
   const nav = useNavigate();
+  if (tab === 'notifications') return <Navigate to="/settings/profile" replace />;
   if (!TABS.some((t) => t.id === tab)) return <Navigate to="/settings/profile" replace />;
   const active = tab as TabId;
   return (
     <div className="mx-auto max-w-[1100px] px-4 pb-20 pt-8 sm:px-8">
-      <h1 className="display text-[34px] font-semibold leading-tight">Settings</h1>
+      <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Settings</h1>
       <div className="mt-6 grid gap-8 md:grid-cols-[190px_minmax(0,1fr)]">
         <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Settings sections">
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => nav(`/settings/${t.id}`)}
+              aria-current={active === t.id ? 'page' : undefined}
               className={cx(
                 'relative whitespace-nowrap rounded-[3px] px-3 py-2 text-left text-sm font-medium transition',
                 active === t.id ? 'bg-white text-sand-900 shadow-card ring-1 ring-sand-200' : 'text-sand-600 hover:bg-sand-200/50 hover:text-sand-900',
@@ -53,7 +52,6 @@ export default function Settings() {
           {active === 'profile' && <ProfileTab />}
           {active === 'workspace' && <WorkspaceTab />}
           {active === 'scoring' && <ScoringTab />}
-          {active === 'notifications' && <NotificationsTab />}
           {active === 'billing' && <BillingTab />}
         </motion.div>
       </div>
@@ -65,7 +63,7 @@ function Section({ title, description, children, footer }: { title: string; desc
   return (
     <section className="card">
       <div className="px-6 pb-5 pt-5">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <h2 className="text-[17px] font-bold text-sand-900">{title}</h2>
         {description && <p className="mt-0.5 text-[13px] text-sand-500">{description}</p>}
         <div className="mt-5">{children}</div>
       </div>
@@ -80,6 +78,8 @@ function ProfileTab() {
   const profile = useApp((s) => s.profile);
   const setProfile = useApp((s) => s.setProfile);
   const workspaceName = useApp((s) => s.workspaceName);
+  const alerts = useApp((s) => s.notifyDealbreakers);
+  const setAlerts = useApp((s) => s.setNotifyDealbreakers);
   const [form, setForm] = useState(profile);
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
   const dirty = JSON.stringify(form) !== JSON.stringify(profile);
@@ -95,9 +95,10 @@ function ProfileTab() {
   };
 
   return (
+    <>
     <Section
       title="Profile"
-      description="How you appear on spars, reports and in the activity feed."
+      description="Your name goes on the reports you make."
       footer={
         <>
           <Button variant="ghost" disabled={!dirty} onClick={() => setForm(profile)}>
@@ -114,7 +115,7 @@ function ProfileTab() {
         <div>
           <p className="font-semibold">{form.name || 'Your name'}</p>
           <p className="text-sm text-sand-500">
-            {form.title} · Admin in {workspaceName}
+            {[form.title, workspaceName].filter(Boolean).join(' · ') || 'Add your title below'}
           </p>
         </div>
       </div>
@@ -128,15 +129,18 @@ function ProfileTab() {
         <Field label="Work email" error={errors.email} htmlFor="pf-email">
           <input id="pf-email" type="email" className={cx('input', errors.email && 'input-error')} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </Field>
-        <Field label="Time zone" htmlFor="pf-tz">
-          <select id="pf-tz" className="input" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}>
-            {['Asia/Jerusalem (GMT+3)', 'Europe/London (GMT+1)', 'America/New_York (GMT-4)', 'America/Los_Angeles (GMT-7)', 'Europe/Berlin (GMT+2)'].map((z) => (
-              <option key={z}>{z}</option>
-            ))}
-          </select>
-        </Field>
       </div>
     </Section>
+    <Section title="Alerts" description="Shown under the bell in the app. Foil does not send these by email.">
+      <div className="flex items-center gap-4">
+        <div className="flex-1">
+          <p className="text-sm font-medium">Tell me about new deal-breakers</p>
+          <p className="text-[13px] text-sand-600">When a buyer raises one in a positioning check you ran.</p>
+        </div>
+        <Toggle checked={alerts} label="Tell me about new deal-breakers" onChange={setAlerts} />
+      </div>
+    </Section>
+    </>
   );
 }
 
@@ -145,32 +149,18 @@ function ProfileTab() {
 function WorkspaceTab() {
   const workspaceName = useApp((s) => s.workspaceName);
   const setWorkspaceName = useApp((s) => s.setWorkspaceName);
-  const members = useApp((s) => s.members);
-  const updateMember = useApp((s) => s.updateMember);
-  const removeMember = useApp((s) => s.removeMember);
   const resetAll = useApp((s) => s.resetAll);
-  const profile = useApp((s) => s.profile);
-  const [params, setParams] = useSearchParams();
+  const addExamples = useApp((s) => s.addExamples);
+  const signedIn = useCloud((s) => !!s.session);
   const [name, setName] = useState(workspaceName);
-  const [inviteOpen, setInviteOpen] = useState(params.get('invite') === '1');
   const [resetOpen, setResetOpen] = useState(false);
   const nav = useNavigate();
-
-  useEffect(() => {
-    if (params.get('invite') === '1') {
-      setInviteOpen(true);
-      params.delete('invite');
-      setParams(params, { replace: true });
-    }
-  }, [params, setParams]);
-
-  const roles: Member['role'][] = ['Admin', 'Editor', 'Viewer'];
 
   return (
     <>
       <Section
         title="Workspace"
-        description="Shared by everyone on your team."
+        description="Usually your company name. It appears at the top of the app."
         footer={
           <Button
             variant="primary"
@@ -185,104 +175,33 @@ function WorkspaceTab() {
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Workspace name" htmlFor="ws-name-set" error={name.trim().length < 2 ? 'Name must be at least 2 characters' : null}>
+          <Field label="Workspace name" htmlFor="ws-name-set" error={name && name.trim().length < 2 ? 'Use at least 2 characters.' : null}>
             <input id="ws-name-set" className="input" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Workspace URL" htmlFor="ws-url" hint="Contact support to change it.">
-            <input id="ws-url" className="input bg-sand-50 text-sand-500" readOnly value={`foil.app/${workspaceName.toLowerCase().replace(/\s+/g, '-')}`} />
-          </Field>
         </div>
       </Section>
 
-      <Section title={`Members · ${members.length}`} description="Editors can run spars and create reports. Viewers can read and comment.">
-        <div className="-mx-6 -mt-2 mb-3 flex justify-end px-6">
-          <Button icon={<UserPlus className="h-4 w-4" />} onClick={() => setInviteOpen(true)}>
-            Invite
+      <Section title="Example data" description="The examples show finished positioning checks and reports. They are made up, and labelled Example.">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => {
+              addExamples();
+              toast({ tone: 'success', title: 'Examples added', body: 'Find them under Positioning and Reports.' });
+            }}
+          >
+            Add the examples
+          </Button>
+          <Button icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResetOpen(true)}>
+            Reset positioning work
           </Button>
         </div>
-        <ul className="-mx-6 divide-y divide-sand-200/70 border-t border-sand-200/70">
-          {members.map((m) => {
-            const isMe = m.email === profile.email || m.name === profile.name;
-            return (
-              <li key={m.id} className="flex flex-wrap items-center gap-3 px-6 py-3">
-                <Avatar name={m.name} size={34} color={isMe ? '#213588' : undefined} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-sm font-medium">
-                    {m.name}
-                    {isMe && <span className="text-xs text-sand-400">(you)</span>}
-                    {m.status === 'Invited' && <Badge tone="amber">Invited</Badge>}
-                  </p>
-                  <p className="truncate text-xs text-sand-500">
-                    {m.email} · {m.title}
-                  </p>
-                </div>
-                <span className="hidden w-24 text-xs text-sand-400 sm:block">{m.status === 'Invited' ? `sent ${relativeTime(m.lastActive)}` : `active ${relativeTime(m.lastActive)}`}</span>
-                {m.role === 'Owner' || isMe ? (
-                  <span className="w-24 text-right text-[13px] font-medium text-sand-600">{m.role}</span>
-                ) : (
-                  <Menu
-                    align="right"
-                    width="w-40"
-                    trigger={({ toggle }) => (
-                      <button onClick={toggle} className="w-24 rounded-md px-2 py-1 text-right text-[13px] font-medium text-sand-700 hover:bg-sand-100">
-                        {m.role} ▾
-                      </button>
-                    )}
-                    items={roles.map((r) => ({
-                      label: r,
-                      checked: r === m.role,
-                      onSelect: () => {
-                        updateMember(m.id, { role: r });
-                        toast({ title: `${m.name} is now ${r === 'Admin' ? 'an' : 'a'} ${r}` });
-                      },
-                    }))}
-                  />
-                )}
-                {!isMe && m.role !== 'Owner' ? (
-                  <Menu
-                    align="right"
-                    width="w-44"
-                    trigger={({ toggle }) => (
-                      <IconButton label={`Options for ${m.name}`} onClick={toggle} className="h-8 w-8">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </IconButton>
-                    )}
-                    items={[
-                      ...(m.status === 'Invited'
-                        ? [{ label: 'Resend invite', icon: <Send className="h-4 w-4" />, onSelect: () => toast({ tone: 'success', title: `Invite resent to ${m.email}` }) }]
-                        : [{ label: 'Send message', icon: <Mail className="h-4 w-4" />, onSelect: () => (window.location.href = `mailto:${m.email}`) }]),
-                      {
-                        label: m.status === 'Invited' ? 'Revoke invite' : 'Remove',
-                        icon: <Trash2 className="h-4 w-4" />,
-                        danger: true,
-                        onSelect: () => {
-                          removeMember(m.id);
-                          toast({ title: m.status === 'Invited' ? `Invite to ${m.email} revoked` : `${m.name} removed from ${workspaceName}` });
-                        },
-                      },
-                    ]}
-                  />
-                ) : (
-                  <span className="w-8" />
-                )}
-              </li>
-            );
-          })}
-        </ul>
       </Section>
 
-      <Section title="Sample data" description="Restore the seeded spars, personas, reports and settings. Useful before a walkthrough.">
-        <Button icon={<RotateCcw className="h-4 w-4" />} onClick={() => setResetOpen(true)}>
-          Reset workspace data
-        </Button>
-      </Section>
-
-      <InviteModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <Modal
         open={resetOpen}
         onClose={() => setResetOpen(false)}
-        title="Reset workspace data?"
-        description="Your spars, versions, reports, personas and weights go back to the original sample set. This can’t be undone."
+        title="Reset your positioning work?"
+        description={signedIn ? 'This deletes your positioning checks, versions, reports, custom buyers and scoring weights. Your page tests stay. You can’t undo this.' : 'This puts the examples back the way they started and removes anything you added here. You can’t undo this.'}
         footer={
           <>
             <Button variant="ghost" onClick={() => setResetOpen(false)}>
@@ -292,92 +211,18 @@ function WorkspaceTab() {
               variant="danger"
               data-autofocus
               onClick={() => {
-                resetAll();
+                resetAll(signedIn);
                 setResetOpen(false);
-                toast({ tone: 'success', title: 'Workspace restored', body: 'Sample spars and reports are back.' });
-                nav('/deals');
+                toast({ tone: 'success', title: 'Reset done' });
+                nav('/positioning');
               }}
             >
-              Reset data
+              Reset
             </Button>
           </>
         }
       />
     </>
-  );
-}
-
-function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const inviteMember = useApp((s) => s.inviteMember);
-  const members = useApp((s) => s.members);
-  const [emails, setEmails] = useState('');
-  const [role, setRole] = useState<Member['role']>('Editor');
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    if (open) {
-      setEmails('');
-      setErr(null);
-      setRole('Editor');
-    }
-  }, [open]);
-  const submit = () => {
-    const list = emails.split(/[,\s]+/).map((e) => e.trim()).filter(Boolean);
-    if (!list.length) return setErr('Add at least one email address');
-    const bad = list.find((e) => !EMAIL_RE.test(e));
-    if (bad) return setErr(`“${bad}” isn’t a valid email`);
-    const dup = list.find((e) => members.some((m) => m.email.toLowerCase() === e.toLowerCase()));
-    if (dup) return setErr(`${dup} is already in the workspace`);
-    list.forEach((e) => inviteMember(e, role));
-    toast({ tone: 'success', title: `${list.length} invite${list.length > 1 ? 's' : ''} sent`, body: `They’ll join as ${role}s.` });
-    onClose();
-  };
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Invite teammates"
-      description="They’ll get an email with a link to join Northbeam."
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" icon={<Send className="h-4 w-4" />} onClick={submit}>
-            Send invites
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4 pb-2">
-        <Field label="Email addresses" error={err} hint="Separate multiple addresses with commas." htmlFor="inv-emails">
-          <textarea
-            id="inv-emails"
-            rows={2}
-            className={cx('input resize-none', err && 'input-error')}
-            value={emails}
-            onChange={(e) => {
-              setEmails(e.target.value);
-              setErr(null);
-            }}
-            placeholder="jordan@northbeam.io, sam@northbeam.io"
-          />
-        </Field>
-        <Field label="Role">
-          <div>
-            <Segmented
-              layoutId="inv-role"
-              value={role}
-              onChange={setRole}
-              options={[
-                { value: 'Admin', label: 'Admin' },
-                { value: 'Editor', label: 'Editor' },
-                { value: 'Viewer', label: 'Viewer' },
-              ]}
-            />
-          </div>
-        </Field>
-      </div>
-    </Modal>
   );
 }
 
@@ -406,8 +251,8 @@ function ScoringTab() {
   return (
     <>
       <Section
-        title="Component weights"
-        description="How much each Dunford component counts toward the overall score. Weights are normalized, so they don’t have to add up to 100."
+        title="Scoring weights"
+        description="How much each part of your positioning counts toward the overall score. They don’t have to add up to 100."
         footer={
           <>
             <Button variant="ghost" icon={<RotateCcw className="h-4 w-4" />} disabled={isDefault} onClick={() => setDraft({ ...DEFAULT_WEIGHTS })}>
@@ -418,7 +263,7 @@ function ScoringTab() {
               disabled={!dirty || total === 0}
               onClick={() => {
                 setWeights(draft);
-                toast({ tone: 'success', title: 'Weights saved', body: 'Every spar and report now uses the new weights.' });
+                toast({ tone: 'success', title: 'Weights saved', body: 'Every positioning check and report now uses them.' });
               }}
             >
               Save weights
@@ -450,18 +295,19 @@ function ScoringTab() {
                 />
               </div>
             ))}
-            {total === 0 && <p className="text-sm font-medium text-red-600">At least one component needs a weight above zero.</p>}
+            {total === 0 && <p className="text-sm font-medium text-red-600">At least one part needs a weight above zero.</p>}
           </div>
           <div className="rounded-[3px] bg-sand-50 p-4">
-            <p className="label mb-3">Preview: effect on your spars</p>
+            <p className="mb-3 text-[13px] font-semibold text-sand-800">What changes in your checks</p>
+            {preview.length === 0 && <p className="text-[13px] text-sand-600">Run a positioning check to see the effect here.</p>}
             <ul className="space-y-2.5">
               {preview.map(({ s, now, next }) => (
                 <li key={s.id} className="flex items-center gap-2 text-[13px]">
                   <span className="flex-1 truncate font-medium">{s.company}</span>
-                  <span className="tabular-nums text-sand-400">{now}</span>
+                  <span className="tabular-nums text-sand-600">{now}</span>
                   <span className="text-sand-300">→</span>
                   <ScorePill score={next} />
-                  <span className={cx('w-8 text-right text-xs font-semibold tabular-nums', next - now > 0 ? 'text-emerald-600' : next - now < 0 ? 'text-red-600' : 'text-sand-400')}>
+                  <span className={cx('w-8 text-right text-xs font-semibold tabular-nums', next - now > 0 ? 'text-emerald-600' : next - now < 0 ? 'text-red-600' : 'text-sand-600')}>
                     {next - now > 0 ? '+' : ''}
                     {next - now || '±0'}
                   </span>
@@ -472,13 +318,13 @@ function ScoringTab() {
         </div>
       </Section>
 
-      <Section title="Default pressure mode" description="Used for new spars. You can change it per spar.">
+      <Section title="How tough the buyers are" description="Used for new positioning checks. You can change it in each one.">
         <Segmented<PressureMode>
           layoutId="def-mode"
           value={defaultMode}
           onChange={(m) => {
             setDefaultMode(m);
-            toast({ title: `New spars start in ${m} mode` });
+            toast({ title: `New checks start on ${m}` });
           }}
           options={[
             { value: 'friendly', label: 'Friendly' },
@@ -486,16 +332,16 @@ function ScoringTab() {
             { value: 'brutal', label: 'Brutal' },
           ]}
         />
-        <p className="mt-3 text-[13px] text-sand-500">Brutal applies penalties at 1.4× and bonuses at 0.9×. Friendly applies penalties at 0.7×.</p>
+        <p className="mt-3 text-[13px] text-sand-500">Brutal counts problems 1.4 times and strengths 0.9 times. Friendly counts problems 0.7 times.</p>
       </Section>
 
       <Section title="What the model checks" description="Every point comes from a visible rule. These are the signals behind each score.">
         <ul className="grid gap-3 text-[13px] text-sand-700 sm:grid-cols-2">
           {[
-            ['Buzzwords', 'Costs points wherever they appear. Soft ones (platform, solution, scalable) cost half.'],
+            ['Buzzwords', 'Costs points wherever they appear. Soft ones (platform, solution, scalable) cost fewer.'],
             ['Numbers and proof', 'Rewards a quantified outcome, a proof source (median, across N customers) and a payback line.'],
             ['Target specificity', 'Looks for a buyer role, company size or stage, an industry and their tech environment.'],
-            ['Category clarity', 'Matches against 40+ categories buyers already budget for. Superlatives cost points.'],
+            ['Category clarity', 'Compared with 40+ categories buyers already budget for. Superlatives cost points.'],
             ['Differentiation', 'Rewards a mechanism (“by…”, “using your own…”) and penalizes overlap with the alternatives text.'],
             ['Readability', 'Words per sentence and buzzword density adjust the overall score by −9 to +2.'],
           ].map(([t, d]) => (
@@ -505,7 +351,7 @@ function ScoringTab() {
             </li>
           ))}
         </ul>
-        <p className="label mb-2 mt-5">Buzzword list</p>
+        <p className="mb-2 mt-5 text-[13px] font-semibold text-sand-800">Buzzword list</p>
         <div className="flex flex-wrap gap-1.5">
           {BUZZWORDS.map((b) => (
             <span key={b} className="rounded bg-ember-50 px-1.5 py-0.5 text-xs font-medium text-ember-700 ring-1 ring-inset ring-ember-200">
@@ -513,82 +359,6 @@ function ScoringTab() {
             </span>
           ))}
         </div>
-      </Section>
-    </>
-  );
-}
-
-// ─── Notifications ─────────────────────────────────────────────────────────
-
-const NOTIF_ROWS: { key: keyof NotificationPrefs; title: string; body: string }[] = [
-  { key: 'sparComplete', title: 'Spar finished', body: 'When a spar you started finishes running.' },
-  { key: 'dealbreakers', title: 'New deal-breakers', body: 'When a persona flags a deal-breaker on a spar you own.' },
-  { key: 'reportShared', title: 'Reports shared with you', body: 'When a teammate shares a report.' },
-  { key: 'mentions', title: 'Mentions and comments', body: 'When someone mentions you on a spar or report.' },
-  { key: 'weeklyDigest', title: 'Weekly positioning digest', body: 'Monday summary of scores, lifts and open objections.' },
-  { key: 'productUpdates', title: 'Product updates', body: 'New personas, lenses and scoring changes.' },
-];
-
-function NotificationsTab() {
-  const prefs = useApp((s) => s.notificationPrefs);
-  const setPrefs = useApp((s) => s.setNotificationPrefs);
-  const [slack, setSlack] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  return (
-    <>
-      <Section title="Email and in-app" description="Choose what Foil tells you about.">
-        <ul className="-mx-6 divide-y divide-sand-200/70 border-t border-sand-200/70">
-          {NOTIF_ROWS.map((r) => (
-            <li key={r.key} className="flex items-center gap-4 px-6 py-3.5">
-              <div className="flex-1">
-                <p className="text-sm font-medium">{r.title}</p>
-                <p className="text-xs text-sand-500">{r.body}</p>
-              </div>
-              <Toggle
-                checked={prefs[r.key]}
-                label={r.title}
-                onChange={(v) => {
-                  setPrefs({ [r.key]: v });
-                  toast({ title: `${r.title} ${v ? 'on' : 'off'}` });
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      </Section>
-      <Section title="Slack" description="Post spar results and deal-breakers to a channel.">
-        {slack ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge tone="green" dot>
-              Connected to #pmm-launches
-            </Badge>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setSlack(false);
-                toast({ title: 'Slack disconnected' });
-              }}
-            >
-              Disconnect
-            </Button>
-          </div>
-        ) : (
-          <Button
-            icon={<Hash className="h-4 w-4" />}
-            loading={connecting}
-            onClick={() => {
-              setConnecting(true);
-              window.setTimeout(() => {
-                setConnecting(false);
-                setSlack(true);
-                toast({ tone: 'success', title: 'Slack connected', body: 'Posting to #pmm-launches.' });
-              }, 1100);
-            }}
-          >
-            Connect Slack
-          </Button>
-        )}
       </Section>
     </>
   );
@@ -613,10 +383,10 @@ function BillingTab() {
     return (
       <Section title="Plan and billing">
         <p className="max-w-prose text-[14px] leading-relaxed text-sand-700">
-          You’re exploring the sample workspace without an account. Start a {TRIAL_DAYS}-day trial to run the committee on your own pages and keep your deals in an account. No card needed for the trial.
+          You’re looking at example data. Create an account to test your own pages and save the results. It’s free for {TRIAL_DAYS} days and needs no card.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => nav('/start?plan=pmm')}>Start free trial</Button>
+          <Button variant="primary" onClick={() => nav('/start?plan=pmm')}>Test my page</Button>
           <Button onClick={() => nav('/signin?next=/settings/billing')}>Sign in</Button>
         </div>
       </Section>
@@ -654,16 +424,16 @@ function BillingTab() {
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 bg-ember-800 px-6 py-5 text-sand-50">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ember-300">Current plan</p>
-            <p className="display mt-1 flex items-center gap-2 text-2xl font-semibold">
+            <p className="text-[13px] font-semibold text-ember-200">Your plan</p>
+            <p className="mt-1 flex items-center gap-2 font-display text-[28px] font-extrabold leading-tight">
               {shown.name} <Badge tone={statusBadge.tone}>{statusBadge.label}</Badge>
             </p>
             <p className="text-sm text-sand-200">
-              {subscribed && plan?.price
+              {subscribed && plan && priceFor(plan, account.billing) !== null
                 ? `$${priceFor(plan, account.billing)} ${plan.unit}${account.billing === 'annual' ? ', billed yearly' : ''}`
                 : account.status === 'trialing' && !account.trialExpired
                   ? `Trial ends ${new Date(account.trialEndsAt ?? '').toLocaleDateString()}. No card on file, so nothing is charged.`
-                  : 'Free for as long as you like.'}
+                  : 'Free. No card on file.'}
             </p>
           </div>
           {account.hasBilling && (
@@ -675,9 +445,9 @@ function BillingTab() {
         <div className="px-6 py-5">
           {summary && <p className={cx('mb-4 text-[13.5px]', summary.tone === 'warn' ? 'text-amber-800' : 'text-sand-700')}>{summary.text}</p>}
           <div className="flex items-center justify-between text-[13px]">
-            <span className="text-sand-600">Committee runs this month</span>
+            <span className="text-sand-600">Runs this month</span>
             <span className="font-semibold tabular-nums">
-              {runs ?? '…'} / {limit || 'none on Free'}
+              {limit ? `${runs ?? '…'} of ${limit}` : 'None on Free'}
             </span>
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200">
@@ -696,11 +466,11 @@ function BillingTab() {
             <BillingToggle value={billing} onChange={setBilling} />
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            {PLANS.filter((p) => p.trial).map((p) => (
+            {PLANS.filter((p) => p.trial && priceFor(p, billing) !== null).map((p) => (
               <div key={p.id} className={cx('flex flex-col rounded-[3px] border p-4', p.featured ? 'border-ember-300 bg-canary-50' : 'border-sand-200 bg-white')}>
                 <p className="flex items-baseline justify-between">
                   <span className="font-semibold">{p.name}</span>
-                  <span className="display text-xl font-semibold">
+                  <span className="font-display text-xl font-bold">
                     ${priceFor(p, billing)} <span className="text-xs font-normal text-sand-500">{p.unit}</span>
                   </span>
                 </p>

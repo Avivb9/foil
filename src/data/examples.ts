@@ -63,31 +63,31 @@ export const FIELD_HELP: Record<keyof Fields, { label: string; hint: string; pla
     label: 'Competitive alternatives',
     hint: 'What would buyers use if you didn’t exist? Include the status quo.',
     placeholder: 'e.g. Splunk SOAR playbooks and hiring more Tier-1 analysts',
-    persona: 'Marcus attacks this',
+    persona: 'Marcus checks this',
   },
   unique: {
     label: 'Unique attributes',
     hint: 'What you do that the alternatives can’t, and how it works. Write it as a verb phrase.',
     placeholder: 'e.g. auto-triages alerts by replaying each one against your own past verdicts',
-    persona: 'Marcus and Priya attack this',
+    persona: 'Marcus and Priya check this',
   },
   value: {
     label: 'Value and proof',
     hint: 'The outcome those attributes create, with a number and where it comes from.',
     placeholder: 'e.g. cuts median triage time from 34 to 9 minutes across 41 customers',
-    persona: 'Dana attacks this',
+    persona: 'Dana checks this',
   },
   target: {
     label: 'Target customer',
     hint: 'Who cares most: role, company size, industry, situation.',
     placeholder: 'e.g. SOC leads at mid-market fintechs running a 3–10 analyst team',
-    persona: 'Tyler needs this',
+    persona: 'Tyler checks this',
   },
   category: {
     label: 'Market category',
     hint: 'The box buyers and analysts put you in. Two to four words.',
     placeholder: 'e.g. SOC alert triage tool',
-    persona: 'Helen attacks this',
+    persona: 'Helen checks this',
   },
 };
 

@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { Eye, MoreHorizontal, Pencil, Plus, RotateCcw, ShieldAlert, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { PersonaCard } from '../components/spar/panels';
@@ -33,6 +34,7 @@ export default function Personas() {
   const [preview, setPreview] = useState<Persona | null>(null);
   const [previewSpar, setPreviewSpar] = useState(spars[0]?.id ?? '');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [removing, setRemoving] = useState<Persona | null>(null);
 
   const enabled = personas.filter((p) => p.enabled);
   const covered = useMemo(() => new Set(enabled.flatMap((p) => LENS_COVERS[p.lens])), [enabled]);
@@ -40,11 +42,11 @@ export default function Personas() {
 
   const onToggle = (p: Persona) => {
     if (p.enabled && enabled.length === 1) {
-      toast({ tone: 'error', title: 'Keep at least one persona on the panel' });
+      toast({ tone: 'error', title: 'Keep at least one buyer turned on' });
       return;
     }
     toggle(p.id);
-    toast({ title: p.enabled ? `${p.name} left the panel` : `${p.name} joined the panel` });
+    toast({ title: p.enabled ? `${p.name} is turned off` : `${p.name} is turned on` });
   };
 
   const sp = spars.find((s) => s.id === previewSpar);
@@ -54,9 +56,9 @@ export default function Personas() {
     <div className="mx-auto max-w-[1240px] px-4 pb-20 pt-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[34px] font-semibold leading-tight">Personas</h1>
+          <h1 className="font-display text-[36px] font-extrabold text-ember-900 leading-tight">Buyers</h1>
           <p className="mt-1 max-w-2xl text-sm text-sand-600">
-            Your buyer-side panel. Each persona reads your positioning through one lens and attacks the component that lens cares about.
+            These buyers react to your positioning checks. Each one cares about one thing and pushes back on the part of your statement that covers it. Page tests use their own five buyers.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -68,20 +70,20 @@ export default function Personas() {
                 <MoreHorizontal className="h-4 w-4" />
               </IconButton>
             )}
-            items={[{ label: 'Reset to default panel', icon: <RotateCcw className="h-4 w-4" />, onSelect: () => setConfirmReset(true) }]}
+            items={[{ label: 'Reset to the default five', icon: <RotateCcw className="h-4 w-4" />, onSelect: () => setConfirmReset(true) }]}
           />
           <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>
-            Add persona
+            Add a buyer
           </Button>
         </div>
       </div>
 
       <div className="card mt-6 flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4">
         <div>
-          <p className="label">On the panel</p>
+          <p className="label">Turned on</p>
           <p className="display mt-0.5 text-2xl font-semibold">
             {enabled.length}
-            <span className="font-sans text-sm font-medium text-sand-400"> of {personas.length}</span>
+            <span className="font-sans text-sm font-medium text-sand-600"> of {personas.length}</span>
           </p>
         </div>
         <div className="flex -space-x-2">
@@ -90,7 +92,7 @@ export default function Personas() {
           ))}
         </div>
         <div className="min-w-[240px] flex-1">
-          <p className="label mb-1.5">Component coverage</p>
+          <p className="label mb-1.5">Parts they check</p>
           <div className="flex flex-wrap gap-1.5">
             {(Object.keys(COMPONENT_LABELS) as ComponentKey[]).map((k) => (
               <Badge key={k} tone={covered.has(k) ? 'green' : 'neutral'} dot>
@@ -100,8 +102,8 @@ export default function Personas() {
           </div>
         </div>
         {uncovered.length > 0 && (
-          <p className="flex items-center gap-1.5 text-[12.5px] text-amber-800">
-            <ShieldAlert className="h-4 w-4" /> Nobody is attacking {uncovered.map((k) => COMPONENT_LABELS[k].toLowerCase()).join(' or ')}.
+          <p className="flex items-center gap-1.5 text-[13px] text-amber-800">
+            <ShieldAlert className="h-4 w-4" /> Nobody checks {uncovered.map((k) => COMPONENT_LABELS[k].toLowerCase()).join(' or ')}.
           </p>
         )}
       </div>
@@ -126,12 +128,12 @@ export default function Personas() {
                   </p>
                   <p className="line-clamp-2 text-[13px] text-sand-500">{p.role}</p>
                 </div>
-                <Toggle checked={p.enabled} onChange={() => onToggle(p)} label={`${p.name} on the panel`} />
+                <Toggle checked={p.enabled} onChange={() => onToggle(p)} label={`Include ${p.name}`} />
               </div>
               <div className="mt-4 rounded-[3px] bg-sand-50 px-3 py-2.5">
-                <p className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-sand-500">
-                  <span>Lens · {LENSES[p.lens].label}</span>
-                  <span className="normal-case tracking-normal text-sand-400">attacks {LENSES[p.lens].attacks.toLowerCase()}</span>
+                <p className="flex items-start justify-between gap-3 text-[12px] font-semibold text-sand-600">
+                  <span>Cares about: {LENSES[p.lens].label}</span>
+                  <span className="text-right font-normal text-sand-500">checks {LENSES[p.lens].attacks.toLowerCase()}</span>
                 </p>
                 <p className="mt-1 text-[15px] leading-snug text-sand-800">“{LENSES[p.lens].question}”</p>
               </div>
@@ -149,10 +151,7 @@ export default function Personas() {
                     variant="ghost"
                     className="ml-auto text-red-600 hover:bg-red-50 hover:text-red-700"
                     icon={<Trash2 className="h-3.5 w-3.5" />}
-                    onClick={() => {
-                      removePersona(p.id);
-                      toast({ title: `${p.name} removed` });
-                    }}
+                    onClick={() => setRemoving(p)}
                   >
                     Remove
                   </Button>
@@ -167,7 +166,7 @@ export default function Personas() {
             className="flex min-h-[240px] flex-col items-center justify-center rounded-[3px] border-2 border-dashed border-sand-300 text-sand-500 transition hover:border-ember-300 hover:bg-ember-50/40 hover:text-ember-700"
           >
             <UserPlus className="h-6 w-6" />
-            <span className="mt-2 text-sm font-semibold">Add a persona</span>
+            <span className="mt-2 text-sm font-semibold">Add a buyer</span>
             <span className="mt-0.5 max-w-[220px] text-center text-xs">Procurement, Legal, or anyone else who can kill a deal</span>
           </motion.button>
         </AnimatePresence>
@@ -181,25 +180,58 @@ export default function Personas() {
         onClose={() => setPreview(null)}
         width="max-w-2xl"
         title={preview ? `How ${preview.name.split(' ')[0]} reacts` : ''}
-        description="Generated from the current draft of the spar you pick. Nothing is saved."
+        description="Uses the current draft of the check you pick. Nothing is saved."
       >
         <div className="space-y-3 pb-3">
-          <select value={previewSpar} onChange={(e) => setPreviewSpar(e.target.value)} className="input" aria-label="Spar to preview against">
+          {!spars.length && (
+            <p className="text-sm text-sand-700">
+              There is no statement to react to yet.{' '}
+              <Link to="/positioning/new" className="font-semibold text-ember-700 underline underline-offset-4">Start a positioning check</Link>
+            </p>
+          )}
+          {spars.length > 0 && <select value={previewSpar} onChange={(e) => setPreviewSpar(e.target.value)} className="input" aria-label="Positioning check to preview against">
             {spars.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.company} · {s.product}
               </option>
             ))}
-          </select>
+          </select>}
           {preview && previewObjection && <PersonaCard key={`${preview.id}-${previewSpar}`} persona={preview} objection={previewObjection} stream />}
         </div>
       </Modal>
 
       <Modal
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        title={removing ? `Remove ${removing.name}?` : ''}
+        description="They will no longer react to your checks. This cannot be undone."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRemoving(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              data-autofocus
+              onClick={() => {
+                if (removing) {
+                  removePersona(removing.id);
+                  toast({ title: `${removing.name} removed` });
+                }
+                setRemoving(null);
+              }}
+            >
+              Remove buyer
+            </Button>
+          </>
+        }
+      />
+
+      <Modal
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
-        title="Reset to the default panel?"
-        description="Removes custom personas and turns the five default personas back on."
+        title="Reset to the default five buyers?"
+        description="This removes the buyers you added and turns the default five back on. It cannot be undone."
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmReset(false)}>
@@ -211,10 +243,10 @@ export default function Personas() {
               onClick={() => {
                 resetPersonas();
                 setConfirmReset(false);
-                toast({ tone: 'success', title: 'Panel reset to the default five' });
+                toast({ tone: 'success', title: 'Back to the default five buyers' });
               }}
             >
-              Reset panel
+              Reset buyers
             </Button>
           </>
         }
@@ -243,7 +275,7 @@ function PersonaModal({ open, onClose, persona }: { open: boolean; onClose: () =
 
   const submit = () => {
     const e: typeof errors = {};
-    if (name.trim().split(/\s+/).length < 2) e.name = 'Use a first and last name so the panel feels real';
+    if (name.trim().split(/\s+/).length < 2) e.name = 'Use a first and last name';
     if (role.trim().length < 3) e.role = 'Describe their role, e.g. “Head of Procurement at a bank”';
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -252,7 +284,7 @@ function PersonaModal({ open, onClose, persona }: { open: boolean; onClose: () =
       toast({ tone: 'success', title: `${name.trim()} updated` });
     } else {
       const p = addPersona({ name, role, lens, bio });
-      toast({ tone: 'success', title: `${p.name} joined the panel`, body: `They’ll attack through the ${LENSES[lens].label} lens on your next spar.` });
+      toast({ tone: 'success', title: `${p.name} added`, body: 'They’ll react the next time you run a check.' });
     }
     onClose();
   };
@@ -261,15 +293,15 @@ function PersonaModal({ open, onClose, persona }: { open: boolean; onClose: () =
     <Modal
       open={open}
       onClose={onClose}
-      title={persona ? `Edit ${persona.name}` : 'Add persona'}
-      description={persona ? undefined : 'Pick a lens. The lens decides which component they attack and which objection templates they use.'}
+      title={persona ? `Edit ${persona.name}` : 'Add a buyer'}
+      description={persona ? undefined : 'Pick what they care about. That decides which part of your statement they push back on.'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="primary" onClick={submit}>
-            {persona ? 'Save changes' : 'Add to panel'}
+            {persona ? 'Save changes' : 'Add buyer'}
           </Button>
         </>
       }
@@ -283,7 +315,7 @@ function PersonaModal({ open, onClose, persona }: { open: boolean; onClose: () =
             <input id="pm-role" className={cx('input', errors.role && 'input-error')} value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Head of Procurement" />
           </Field>
         </div>
-        <Field label="Lens" htmlFor="pm-lens" hint={`Attacks ${LENSES[lens].attacks.toLowerCase()}: “${LENSES[lens].question}”`}>
+        <Field label="Cares about" htmlFor="pm-lens" hint={`Checks ${LENSES[lens].attacks.toLowerCase()}: “${LENSES[lens].question}”`}>
           <select id="pm-lens" className="input" value={lens} onChange={(e) => setLens(e.target.value as Lens)}>
             {LENS_ORDER.map((l) => (
               <option key={l} value={l}>
@@ -292,7 +324,7 @@ function PersonaModal({ open, onClose, persona }: { open: boolean; onClose: () =
             ))}
           </select>
         </Field>
-        <Field label="What they care about" htmlFor="pm-bio" hint="Optional. Shown on their card.">
+        <Field label="A line about them" htmlFor="pm-bio" hint="Optional. Shown on their card.">
           <textarea id="pm-bio" rows={2} className="input resize-none" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="e.g. Won’t sign anything without a security review and a price range." />
         </Field>
       </div>

@@ -25,27 +25,23 @@ export default function NewSpar() {
   const [copyId, setCopyId] = useState(spars[0]?.id ?? '');
   const [mode, setMode] = useState<PressureMode>(defaultMode);
   const [errors, setErrors] = useState<{ company?: string }>({});
-  const [submitting, setSubmitting] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const name = company.trim() || (start === 'example' ? 'Kestrel' : '');
     if (!name) return setErrors({ company: 'Name the company or product you’re positioning' });
     if (name.length > 40) return setErrors({ company: 'Keep the name under 40 characters' });
-    setSubmitting(true);
     const fields =
       start === 'example' ? { ...EXAMPLES.find((x) => x.id === exampleId)!.fields } : start === 'copy' ? { ...(spars.find((s) => s.id === copyId)?.draft ?? EMPTY_FIELDS) } : { ...EMPTY_FIELDS };
-    window.setTimeout(() => {
-      const id = createSpar({ company: name, product: product || name, segment, fields, mode });
-      toast({ tone: 'success', title: `${name} spar created`, body: start === 'blank' ? 'Fill in the five components, then start the spar.' : 'Press Start spar when you’re ready.' });
-      nav(`/spars/${id}`);
-    }, 600);
+    const id = createSpar({ company: name, product: product || name, segment, fields, mode });
+    toast({ tone: 'success', title: `${name} is ready to check`, body: start === 'blank' ? 'Fill in the five parts, then run the check.' : 'Press Run the check when you’re ready.' });
+    nav(`/positioning/${id}`);
   };
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-20 pt-8 sm:px-8">
-      <h1 className="display text-[34px] font-semibold">New spar</h1>
-      <p className="mt-1 text-sm text-sand-600">Set up the positioning you want the panel to attack. You can change everything later.</p>
+      <h1 className="font-display text-[36px] font-extrabold text-ember-900 leading-tight">New positioning check</h1>
+      <p className="mt-1 text-sm text-sand-600">Name what you are positioning. Next you write the statement and five buyers react to it.</p>
 
       <form onSubmit={submit} className="card mt-6 space-y-6 p-6" noValidate>
         <div className="grid gap-5 sm:grid-cols-2">
@@ -72,7 +68,7 @@ export default function NewSpar() {
               ))}
             </select>
           </Field>
-          <Field label="Pressure mode" hint="How hard the panel pushes. Tough is a real buying committee.">
+          <Field label="How tough" hint="How hard the buyers push back. Tough is the usual setting.">
             <div>
               <Segmented
                 layoutId="ns-mode"
@@ -91,9 +87,9 @@ export default function NewSpar() {
         <div>
           <p className="mb-2 text-[13px] font-medium text-sand-800">Starting point</p>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Choice active={start === 'blank'} onClick={() => setStart('blank')} icon={<FileEdit className="h-4 w-4" />} title="Blank" body="Write the five components from scratch." />
-            <Choice active={start === 'example'} onClick={() => setStart('example')} icon={<FlaskConical className="h-4 w-4" />} title="Example" body="Start from a Kestrel sample." />
-            <Choice active={start === 'copy'} onClick={() => setStart('copy')} icon={<Copy className="h-4 w-4" />} title="Copy a spar" body="Reuse another spar’s latest draft." />
+            <Choice active={start === 'blank'} onClick={() => setStart('blank')} icon={<FileEdit className="h-4 w-4" />} title="Blank" body="Write the five parts from scratch." />
+            <Choice active={start === 'example'} onClick={() => setStart('example')} icon={<FlaskConical className="h-4 w-4" />} title="Example" body="Start from Kestrel, a made-up company." />
+            {spars.length > 0 && <Choice active={start === 'copy'} onClick={() => setStart('copy')} icon={<Copy className="h-4 w-4" />} title="Copy a check" body="Reuse the latest draft of another check." />}
           </div>
           {start === 'example' && (
             <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-3 space-y-2">
@@ -112,7 +108,7 @@ export default function NewSpar() {
           )}
           {start === 'copy' && (
             <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-3">
-              <select value={copyId} onChange={(e) => setCopyId(e.target.value)} className="input" aria-label="Spar to copy">
+              <select value={copyId} onChange={(e) => setCopyId(e.target.value)} className="input" aria-label="Check to copy">
                 {spars.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.company} · {s.product}
@@ -127,8 +123,8 @@ export default function NewSpar() {
           <Button type="button" variant="ghost" onClick={() => nav(-1)}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" loading={submitting} icon={!submitting && <ArrowRight className="h-4 w-4" />}>
-            Create spar
+          <Button type="submit" variant="primary" icon={<ArrowRight className="h-4 w-4" />}>
+            Create the check
           </Button>
         </div>
       </form>

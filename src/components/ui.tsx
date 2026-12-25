@@ -8,6 +8,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { initials } from '../data/personas';
@@ -84,7 +85,7 @@ const BADGE_TONES = {
   ember: 'bg-ember-50 text-ember-700 ring-ember-200',
   green: 'bg-[#eaf5ee] text-stamp-green ring-[#bfe0ca]',
   amber: 'bg-canary-100 text-[#6b5300] ring-canary-300',
-  red: 'bg-[#fbecea] text-stamp-red ring-[#f1c4bf]',
+  red: 'bg-[#fbecea] text-red-700 ring-[#f1c4bf]',
   blue: 'bg-sky-50 text-sky-700 ring-sky-200',
   violet: 'bg-[#f1ecf9] text-stamp-violet ring-[#d6c9ef]',
 };
@@ -92,7 +93,7 @@ export type BadgeTone = keyof typeof BADGE_TONES;
 
 export function Badge({ tone = 'neutral', children, className, dot }: { tone?: BadgeTone; children: ReactNode; className?: string; dot?: boolean }) {
   return (
-    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset', BADGE_TONES[tone], className)}>
+    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 py-0.5 text-[12px] font-semibold ring-1 ring-inset', BADGE_TONES[tone], className)}>
       {dot && <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />}
       {children}
     </span>
@@ -129,6 +130,51 @@ function shade(hex: string) {
   return `rgb(${r},${g},${b})`;
 }
 
+// ─── Dialog focus ──────────────────────────────────────────────────────────
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Keeps the keyboard inside an open dialog, closes it on Escape, and gives focus back afterwards. */
+export function useDialogFocus(ref: RefObject<HTMLElement>, open: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    // Move focus at once, so the first key typed lands in the dialog. Try again if it was not drawn yet.
+    const enter = () => {
+      const el = ref.current;
+      if (!el || el.contains(document.activeElement)) return;
+      const first = el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('input, textarea, select') ?? el.querySelector<HTMLElement>(FOCUSABLE);
+      first?.focus();
+    };
+    enter();
+    const t = window.setTimeout(enter, 40);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !ref.current) return;
+      const all = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (!all.length) return;
+      const now = document.activeElement as HTMLElement;
+      const edge = e.shiftKey ? all[0] : all[all.length - 1];
+      if (now === edge || !ref.current.contains(now)) {
+        e.preventDefault();
+        (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.clearTimeout(t);
+      if (back && back.isConnected) back.focus({ preventScroll: true });
+    };
+  }, [open, ref]);
+}
+
 // ─── Modal ─────────────────────────────────────────────────────────────────
 
 export function Modal({
@@ -150,24 +196,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    const t = window.setTimeout(() => {
-      const el = ref.current?.querySelector<HTMLElement>('input, textarea, select, button[data-autofocus]');
-      el?.focus();
-    }, 50);
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      window.clearTimeout(t);
-    };
-  }, [open, onClose]);
+  useDialogFocus(ref, open, onClose);
 
   return createPortal(
     <AnimatePresence>
@@ -187,7 +216,7 @@ export function Modal({
           >
             <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
               <div>
-                <h2 id={titleId} className="text-[17px] font-semibold text-sand-900">
+                <h2 id={titleId} className="font-display text-[23px] font-bold leading-tight text-ember-900">
                   {title}
                 </h2>
                 {description && <p className="mt-1 text-sm text-sand-600">{description}</p>}
@@ -197,7 +226,7 @@ export function Modal({
               </IconButton>
             </div>
             {children && <div className="px-6 py-3">{children}</div>}
-            {footer && <div className="flex items-center justify-end gap-2 rounded-b-2xl border-t border-sand-200/80 bg-sand-50/60 px-6 py-3.5">{footer}</div>}
+            {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-sand-200/80 bg-sand-50/60 px-6 py-3.5">{footer}</div>}
           </motion.div>
         </motion.div>
       )}
@@ -239,10 +268,24 @@ export function Menu({
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const t = window.setTimeout(() => items()[0]?.focus(), 20);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        ref.current?.querySelector<HTMLElement>('button')?.focus();
+      } else if (e.key === 'Tab') setOpen(false);
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const all = items();
+        const at = all.indexOf(document.activeElement as HTMLElement);
+        all[(at + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
+      }
+    };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
+      window.clearTimeout(t);
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
@@ -270,7 +313,7 @@ export function Menu({
               it.divider ? (
                 <div key={i} className="my-1 h-px bg-sand-200/80" />
               ) : it.heading ? (
-                <div key={i} className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-sand-500">
+                <div key={i} className="px-2.5 pb-1 pt-2 text-[12px] font-semibold text-sand-600">
                   {it.label}
                 </div>
               ) : (
@@ -288,7 +331,7 @@ export function Menu({
                 >
                   {it.icon && <span className="flex h-4 w-4 items-center justify-center text-sand-500">{it.icon}</span>}
                   <span className="min-w-0 flex-1">{it.label}</span>
-                  {it.hint && <span className="text-xs text-sand-400">{it.hint}</span>}
+                  {it.hint && <span className="text-xs text-sand-600">{it.hint}</span>}
                   {it.checked && <span className="h-1.5 w-1.5 rounded-full bg-ember-500" />}
                 </button>
               ),
@@ -375,7 +418,7 @@ export function Tabs<T extends string>({
   layoutId: string;
 }) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-sand-200">
+    <div role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-sand-200 [scrollbar-width:none]">
       {tabs.map((t) => {
         const active = t.value === value;
         return (
@@ -392,7 +435,7 @@ export function Tabs<T extends string>({
           >
             {t.label}
             {t.count !== undefined && (
-              <span className={cx('rounded-full px-1.5 text-[11px] tabular-nums', active ? 'bg-ember-100 text-ember-700' : 'bg-sand-200/70 text-sand-600')}>{t.count}</span>
+              <span className={cx('rounded-full px-1.5 text-[12px] tabular-nums', active ? 'bg-ember-100 text-ember-700' : 'bg-sand-200/70 text-sand-600')}>{t.count}</span>
             )}
             {active && <motion.span layoutId={layoutId} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-ember-500" />}
           </button>
@@ -412,12 +455,12 @@ export function Skeleton({ className }: { className?: string }) {
   );
 }
 
-export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: string; action?: ReactNode }) {
+export function EmptyState({ icon, title, body, action, as: Heading = 'h2' }: { icon: ReactNode; title: string; body: string; action?: ReactNode; as?: 'h1' | 'h2' | 'h3' }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[5px] border border-sand-200 bg-white text-ember-500 shadow-card">{icon}</div>
-      <h3 className="text-[15px] font-semibold text-sand-900">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-sand-600">{body}</p>
+      <Heading className="text-[19px] font-bold text-sand-900">{title}</Heading>
+      <p className="mt-1 max-w-sm text-[15px] text-sand-700">{body}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );

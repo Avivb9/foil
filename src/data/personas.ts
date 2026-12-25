@@ -55,7 +55,7 @@ export const DEFAULT_PERSONAS: Persona[] = [
     name: 'Marcus Cole',
     role: 'Enterprise AE at your closest competitor',
     lens: 'differentiation',
-    bio: 'Has sat in 40 bake-offs against you. His favourite move: “Honestly, we do that too.” Attacks anything he can blur.',
+    bio: 'Has sat in 40 bake-offs against you. His favourite move: “Honestly, we do that too.” Goes after anything he can blur.',
     color: '#1d4ed8',
     enabled: true,
   },

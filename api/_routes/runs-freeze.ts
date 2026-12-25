@@ -17,7 +17,7 @@ export async function POST(req: Request): Promise<Response> {
       .map((v) => ({ name: String(v.name ?? '').trim().slice(0, 60), url: String(v.url ?? '').trim() }))
       .filter((v) => v.name && v.url)
       .slice(0, 4);
-    if (!/^[\w-]{2,80}$/.test(dealId)) return fail('Unknown deal.');
+    if (!/^[\w-]{2,80}$/.test(dealId)) return fail('Unknown page test.');
     if (vendors.length < 1) return fail('Add a page address for at least one vendor.');
 
     const frozen = await Promise.all(
@@ -44,6 +44,6 @@ export async function POST(req: Request): Promise<Response> {
     });
   } catch (e) {
     console.error(e);
-    return fail('Could not freeze the pages. Try again in a minute.', 500);
+    return fail('Could not read the pages. Try again in a minute.', 500);
   }
 }
