@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { RoleKey } from '../../api/_lib/agent';
 import { STANDARD, cleanPanel, sameText, type Buyer, type BuyerText, type Panel } from '../../api/_lib/buyers';
-import { MAX_READS } from '../logic/statement';
+import { composeStatement } from '../logic/compose';
+import type { PageReport, PageResultCopy } from '../logic/pageReport';
+import { MAX_READS, readsFor } from '../logic/statement';
 import { DEFAULT_PERSONAS, LENSES, PERSONA_COLORS } from '../data/personas';
 import {
   EXAMPLE_OWNER,
@@ -57,6 +59,8 @@ interface AppState {
   /** The rule-based readers of the quick check. */
   personas: Persona[];
   reports: Report[];
+  /** Saved page test results. */
+  pageReports: PageReport[];
   weights: Weights;
   defaultMode: PressureMode;
   profile: Profile;
@@ -90,6 +94,8 @@ interface AppState {
   resetPersonas: () => void;
 
   createReport: (sparId: string, snapshot: RunSnapshot, title?: string) => Report;
+  /** Saves a page test result as it stands. The same result is only saved once. */
+  createPageReport: (dealId: string, title: string, result: PageResultCopy) => PageReport;
   renameReport: (id: string, title: string) => void;
   deleteReport: (id: string) => void;
 
@@ -120,6 +126,7 @@ const examples = () => {
 function seedState() {
   return {
     ...examples(),
+    pageReports: [] as PageReport[],
     panel: {} as Panel,
     personas: DEFAULT_PERSONAS.map((p) => ({ ...p })),
     weights: { ...DEFAULT_WEIGHTS },
@@ -173,12 +180,13 @@ export function mergeWorkspace(saved: string, local: string): string {
     const who = (owner: string) => (['', 'You', EXAMPLE_OWNER].includes(owner) ? a.profile?.name || 'You' : owner);
     const spars = fresh(b.spars, a.spars).filter((x) => !isUntouchedSpar(x)).map((x) => ({ ...x, owner: who(x.owner) }));
     const reports = fresh(b.reports, a.reports).filter((r) => !isUntouchedReport(r)).map((r) => ({ ...r, createdBy: who(r.createdBy) }));
+    const pageReports = fresh(b.pageReports, a.pageReports);
     const personas = fresh(b.personas, a.personas).filter((p) => p.custom);
     // Buyers set up signed out move to the account, unless the account already has its own.
     const panel = Object.keys(a.panel ?? {}).length ? a.panel : (b.panel ?? {});
-    if (!spars.length && !reports.length && !personas.length && panel === a.panel) return saved;
+    if (!spars.length && !reports.length && !pageReports.length && !personas.length && panel === a.panel) return saved;
     return JSON.stringify({
-      state: { ...a, spars: [...spars, ...(a.spars ?? [])], reports: [...reports, ...(a.reports ?? [])], personas: [...(a.personas ?? []), ...personas], panel },
+      state: { ...a, spars: [...spars, ...(a.spars ?? [])], reports: [...reports, ...(a.reports ?? [])], pageReports: [...pageReports, ...(a.pageReports ?? [])], personas: [...(a.personas ?? []), ...personas], panel },
       version: VERSION,
     });
   } catch {
@@ -315,13 +323,25 @@ export const useApp = create<AppState>()(
           createdBy: get().profile.name || 'You',
           slug: `${(sp?.company ?? 'spr').slice(0, 3).toLowerCase()}-${Math.random().toString(36).slice(2, 8)}`,
           snapshot: { ...snapshot, fields: { ...snapshot.fields } },
+          reads: readsFor(sp?.reads ?? [], composeStatement(snapshot.company, snapshot.fields)),
         };
         set((s) => ({ reports: [r, ...s.reports] }));
         return r;
       },
 
-      renameReport: (id, title) => set((s) => ({ reports: s.reports.map((r) => (r.id === id ? { ...r, title } : r)) })),
-      deleteReport: (id) => set((s) => ({ reports: s.reports.filter((r) => r.id !== id) })),
+      createPageReport: (dealId, title, result) => {
+        // Pressing Share twice on the same result opens the same report.
+        const same = get().pageReports.find((r) => r.dealId === dealId && JSON.stringify(r.result) === JSON.stringify(result));
+        if (same) return same;
+        const r: PageReport = { id: uid('pr'), dealId, title, createdAt: now(), createdBy: get().profile.name || 'You', result };
+        set((s) => ({ pageReports: [r, ...s.pageReports] }));
+        return r;
+      },
+      renameReport: (id, title) => {
+        const named = <T extends { id: string }>(list: T[]) => list.map((r) => (r.id === id ? { ...r, title } : r));
+        set((s) => ({ reports: named(s.reports), pageReports: named(s.pageReports) }));
+      },
+      deleteReport: (id) => set((s) => ({ reports: s.reports.filter((r) => r.id !== id), pageReports: s.pageReports.filter((r) => r.id !== id) })),
 
       setWeights: (weights) => set({ weights }),
       resetWeights: () => set({ weights: { ...DEFAULT_WEIGHTS } }),

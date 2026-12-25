@@ -21,8 +21,8 @@ const STEPS = [
 
 const DEEPER = [
   { t: 'Competitor pages', d: 'Your page is read next to the pages it competes with, so you see where a rival answers a question you leave open.', to: '/deals/berlin', l: 'See the example deal' },
-  { t: 'Your own buyers', d: 'For positioning checks, write the buyers you actually sell to: their job, what they care about and what makes them say no.', to: '/buyers', l: 'See the buyers' },
-  { t: 'Positioning', d: 'No page yet? Paste one positioning statement. Five buyers push back on it, score each part and suggest a rewrite. They follow written rules, not AI.', to: '/positioning', l: 'See a positioning check' },
+  { t: 'Your own buyers', d: 'Describe the people you really sell to and what makes them say no. Add the objection that lost you a deal, and they will look for the answer on every page you test.', to: '/buyers', l: 'See the buyers' },
+  { t: 'Positioning', d: 'No page yet? Write one positioning statement. A quick check scores each part and suggests a rewrite, then the same five AI buyers say where they would stop reading.', to: '/positioning', l: 'See a positioning check' },
 ];
 
 const FAQ = [
@@ -36,7 +36,7 @@ const FAQ = [
   },
   {
     q: 'How is this different from asking a chatbot?',
-    a: 'A chatbot gives you one opinion, once. Foil asks five separate buyers who each check their own needs, on the same saved text, about 20 times. It looks up every quote on your page and counts the answers. Then you rewrite a sentence, and the same buyers read both versions.',
+    a: 'A chatbot gives you one opinion, once. Foil asks five separate buyers who each check their own needs, on the same saved text, about 20 times. It looks up every quote on your page and counts the answers. Then you rewrite a sentence, and the same buyers read both versions. You can also test a paragraph that says nothing, to check that the buyers are not fooled by empty words.',
   },
   {
     q: 'What is a run?',

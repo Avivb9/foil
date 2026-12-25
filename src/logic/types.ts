@@ -101,4 +101,6 @@ export interface Report {
   createdBy: string;
   slug: string;
   snapshot: RunSnapshot;
+  /** What the AI buyers said about these exact words, if they were asked. */
+  reads?: StatementRead[];
 }

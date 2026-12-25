@@ -31,7 +31,7 @@ const SharedReport = lazy(() => import('./pages/SharedReport'));
 const SparWorkspace = lazy(() => import('./pages/SparWorkspace'));
 const SparsList = lazy(() => import('./pages/SparsList'));
 
-const PUBLIC = [/^\/about/, /^\/help/, /^\/changelog/, /^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share\//, /^\/signin/, /^\/auth\//, /^\/billing\//, /^\/terms/, /^\/privacy/, /^\/label/, /^\/lab/];
+const PUBLIC = [/^\/about/, /^\/help/, /^\/changelog/, /^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share(\/|$)/, /^\/signin/, /^\/auth\//, /^\/billing\//, /^\/terms/, /^\/privacy/, /^\/label/, /^\/lab/];
 
 /** Old addresses keep working after the rename. */
 function Moved({ to }: { to: string }) {
@@ -105,6 +105,7 @@ export default function App() {
           <Route path="settings/:tab" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Route>
+        <Route path="share" element={<Screen><SharedReport /></Screen>} />
         <Route path="share/:slug" element={<Screen><SharedReport /></Screen>} />
         <Route path="signin" element={<SignIn />} />
         <Route path="auth/callback" element={<AuthCallback />} />

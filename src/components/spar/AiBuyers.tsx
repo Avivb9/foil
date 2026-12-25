@@ -6,12 +6,12 @@ import { gaps } from '../../../api/_lib/edit';
 import { ROLE } from '../../data/committee';
 import { RUNS_PER_MONTH } from '../../data/pricing';
 import { ApiError, api, usageThisMonth, useCloud } from '../../lib/cloud';
-import { CALL, callIt, isEarly, kOfN } from '../../logic/pageTest';
+import { isEarly, kOfN } from '../../logic/pageTest';
 import { readStatementResult } from '../../logic/statement';
 import type { Spar, StatementRead } from '../../logic/types';
 import { useApp } from '../../store/app';
 import { ACTION, ACTION_QUIET, LINK } from '../result/actions';
-import { RedCard, RunMarks } from '../result/PageResult';
+import { Answers } from './Answers';
 import { cx } from '../ui';
 
 const FIRST = 3;
@@ -110,38 +110,7 @@ export function AiBuyers({ spar, statement }: { spar: Spar; statement: string })
       </div>
 
       {n > 0 && (
-        <ul className={cx('divide-y divide-ember-100 border-t border-ember-200 px-5 sm:px-6', r.dated && 'opacity-80')}>
-          {r.buyers.map((b) => (
-            <li key={b.id} className="grid gap-3 py-5 xl:grid-cols-[minmax(0,220px)_1fr] xl:gap-8">
-              <div>
-                <h3 className="text-[18px] font-bold leading-tight text-sand-900">{ROLE[b.id] ?? b.id}</h3>
-                {b.versions.some((v) => v > 1) && <p className="mt-1 text-[14px] text-sand-600">Your version {b.versions.join(' and ')} of this buyer</p>}
-                {b.stops.k ? (
-                  <>
-                    <p className="mt-1.5 flex items-center gap-2 text-[16px] font-semibold text-red-600"><RedCard /> Stops in {kOfN(b.stops)}</p>
-                    <div className="mt-2.5"><RunMarks tally={b.stops} /></div>
-                  </>
-                ) : (
-                  <p className="mt-1 text-[15px] text-sand-700">Reads on</p>
-                )}
-              </div>
-              <div className="max-w-[62ch] text-[16px] leading-relaxed text-sand-900">
-                <p>“{b.answer.says}”</p>
-                {b.stops.k > 0 && (b.answer.quote ? (
-                  <p className="mt-2 text-[15px] text-sand-700">The words that did it: <q className="bg-canary-100 box-decoration-clone px-1 py-0.5 text-sand-900">{b.answer.quote}</q></p>
-                ) : (
-                  <p className="mt-2 text-[15px] text-sand-700">It is about something the statement does not say.</p>
-                ))}
-                {b.answer.fix && <p className="mt-2 text-[15px]"><span className="font-semibold">What would help:</span> {b.answer.fix}</p>}
-                {b.was && b.was.n > 0 && (
-                  <p className="mt-2 text-[14px] text-sand-600">
-                    {r.versus === 'buyers' ? 'Before you changed your buyers' : 'On the earlier wording'}: stopped in {kOfN(b.was)}. Now {kOfN(b.stops)}. {CALL[callIt(b.was, b.stops)]}.
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className={cx('border-t border-ember-200', r.dated && 'opacity-80')}><Answers result={r} /></div>
       )}
 
       {n > 0 && !r.dated && !busy && (

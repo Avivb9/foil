@@ -10,13 +10,17 @@ export type Effective = 'met' | 'not_met' | 'unclear';
 export interface RunReq {
   id: string;
   effective: Effective;
+  /** What the buyer said before code looked the quote up. */
+  status?: Effective;
   quote: string | null;
   url: string | null;
+  note?: string;
   citation?: { status: string };
 }
 export interface RunAgent {
   role: string;
   model?: string;
+  promptVersion?: string;
   citationStats?: { checked: number; verified: number };
   vendors: { vendor: string; fitScore: number; topConcern?: string; requirements: RunReq[] }[];
 }
@@ -297,8 +301,8 @@ export interface EditTest {
   buyers: BuyerResult[];
 }
 
-/** The edits made on one published copy, newest first. An edit for a need that is gone from the brief is left out. */
-export function editTests(copies: SavedCopy[], runs: Run[], base: SavedCopy, deal: DraftDeal): EditTest[] {
+/** The edits made on one published copy, newest first, or its filler checks. An edit for a need that is gone from the brief is left out. */
+export function editTests(copies: SavedCopy[], runs: Run[], base: SavedCopy, deal: DraftDeal, filler = false): EditTest[] {
   const vendor = deal.vendors[0]?.name ?? '';
   const published = runsOf(runs, base.id, deal);
   const asked = askedIn(deal);
@@ -306,7 +310,7 @@ export function editTests(copies: SavedCopy[], runs: Run[], base: SavedCopy, dea
     .flatMap((c) => {
       const edit = editOf(c);
       const need = asked.find((r) => r.id === edit?.need && r.owner === edit.owner);
-      if (!edit || !need || edit.of !== base.id) return [];
+      if (!edit || !need || edit.of !== base.id || !!edit.filler !== filler) return [];
       const buyers = buyersFor(runsOf(runs, c.id, deal), vendor, asked, published);
       const own = buyers.find((b) => b.id === edit.owner)?.needs ?? [];
       const target = own.find((x) => x.id === edit.need);

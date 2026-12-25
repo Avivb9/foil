@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Copy, FileEdit, FlaskConical } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Field, Segmented, cx } from '../components/ui';
 import { EMPTY_FIELDS, EXAMPLES } from '../data/examples';
 import type { PressureMode } from '../logic/types';
@@ -17,7 +17,9 @@ export default function NewSpar() {
   const createSpar = useApp((s) => s.createSpar);
   const spars = useApp((s) => s.spars);
   const defaultMode = useApp((s) => s.defaultMode);
-  const [company, setCompany] = useState('');
+  // A page test can send its product here, so the name is filled in.
+  const [params] = useSearchParams();
+  const [company, setCompany] = useState((params.get('company') ?? '').slice(0, 40));
   const [product, setProduct] = useState('');
   const [segment, setSegment] = useState(SEGMENTS[0]);
   const [start, setStart] = useState<Start>('blank');
@@ -41,7 +43,7 @@ export default function NewSpar() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-20 pt-8 sm:px-8">
       <h1 className="font-display text-[36px] font-extrabold text-ember-900 leading-tight">New positioning check</h1>
-      <p className="mt-1 text-sm text-sand-600">Name what you are positioning. Next you write the statement and five buyers react to it.</p>
+      <p className="mt-1 text-sm text-sand-600">Name what you are positioning. Next you write one statement in five parts. A quick check scores it, then your five AI buyers say where they would stop.</p>
 
       <form onSubmit={submit} className="card mt-6 space-y-6 p-6" noValidate>
         <div className="grid gap-5 sm:grid-cols-2">
@@ -68,7 +70,7 @@ export default function NewSpar() {
               ))}
             </select>
           </Field>
-          <Field label="How tough" hint="How hard the buyers push back. Tough is the usual setting.">
+          <Field label="How tough" hint="How strict the quick check is. Tough is the usual setting.">
             <div>
               <Segmented
                 layoutId="ns-mode"

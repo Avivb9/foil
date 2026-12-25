@@ -50,7 +50,7 @@ export const STATUS_TONE: Record<SparStatus, BadgeTone> = {
 const MODES: { value: PressureMode; label: string; title: string }[] = [
   { value: 'friendly', label: 'Friendly', title: 'Lenient scoring, softer tone. For early drafts.' },
   { value: 'tough', label: 'Tough', title: 'The usual setting.' },
-  { value: 'brutal', label: 'Brutal', title: 'Stricter scoring, harsher buyers. For launch week.' },
+  { value: 'brutal', label: 'Brutal', title: 'Stricter scoring. For launch week.' },
 ];
 
 type Tab = 'panel' | 'ai' | 'scorecard' | 'rewrite' | 'history';
@@ -140,7 +140,7 @@ function Workspace({ spar }: { spar: Spar }) {
     toast({
       tone: 'info',
       title: `Loaded “${ex.label}” (${ex.quality.toLowerCase()})`,
-      body: silent ? 'Press Run the check to see how the buyers react.' : ex.description,
+      body: silent ? 'Press Run the check to score it.' : ex.description,
       action: { label: 'Undo', onClick: () => updateSpar(spar.id, before) },
     });
   }
@@ -162,7 +162,7 @@ function Workspace({ spar }: { spar: Spar }) {
       const errs: Partial<Record<ComponentKey, string>> = {};
       COMPONENT_KEYS.filter((k) => !draft[k].trim())
         .slice(0, 2 - filled.length + 1)
-        .forEach((k) => (errs[k] = 'The buyers need at least two parts to react to'));
+        .forEach((k) => (errs[k] = 'Fill in at least two parts, so there is something to check'));
       setErrors(errs);
       ok = false;
     }
@@ -371,7 +371,7 @@ function Workspace({ spar }: { spar: Spar }) {
                   }
                 },
               },
-              { label: 'Choose buyers', icon: <Users className="h-4 w-4" />, onSelect: () => nav('/buyers') },
+              { label: 'Choose readers', icon: <Users className="h-4 w-4" />, onSelect: () => nav('/buyers') },
               { divider: true, label: '' },
               { label: 'Delete check', icon: <Trash2 className="h-4 w-4" />, danger: true, onSelect: () => setDeleteOpen(true) },
             ]}
@@ -393,9 +393,9 @@ function Workspace({ spar }: { spar: Spar }) {
             <FieldsEditor fields={draft} onChange={setField} score={live} errors={errors} disabled={busy} />
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-sand-200/80 pt-5">
               <p className="text-[13px] text-sand-500">
-                {enabled.length} buyer{enabled.length === 1 ? '' : 's'} · {MODES.find((m) => m.value === spar.mode)!.label} ·{' '}
+                {enabled.length} reader{enabled.length === 1 ? '' : 's'} · {MODES.find((m) => m.value === spar.mode)!.label} ·{' '}
                 <Link to="/buyers" className="font-medium text-sand-700 underline-offset-2 hover:underline">
-                  change buyers
+                  change readers
                 </Link>
               </p>
               <div className="flex items-center gap-2">
@@ -587,7 +587,7 @@ function Workspace({ spar }: { spar: Spar }) {
                     <ScoreRing score={live.overall} size={96} label={false} />
                     <div>
                       <p className="text-sm font-semibold">Live estimate</p>
-                      <p className="text-xs text-sand-500">Updates as you type. Run the check to hear the buyers and save a score.</p>
+                      <p className="text-xs text-sand-500">Updates as you type. Run the check to see what to fix and save a score.</p>
                     </div>
                   </div>
                 </motion.div>
@@ -595,7 +595,7 @@ function Workspace({ spar }: { spar: Spar }) {
             </AnimatePresence>
           </div>
 
-          {versionScores.length > 0 && (
+          {versionScores.length > 1 && (
             <button onClick={() => { setTab('history'); resultsRef.current?.scrollIntoView({ behavior: 'smooth' }); }} className="card flex w-full items-center gap-4 p-4 text-left transition hover:border-sand-300">
               <div className="flex-1">
                 <p className="label">Version trend</p>

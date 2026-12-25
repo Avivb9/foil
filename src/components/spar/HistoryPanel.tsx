@@ -41,7 +41,7 @@ export function HistoryPanel({ spar, weights, onRestore, onSave }: { spar: Spar;
     <div className="space-y-4">
       <div className="card flex flex-wrap items-center gap-6 p-5">
         <div>
-          <p className="label">Score trend</p>
+          <p className="label">{values.length > 1 ? 'Score trend' : 'First version'}</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">
             {first} → {last}{' '}
             <span className={cx('text-base', last - first >= 0 ? 'text-emerald-600' : 'text-red-600')}>

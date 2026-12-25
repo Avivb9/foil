@@ -29,6 +29,13 @@ const tally = (reads: StatementRead[], role: string): Tally => {
   return { k: mine.filter((a) => a.stops).length, n: mine.length };
 };
 
+/** The reads that belong with a report on these exact words, from one set of buyers. */
+export function readsFor(all: StatementRead[], statement: string): StatementRead[] | undefined {
+  const mine = all.filter((r) => r.statement === statement);
+  const last = mine.at(-1);
+  return last && mine.filter((r) => r.buyers === last.buyers);
+}
+
 /** The answers for the wording and the buyers as they are now, next to the latest different ones. */
 export function readStatementResult(all: StatementRead[], now: { statement: string; buyers: string }): StatementResult {
   const current = all.filter((r) => same(r, now));

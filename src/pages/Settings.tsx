@@ -318,7 +318,7 @@ function ScoringTab() {
         </div>
       </Section>
 
-      <Section title="How tough the buyers are" description="Used for new positioning checks. You can change it in each one.">
+      <Section title="How strict the quick check is" description="Used for new positioning checks. You can change it in each one.">
         <Segmented<PressureMode>
           layoutId="def-mode"
           value={defaultMode}

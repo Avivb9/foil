@@ -80,7 +80,7 @@ export default function SparsList() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Positioning</h1>
-          <p className="mt-1 text-sm text-sand-600">Check a positioning statement before you publish it. Five buyers say what stops them and which part to fix. They follow written rules, not AI, so the same words always get the same answer.</p>
+          <p className="mt-1 text-sm text-sand-600">Check a positioning statement before you publish it. The quick check follows written rules, so the same words always get the same score. Then the five AI buyers from your page tests say where they would stop reading.</p>
         </div>
         <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => nav('/positioning/new')}>
           New check
@@ -256,7 +256,7 @@ export default function SparsList() {
           <EmptyState
             icon={<Search className="h-5 w-5" />}
             title={rows.length ? 'No checks match these filters' : 'No positioning checks yet'}
-            body={rows.length ? 'Try a different search or clear the filters.' : 'Write your statement in five parts and see how five buyers react to it.'}
+            body={rows.length ? 'Try a different search or clear the filters.' : 'Write your statement in five parts. Foil scores it and shows which part to fix, then your five AI buyers react to it.'}
             action={
               rows.length ? (
                 <Button

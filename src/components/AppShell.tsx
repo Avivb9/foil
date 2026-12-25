@@ -123,7 +123,7 @@ export function AppShell() {
 
 function NavContents({ onPick }: { onPick?: () => void }) {
   const checks = useApp((s) => s.spars.length);
-  const reports = useApp((s) => s.reports.length);
+  const reports = useApp((s) => s.reports.length + s.pageReports.length);
   const openIntro = useUI((s) => s.openIntro);
   const loc = useLocation();
   const counts: Record<string, number> = { '/positioning': checks, '/reports': reports };

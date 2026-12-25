@@ -13,7 +13,7 @@ export const GUIDE: GuideStep[] = [
   { id: 'slip', title: 'Compare the example', hint: 'See who said no to a real pricing page, then what two new paragraphs changed.', to: '/deals/berlin' },
   { id: 'page', title: 'Start your own page test', hint: 'Paste your page address. Foil drafts the buyer and what they need.', to: '/deals/new' },
   { id: 'evidence', title: 'See how the AI is checked', hint: 'Every quote is looked up on the page before it counts.', to: '/deals/berlin?tab=evidence' },
-  { id: 'check', title: 'Run a positioning check', hint: 'Five buyers react to one positioning statement.', to: '/positioning/new' },
+  { id: 'check', title: 'Run a positioning check', hint: 'See where buyers would stop reading one statement about your product.', to: '/positioning/new' },
 ];
 
 export interface Signup {

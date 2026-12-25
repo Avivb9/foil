@@ -1,4 +1,7 @@
+import { ROLE } from '../data/committee';
 import { LENSES } from '../data/personas';
+import { kOfN } from './pageTest';
+import { readStatementResult } from './statement';
 import { composeStatement } from './compose';
 import { SEVERITY_LABEL } from './objections';
 import type { RewriteResult } from './rewrite';
@@ -18,7 +21,7 @@ export function reportToMarkdown(
   const lines: string[] = [];
   lines.push(`# ${report.title}`);
   lines.push('');
-  lines.push(`*${s.company} · ${s.mode} buyers · ${formatDate(s.at)} · prepared by ${report.createdBy} in Foil*`);
+  lines.push(`*${s.company} · ${s.mode} readers · ${formatDate(s.at)} · prepared by ${report.createdBy} in Foil*`);
   lines.push('');
   lines.push(`## Score: ${result.overall}/100 (${scoreBand(result.overall).label})`);
   lines.push('');
@@ -34,7 +37,13 @@ export function reportToMarkdown(
   lines.push('');
   lines.push(`> ${composeStatement(s.company, s.fields)}`);
   lines.push('');
-  lines.push('## What the buyers said');
+  if (report.reads?.length) {
+    const ai = readStatementResult(report.reads, report.reads[0]);
+    lines.push('## What the AI buyers said', '');
+    for (const b of ai.buyers) lines.push(`- **${ROLE[b.id] ?? b.id}:** ${b.stops.k ? `stops reading in ${kOfN(b.stops)}` : 'reads on'}. “${b.answer.says}”${b.stops.k && b.answer.fix ? ` What would help: ${b.answer.fix}` : ''}`);
+    lines.push('');
+  }
+  lines.push('## What the quick check found');
   lines.push('');
   for (const o of objections) {
     const p = personas.find((x) => x.id === o.personaId);

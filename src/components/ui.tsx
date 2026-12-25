@@ -419,7 +419,20 @@ export function Tabs<T extends string>({
   layoutId: string;
 }) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-sand-200 [scrollbar-width:none]">
+    <div
+      role="tablist"
+      className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-sand-200 [scrollbar-width:none]"
+      onKeyDown={(e) => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        const open = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]:not(:disabled)')];
+        const at = open.indexOf(e.target as HTMLButtonElement);
+        if (!step || at < 0) return;
+        e.preventDefault();
+        const next = open[(at + step + open.length) % open.length];
+        next.focus();
+        next.click();
+      }}
+    >
       {tabs.map((t) => {
         const active = t.value === value;
         return (
@@ -427,6 +440,7 @@ export function Tabs<T extends string>({
             key={t.value}
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             disabled={t.disabled}
             onClick={() => onChange(t.value)}
             className={cx(

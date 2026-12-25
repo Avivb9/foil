@@ -1,30 +1,27 @@
-import { AlertTriangle, Loader2, Pencil, RefreshCw, Square } from 'lucide-react';
+import { AlertTriangle, Link2, Loader2, Pencil, RefreshCw, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { RoleKey } from '../../api/_lib/agent';
 import { SEATS, STANDARD, type Panel } from '../../api/_lib/buyers';
 import { BriefReview } from '../components/deals/BriefReview';
 import { ACTION, ACTION_QUIET, LINK } from '../components/result/actions';
 import { BeforeAfter, CallTag } from '../components/result/BeforeAfter';
 import { EditPanel } from '../components/result/EditPanel';
+import { Evidence } from '../components/result/Evidence';
+import { Method, readable, rowsOf, type PageRow } from '../components/result/Method';
+import { TheDeal } from '../components/result/TheDeal';
 import { PageResult } from '../components/result/PageResult';
-import { Button, cx } from '../components/ui';
+import { Button, Tabs, cx } from '../components/ui';
 import { ROLE, theBuyer } from '../data/committee';
 import { RUNS_PER_MONTH } from '../data/pricing';
 import { api, supabase, usageThisMonth, useCloud } from '../lib/cloud';
 import { briefOf, useRuns } from '../lib/useRuns';
 import { relativeTime } from '../logic/format';
-import { EDIT_RUNS, FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, earlierRuns, editTests, inTurns, isEarly, kOfN, likelyRange, method, publishedOnly, resultOn, share, summarise, versionsIn, type Run, type SavedCopy } from '../logic/pageTest';
+import { editForReport } from '../logic/pageReport';
+import { EDIT_RUNS, FULL_RUNS, QUICK_RUNS, askedIn, blockingEvidence, buyersFor, earlierRuns, editTests, inTurns, isEarly, kOfN, method, publishedOnly, resultOn, runsOf, summarise, versionsIn, type Run, type SavedCopy } from '../logic/pageTest';
 import { pagesChanged } from '../logic/brief';
 import { useApp } from '../store/app';
 import { useDeals, type DraftDeal, type EditDraft } from '../store/deals';
-
-interface PageRow {
-  vendor: string;
-  url: string;
-  chars: number;
-  error: string | null;
-}
 
 const WHY: Record<string, string> = {
   majority: 'a majority backed one vendor',
@@ -39,10 +36,9 @@ const seat = (p: Panel | undefined, r: RoleKey) => {
   const { who, cares, no } = b ?? STANDARD[r];
   return [who, cares, no, (b?.always ?? []).map((n) => n.text)];
 };
+const TABS = ['result', 'evidence', 'deal'] as const;
+type Tab = (typeof TABS)[number];
 const pctOf = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
-/** Under this, a page has too little text to judge. The server uses the same number. */
-const readable = (p: PageRow) => !p.error && p.chars >= 200;
-const rowsOf = (s: SavedCopy): PageRow[] => s.vendors.flatMap((v) => v.pages.map((p) => ({ vendor: v.name, url: p.url, chars: p.chars, error: p.error ?? null })));
 /** Older copies hold short technical notes instead of a sentence. Those stay hidden. */
 const reason = (p: PageRow) => (p.error?.endsWith('.') ? p.error : '');
 const minutes = (n: number) => {
@@ -57,6 +53,9 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   const { ready, session, account } = useCloud();
   const reviewDraft = useDeals((s) => s.reviewDraft);
   const noteEdit = useDeals((s) => s.noteEdit);
+  const createPageReport = useApp((s) => s.createPageReport);
+  const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
   const [data, setData] = useState<{ snapshots: SavedCopy[]; runs: Run[] } | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [reading, setReading] = useState(false);
@@ -95,9 +94,9 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   const { runs, asked, previous, versus, dated } = useMemo(() => resultOn(data?.runs ?? [], copies, deal), [data, copies, deal]);
   const prevRuns = useMemo(() => (data ? earlierRuns(data.runs, copies, deal) : []), [data, copies, deal]);
   const edits = useMemo(() => (data && snapshot ? editTests(data.snapshots, data.runs, snapshot, deal) : []), [data, snapshot, deal]);
+  const fillers = useMemo(() => (data && snapshot ? editTests(data.snapshots, data.runs, snapshot, deal, true) : []), [data, snapshot, deal]);
   const edited = edits.find((e) => e.id === shown) ?? edits.find((e) => e.after.n > 0) ?? null;
   const sum = useMemo(() => summarise(runs), [runs]);
-  const how = useMemo(() => method(runs), [runs]);
   const mine = deal.vendors[0]?.name;
   const buyers = useMemo(() => (mine ? buyersFor(runs, mine, asked, previous) : []), [runs, previous, mine, asked]);
   // The list of tests shows the latest answer, so keep it with the test.
@@ -191,8 +190,52 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
 
   if (!ready) return null;
 
+  /** Asks the same buyers about a copy with a paragraph that says nothing. */
+  const checkBuyers = async (needId: string): Promise<string | null> => {
+    if (!snapshot) return 'Read the pages first.';
+    setErr(null);
+    setNote(null);
+    try {
+      const { snapshotId } = await api<{ snapshotId: string }>('/api/runs/edit', { dealId: deal.id, snapshotId: snapshot.id, edit: { need: needId, filler: true }, brief: briefOf(deal) });
+      void go(deal, Array<string>(EDIT_RUNS).fill(snapshotId), 'filler-title');
+      return null;
+    } catch (x) {
+      return x instanceof Error ? x.message : 'Foil could not start this check. Try again in a minute.';
+    }
+  };
+
+  /** Keeps this result as it is now, and opens the share window on it. */
+  const makeReport = () => {
+    if (!mine || !snapshot) return;
+    const filler = fillers.find((f) => f.after.n > 0);
+    const r = createPageReport(deal.id, deal.name, {
+      vendor: mine,
+      n: sum.n,
+      vendors: chosen,
+      none: sum.none,
+      noneWhy,
+      buyers,
+      kinds,
+      versus: versus ?? undefined,
+      versions,
+      readAt: snapshot.createdAt,
+      pages: rowsOf(snapshot).map(({ vendor, url }) => ({ vendor, url })),
+      brief: { buyer: deal.buyer, need: deal.need, budget: deal.budget, statusQuo: deal.statusQuo },
+      edit: editForReport(edited),
+      filler: filler && { before: filler.before, after: filler.after, call: filler.call },
+      ...method(runs),
+    });
+    nav(`/reports/${r.id}?share=1`);
+  };
+
   const top = buyers[0]?.blocked.k ? buyers[0] : null;
   const need = top?.needs[0];
+  const names = deal.vendors.filter((v) => v.name).map((v) => v.name);
+  const chosen = names.map((name) => ({ name, chosen: sum.wins.get(name) ?? 0 }));
+  const noneWhy = sum.topWhy === 'no_eligible_vendor' && deal.vendors.length === 1 ? 'a buyer blocked your page' : sum.topWhy ? (WHY[sum.topWhy] ?? sum.topWhy) : undefined;
+  const stopping = buyers.filter((b) => b.blocked.n && b.blocked.k / b.blocked.n >= 0.5);
+  const tab = TABS.find((t) => t === params.get('tab')) ?? 'result';
+  const setTab = (t: Tab) => setParams(t === 'result' ? {} : { tab: t }, { replace: true });
   const unread = snapshot && !stale ? rowsOf(snapshot).filter((p) => !readable(p)) : [];
   const toFull = Math.max(0, FULL_RUNS - sum.n);
   const changedNames = changed.map((r) => ROLE[r]).join(', ').replace(/, ([^,]*)$/, ' and $1');
@@ -207,9 +250,12 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <h1 className="min-w-0 break-words font-display text-[36px] font-extrabold leading-tight text-ember-900">{deal.name}</h1>
         {!(reviewing && canRun) && (
-          <Link to={`/deals/${deal.id}/edit`} className="press inline-flex h-10 items-center gap-2 rounded-[3px] border border-ember-700 bg-white px-4 text-[14px] font-semibold text-ember-700 hover:bg-ember-50">
-            <Pencil className="h-4 w-4" /> Edit brief
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/deals/${deal.id}/edit`} className="press inline-flex h-10 items-center gap-2 rounded-[3px] border border-ember-700 bg-white px-4 text-[14px] font-semibold text-ember-700 hover:bg-ember-50">
+              <Pencil className="h-4 w-4" /> Edit the deal
+            </Link>
+            {canRun && sum.n > 0 && !dated && !busy && <Button icon={<Link2 className="h-4 w-4" />} onClick={makeReport}>Share</Button>}
+          </div>
         )}
       </div>
       {!(reviewing && canRun) && <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{deal.need || deal.buyer}</p>}
@@ -322,14 +368,39 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
             </section>
           )}
 
-          {sum.n > 0 && mine && (
-            <div className="mt-8">
+          {sum.n > 0 && mine && !reviewing && (
+            <div className="mt-6">
+              <Tabs<Tab>
+                value={tab}
+                onChange={setTab}
+                layoutId="live-tabs"
+                tabs={[
+                  { value: 'result', label: 'Result' },
+                  { value: 'evidence', label: 'Evidence' },
+                  { value: 'deal', label: 'The deal' },
+                ]}
+              />
+            </div>
+          )}
+
+          {sum.n > 0 && mine && tab === 'evidence' && snapshot && (
+            <div className="mt-6">
+              <Evidence runs={runs} readAt={snapshot.createdAt} asked={asked} vendors={names} edits={[...edits, ...fillers].filter((e) => e.after.n > 0)} runsOn={(id) => runsOf(data?.runs ?? [], id, deal)} first={top?.id ?? SEATS[0]} />
+            </div>
+          )}
+
+          {sum.n > 0 && tab === 'deal' && (
+            <div className="mt-6"><TheDeal deal={deal} asked={askedIn(deal)} /></div>
+          )}
+
+          {sum.n > 0 && mine && tab === 'result' && (
+            <div className="mt-6">
               <PageResult
                 vendor={mine}
                 n={sum.n}
-                vendors={deal.vendors.filter((v) => v.name).map((v) => ({ name: v.name, chosen: sum.wins.get(v.name) ?? 0 }))}
+                vendors={chosen}
                 none={sum.none}
-                noneWhy={sum.topWhy === 'no_eligible_vendor' && deal.vendors.length === 1 ? 'a buyer blocked your page' : sum.topWhy ? (WHY[sum.topWhy] ?? sum.topWhy) : undefined}
+                noneWhy={noneWhy}
                 buyers={buyers}
                 kinds={kinds}
                 early={isEarly(sum.n)}
@@ -342,35 +413,19 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                   </>
                 )}
                 meta={snapshot ? `Pages read ${relativeTime(snapshot.createdAt)}` : undefined}
+                evidence={(b, x) => <Link to={`?tab=evidence&buyer=${b}&need=${x.id}`} className={LINK}>{x.blocked.n === 1 ? 'See the full answer' : `See all ${x.blocked.n} answers`}<span className="sr-only"> on “{x.text}”</span></Link>}
                 how={
-                  <>
-                    <ul className="list-disc space-y-2 pl-5">
-                      {top && (
-                        <li>
-                          {ROLE[top.id] ?? top.id} blocked in {kOfN(top.blocked)} runs, which is {share(top.blocked)}%. With this many runs, the true share is likely between {likelyRange(top.blocked).lo}% and {likelyRange(top.blocked).hi}%. More runs narrow that range.
-                        </li>
-                      )}
-                      {how.checked > 0 && <li>Foil looked up {how.checked} quotes on the saved pages and found {how.verified}. A “yes” without a real quote counts as unclear.</li>}
-                      <li>
-                        {Object.keys(versions).length ? `Buyers you changed: ${SEATS.filter((r) => versions[r]).map((r) => `${ROLE[r]}, version ${versionsIn(runs, r).join(' and ')}`).join('; ')}. The others are as Foil ships them.` : 'All five buyers are as Foil ships them.'} <Link to={`/buyers?from=${deal.id}`} className={LINK}>See your buyers</Link>
-                      </li>
-                      <li>Code works out the final decision from the buyers’ answers. The AI does not decide it.</li>
-                      {how.models.length > 0 && <li>AI model: {how.models.join(', ')}.</li>}
-                    </ul>
-                    {snapshot && (
-                      <>
-                        <h3 className="mt-5 text-[16px] font-bold text-sand-900">Pages the buyers read</h3>
-                        <ul className="mt-1 divide-y divide-ember-100">
-                          {rowsOf(snapshot).map((p) => (
-                            <li key={`${p.vendor}-${p.url}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
-                              <span><b className="font-semibold">{p.vendor}</b> <span className="break-all text-sand-600">{p.url}</span></span>
-                              <span className={readable(p) ? 'text-sand-600' : 'font-semibold text-red-600'}>{readable(p) ? `${p.chars.toLocaleString()} characters` : 'Could not be read'}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </>
+                  <Method
+                    deal={deal}
+                    runs={runs}
+                    copy={snapshot}
+                    top={top && need ? { buyer: top, need } : null}
+                    filler={fillers[0] ?? null}
+                    disabled={blocked || dated}
+                    onFiller={checkBuyers}
+                    onMore={(t, more) => void go(deal, inTurns({ id: snapshot!.id, n: more.before }, { id: t.id, n: more.after }), 'filler-title')}
+                    everything={{ runs: data?.runs ?? [], copies: data?.snapshots ?? [] }}
+                  />
                 }
               >
                 {dated ? (
@@ -446,24 +501,36 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                 )}
               </PageResult>
               {!busy && !dated && (
-                <section aria-labelledby="tougher-title" className="mt-6 border border-ember-200 bg-white p-5 shadow-card sm:px-6">
-                  <h2 id="tougher-title" className="text-[18px] font-bold text-sand-900">{changedAny ? 'Heard a different no from a real buyer?' : `Is your ${ROLE[top?.id ?? 'security_legal'].toLowerCase()} buyer tougher than this?`}</h2>
-                  <p className="mt-1 max-w-[65ch] text-[15.5px] leading-relaxed text-sand-700">
-                    {changedAny ? 'Add it, or change a buyer, and ask again. Every page test uses the same five buyers, so you only do this once.' : 'These buyers are a starting point. Tell Foil who you really sell to and what makes them say no, then ask again.'}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[15px]">
-                    <Link to={`/buyers?edit=${top?.id ?? 'security_legal'}&from=${deal.id}`} className={cx(LINK, 'py-2')}>Change this buyer</Link>
-                    <Link to={`/buyers?objection=1&from=${deal.id}`} className={cx(LINK, 'py-2')}>Add an objection from a lost deal</Link>
-                  </div>
-                </section>
-              )}
-              {!busy && !dated && toFull === 0 && deal.vendors.filter((v) => v.name).length === 1 && (
-                <section className="mt-6 flex flex-wrap items-center justify-between gap-4 border border-ember-200 bg-white p-5 shadow-card sm:px-6">
-                  <div>
-                    <h2 className="text-[18px] font-bold text-sand-900">See how a rival’s page does with the same buyers</h2>
-                    <p className="mt-1 max-w-[62ch] text-[15.5px] text-sand-700">Add a competitor’s page to compare. That changes the test, so the buyers start again and this result is set aside.</p>
-                  </div>
-                  <Link to={`/deals/${deal.id}/edit`} className="press inline-flex min-h-11 items-center border border-ember-700 bg-white px-4 text-[15px] font-semibold text-ember-700 hover:bg-ember-50">Add a competitor</Link>
+                <section aria-labelledby="further-title" className="mt-8">
+                  <h2 id="further-title" className="text-[19px] font-bold text-sand-900">Go further with this result</h2>
+                  <ul className="mt-3 divide-y divide-ember-100 border border-ember-200 bg-white">
+                    {toFull === 0 && (
+                      <Idea title="Show it to your team" action={<button type="button" className={cx(LINK, 'min-h-11')} onClick={makeReport}>Make a report to share</button>}>
+                        A report keeps this result as it is today. Send it as a link that opens without an account, or as a PDF.
+                      </Idea>
+                    )}
+                    {stopping.length > 1 && !isEarly(sum.n) && (
+                      <Idea title={`${stopping.length} buyers block in at least half the runs`} action={<Link to={`/positioning/new?company=${encodeURIComponent(mine)}`} className={cx(LINK, 'py-2')}>Check your positioning</Link>}>
+                        When several buyers say no, the page may not make clear who it is for and why you. Write that down in one statement, and the same five buyers will react to it.
+                      </Idea>
+                    )}
+                    <Idea
+                      title={changedAny ? 'Heard a different no from a real buyer?' : `Is your ${ROLE[top?.id ?? 'security_legal'].toLowerCase()} buyer tougher than this?`}
+                      action={
+                        <>
+                          <Link to={`/buyers?edit=${top?.id ?? 'security_legal'}&from=${deal.id}`} className={cx(LINK, 'py-2')}>Change this buyer</Link>
+                          <Link to={`/buyers?objection=1&from=${deal.id}`} className={cx(LINK, 'py-2')}>Add an objection from a lost deal</Link>
+                        </>
+                      }
+                    >
+                      {changedAny ? 'Add it, or change a buyer, and ask again. Every page test uses the same five buyers, so you only do this once.' : 'These buyers are a starting point. Tell Foil who you really sell to and what makes them say no, then ask again.'}
+                    </Idea>
+                    {toFull === 0 && names.length === 1 && (
+                      <Idea title="See how a rival’s page does with the same buyers" action={<Link to={`/deals/${deal.id}/edit`} className={cx(LINK, 'py-2')}>Add a competitor</Link>}>
+                        Add a competitor’s page to compare. That changes the test, so the buyers start again and this result is set aside.
+                      </Idea>
+                    )}
+                  </ul>
                 </section>
               )}
 
@@ -494,6 +561,19 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Something to try next. Quiet on purpose: the next step on this screen is inside the result. */
+function Idea({ title, children, action }: { title: string; children: ReactNode; action: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 px-5 py-4 sm:px-6">
+      <div className="min-w-0 flex-1 basis-[320px]">
+        <h3 className="text-[16.5px] font-bold text-sand-900">{title}</h3>
+        <p className="mt-0.5 max-w-[65ch] text-[15.5px] leading-relaxed text-sand-700">{children}</p>
+      </div>
+      <div className="flex flex-wrap gap-x-6 text-[15px]">{action}</div>
+    </li>
   );
 }
 

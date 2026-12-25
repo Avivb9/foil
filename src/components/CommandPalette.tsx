@@ -36,6 +36,7 @@ export function CommandPalette() {
   const { paletteOpen, setPalette, openIntro, setShortcuts } = useUI();
   const spars = useApp((s) => s.spars);
   const reports = useApp((s) => s.reports);
+  const pageReports = useApp((s) => s.pageReports);
   const weights = useApp((s) => s.weights);
   const nav = useNavigate();
   const [q, setQ] = useState('');
@@ -94,12 +95,12 @@ export function CommandPalette() {
       const score = scorePositioning(src.company, src.fields, src.mode, weights).overall;
       list.push({ id: `spar-${s.id}`, group: 'Positioning checks', label: s.company, hint: `${score}/100`, icon: <Target className="h-4 w-4" />, keywords: `${s.product} ${s.segment} ${s.owner}`, run: go(`/positioning/${s.id}`) });
     }
-    for (const r of reports.slice(0, 8)) {
+    for (const r of [...pageReports, ...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8)) {
       list.push({ id: `rep-${r.id}`, group: 'Reports', label: r.title, icon: <FileText className="h-4 w-4" />, keywords: r.createdBy, run: go(`/reports/${r.id}`) });
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spars, reports, weights, drafts]);
+  }, [spars, reports, pageReports, weights, drafts]);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();

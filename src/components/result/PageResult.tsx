@@ -49,7 +49,7 @@ function Score({ vendors, none, n }: { vendors: { name: string; chosen: number }
 /** Percentages only help once there are enough runs to divide. */
 const often = (t: Tally) => (isEarly(t.n) ? kOfN(t) : `${kOfN(t)} (${share(t)}%)`);
 
-function NeedRow({ need, kind, wasLabel }: { need: Need; kind?: 'must_have' | 'deal_breaker'; wasLabel?: string }) {
+function NeedRow({ need, kind, wasLabel, more }: { need: Need; kind?: 'must_have' | 'deal_breaker'; wasLabel?: string; more?: ReactNode }) {
   const blocks = need.blocked.k > 0;
   return (
     <div>
@@ -71,6 +71,7 @@ function NeedRow({ need, kind, wasLabel }: { need: Need; kind?: 'must_have' | 'd
           {wasLabel}: blocked in {often(need.was)}. Now {often(need.blocked)}.
         </p>
       )}
+      {more && <p className="mt-1.5 text-[14.5px]">{more}</p>}
     </div>
   );
 }
@@ -93,6 +94,7 @@ export function PageResult({
   noneWhy,
   early,
   aside,
+  evidence,
   how,
   children,
 }: {
@@ -113,6 +115,8 @@ export function PageResult({
   early?: boolean;
   /** One line under the answer, such as how an unpublished edit did. */
   aside?: ReactNode;
+  /** A link from a need to the answers behind it. */
+  evidence?: (buyer: string, need: Need) => ReactNode;
   /** The method, one click away. */
   how?: ReactNode;
   /** The next step. */
@@ -166,7 +170,7 @@ export function PageResult({
             </div>
             <div className="max-w-[65ch] space-y-5">
               {b.needs.filter((x) => x.blocked.k > 0 || x.was).map((x) => (
-                <NeedRow key={x.id} need={x} kind={kinds[x.id]} wasLabel={wasLabel} />
+                <NeedRow key={x.id} need={x} kind={kinds[x.id]} wasLabel={wasLabel} more={evidence?.(b.id, x)} />
               ))}
             </div>
           </li>
@@ -180,7 +184,7 @@ export function PageResult({
             </div>
             <div className="max-w-[65ch] space-y-4">
               {b.needs.map((x) => (
-                <NeedRow key={x.id} need={x} kind={kinds[x.id]} wasLabel={wasLabel} />
+                <NeedRow key={x.id} need={x} kind={kinds[x.id]} wasLabel={wasLabel} more={evidence?.(b.id, x)} />
               ))}
             </div>
           </li>

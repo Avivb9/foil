@@ -13,7 +13,12 @@ export interface PageEdit {
   /** The need this edit is meant to answer, and the buyer who owns it. */
   need: string;
   owner: string;
+  /** A check of the buyers, not of the page: this paragraph names the need and answers nothing. */
+  filler?: true;
 }
+
+/** On topic, and empty. A buyer who reads for proof says no to it as often as before. */
+export const fillerFor = (need: string) => `Buyers often ask us about this: “${need.replace(/[“”[\]]/g, ' ').replace(/[.\s]+$/, '').trim()}”. It is a common question, and we hear it from many teams.`;
 
 export const EDIT_MIN = 20;
 export const EDIT_MAX = 1200;

@@ -80,10 +80,21 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
       ['What does “blocks” mean?', <>The buyer who checks that need could not confirm it on your page. The page either fails the need or leaves it unclear.</>],
       ['What does “no vendor chosen” mean?', <>The buyers did not agree on anyone. This is a common result, and usually means every page left something open.</>],
       ['Can I trust the quotes?', <>Code checks every quote against the page. If the words are not there, the answer counts as unclear.</>],
-      ['Are the buyers in a positioning check AI too?', <>No. They follow written rules, so the same words always get the same answer. Only page tests use AI buyers.</>],
+      ['How do I see every answer?', <>Open the Evidence tab on a page test. It lists what each buyer said in every run, with the quote and whether Foil found it on the page. Under “How we know” you can download all of it as CSV or JSON.</>],
+      ['Are the AI buyers easy to fool?', <>You can check. Under “How we know”, Foil adds a paragraph that names the need and answers nothing. If a buyer stops blocking after that, they react to words, not answers, and you should be careful with that need.</>],
       ['How do I test a change?', <>Under the result, write the new paragraph and choose Test this edit. The buyers read your page with it, five times. Your live page does not change.</>],
       ['What do “Clear change” and “Too close to call” mean?', <>Answers vary from run to run, so a small difference can be luck. “Clear change” means luck alone would rarely do this. “Too close to call” means it could, so do not count on it.</>],
       ['I published the change. Now what?', <>Choose “I published a change” on the test. Foil reads your page again and the buyers judge the new copy. If the words are the same as before, Foil keeps the earlier runs.</>],
+    ],
+  },
+  {
+    group: 'Buyers, positioning and reports',
+    items: [
+      ['Can I change the buyers?', <>Yes. Open <Link to="/buyers" className={A}>Buyers</Link> and say who they are, what they care about and what makes them say no. The same five read every page test and every positioning statement. A result always shows which version of a buyer gave it.</>],
+      ['A prospect said no for a reason Foil did not find', <>Add it as an objection from a lost deal on the Buyers page. That buyer then looks for the answer on every page you test.</>],
+      ['Who reads a positioning statement?', <>Two kinds of readers. The quick check follows written rules, so the same words always get the same score. Then you can ask your five AI buyers, who say in their own words where they would stop. Each time they read it counts as one run.</>],
+      ['How do I share a result?', <>Choose Share on a page test, or open a report. The link opens for anyone, without an account.</>],
+      ['Can I take a shared link back?', <>No. The report travels inside the link, and Foil keeps no copy of it. Send it only to people who may see the result.</>],
     ],
   },
   {
@@ -128,6 +139,11 @@ const CHANGES: { date: string; items: string[] }[] = [
   {
     date: '25 December 2026',
     items: [
+      'Change the five AI buyers, or add an objection from a lost deal. Your next page test uses them, and shows each answer before and after.',
+      'The same AI buyers now read positioning statements.',
+      'Evidence tab: every answer and every quote, for each buyer and each run.',
+      'Reports for page tests, and share links that open for anyone without an account.',
+      'A check for buyers who are fooled by empty words, and all answers as CSV or JSON, under “How we know”.',
       'Test an edit before you publish it. Write a new paragraph, and the same buyers read your page with it and without it.',
       'Before and after: two numbers, and whether the change is clear or could be luck.',
       'Foil can draft the new paragraph. It leaves a gap where your page does not give the fact.',

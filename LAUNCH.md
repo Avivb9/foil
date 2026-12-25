@@ -59,8 +59,8 @@ Everything else works without this step. Until it is done, the app says “Keep 
 
 ## Known limits
 
-- Edit testing and drafted paragraphs were checked with stand-ins, not yet with the real model (step 6).
-
+- Edit testing, drafted paragraphs, changed buyers, positioning answers and the empty-paragraph check were tried with stand-ins, not yet with the real model (step 6).
+- A share link cannot be taken back, because the report is inside it. Very long reports make long links, and some mail apps cut those.
 - Team seats: billed per seat, but shared workspaces are not built yet.
 - The page-test limit per plan is checked in the browser, not on the server. Runs are metered on the server.
 - Trials are 14 days with no card. When a trial ends, the account drops to the free plan.

@@ -82,7 +82,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
         </div>
         <h3 className="mt-4 text-[15px] font-semibold">Rewrite with Foil</h3>
         <p className="mt-1 max-w-md text-sm text-sand-600">
-          Foil rewrites your statement from your own five fields: it strips buzzwords, adds the detail the buyers asked for, and marks anything only you can
+          Foil rewrites your statement from your own five fields: it strips buzzwords, adds the detail the quick check asked for, and marks anything only you can
           supply as a <span className="hl-placeholder">[gap]</span>.
         </p>
         <Button variant="primary" className="mt-5" icon={<Sparkles className="h-4 w-4" />} onClick={start} disabled={!hasContent}>
@@ -215,7 +215,7 @@ export function RewritePanel({ company, fields, mode, weights, autoStart, onAppl
             ) : (
               <>
                 <p className="text-[13px] leading-snug text-sand-600">
-                  Applied. {result.placeholders ? <>Fill the highlighted gaps in your fields, then run the check again to see how the buyers react.</> : <>Run the check again to save the new score.</>}
+                  Applied. {result.placeholders ? <>Fill the highlighted gaps in your fields, then run the check again to see the new score.</> : <>Run the check again to save the new score.</>}
                 </p>
                 <Button variant="primary" icon={<Play className="h-4 w-4" />} onClick={onRerun} loading={busy} className="relative">
                   {!busy && <span className="absolute inset-0 animate-ping rounded-[3px] bg-ember-400/30" />}

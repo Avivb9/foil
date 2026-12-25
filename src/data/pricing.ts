@@ -43,7 +43,7 @@ export const PLANS: Plan[] = [
     unit: 'forever',
     blurb: 'Explore the example and check your positioning.',
     runs: 'Example and positioning checks',
-    features: ['A finished example, fully open', 'Positioning checks with five buyers that follow written rules, not AI', 'Reports you can keep'],
+    features: ['A finished example, fully open', 'Quick positioning checks that follow written rules, not AI', 'Rewrites, versions and a score trend', 'Reports to share as a link or a PDF'],
     cta: 'Start free',
   },
   {
@@ -53,7 +53,7 @@ export const PLANS: Plan[] = [
     unit: 'per month',
     blurb: 'For one marketer testing their own pages.',
     runs: `3 page tests, ${RUNS_PER_MONTH.pmm} runs a month`,
-    features: [`Enough runs to test each page in full ${Math.floor(FULL_TESTS / 3)} times a month`, 'Foil drafts the buyer and their needs from your page', 'Test a rewrite before you publish it', 'Your page and your competitors’ pages', 'Page text saved, so every run reads the same words', 'Every quote checked against the page'],
+    features: [`Enough runs to test each page in full ${Math.floor(FULL_TESTS / 3)} times a month`, 'Foil drafts the buyer and their needs from your page', 'Test a rewrite before you publish it', 'Change the five buyers, and add objections from deals you lost', 'The same AI buyers on your positioning statement', 'Your page and your competitors’ pages', 'Every answer and quote, to read or download', 'Results you can share as a link or a PDF'],
     cta: 'Start 14 days free',
     featured: true,
     trial: true,
@@ -95,7 +95,7 @@ export const BILLING_FAQ = [
     a: `Solo starts with ${TRIAL_DAYS} days free. No card. When it ends you pick a plan or stay on Free, and your work stays where it is.`,
   },
   { q: 'Can I cancel anytime?', a: 'Yes. Monthly plans stop at the end of the month you cancel in. Yearly plans run to the end of the year you paid for.' },
-  { q: 'What is a run?', a: `Five buyers read every page in a test once, rate every need and reach a decision. A clear result usually takes about 20 runs, and drafting a brief counts as one. So ${RUNS_PER_MONTH.pmm} runs cover about ${FULL_TESTS} full tests.` },
+  { q: 'What is a run?', a: `Five buyers read every page in a test once, rate every need and reach a decision. A clear result usually takes about 20 runs, and drafting a brief counts as one. Asking the buyers about a positioning statement also counts as one. So ${RUNS_PER_MONTH.pmm} runs cover about ${FULL_TESTS} full tests.` },
   { q: 'What happens if I run out of runs?', a: 'Runs pause until next month. You are never charged extra.' },
   { q: 'What happens to my pages?', a: 'Foil saves the text of each page, so every run reads the same words. When the buyers read it, the text goes to an AI model provider, today Google Gemini.' },
 ];

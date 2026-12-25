@@ -6,7 +6,11 @@ import { formatDate } from '../logic/format';
 import { generateObjections } from '../logic/objections';
 import { rewritePositioning } from '../logic/rewrite';
 import { COMPONENT_LABELS, scoreBand, scoreSnapshot } from '../logic/scoring';
+import { kOfN } from '../logic/pageTest';
+import { readStatementResult } from '../logic/statement';
 import type { Persona, Report, Weights } from '../logic/types';
+import { ROLE } from '../data/committee';
+import { Answers } from './spar/Answers';
 import { ScoreRing } from './spar/bits';
 import { ComponentBars, ScoreRadar } from './spar/charts';
 import { DiffView, PersonaCard, PreviewLegend, StatementPreview } from './spar/panels';
@@ -32,6 +36,7 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
     serious: objections.filter((o) => o.severity === 'serious').length,
     minor: objections.filter((o) => o.severity === 'minor').length,
   };
+  const ai = report.reads?.length ? readStatementResult(report.reads, report.reads[0]) : null;
   const weakest = (Object.keys(result.components) as (keyof typeof result.components)[]).sort((a, b) => result.components[a].score - result.components[b].score)[0];
 
   return (
@@ -41,7 +46,7 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
           <p className="text-[14px] font-semibold text-ember-200">Positioning report</p>
           <h1 className="mt-2 font-display text-[34px] font-extrabold leading-tight text-white">{report.title}</h1>
           <p className="mt-2 text-sm text-ember-200">
-            {s.company} · {s.mode} buyers · run {formatDate(s.at)} · prepared by {report.createdBy}
+            {s.company} · {s.mode} readers · checked {formatDate(s.at)} · prepared by {report.createdBy}
           </p>
         </div>
         <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-[auto_1fr]">
@@ -80,8 +85,20 @@ export function ReportDocument({ report, personas, weights }: { report: Report; 
         </div>
       </section>
 
+      {ai && (
+        <section className="border border-ember-200 bg-white">
+          <div className="border-b border-ember-200 px-5 py-5 sm:px-6">
+            <h2 className="font-display text-[24px] font-bold text-ember-900">What the AI buyers said</h2>
+            <p className="mt-1 max-w-[70ch] text-[15.5px] text-sand-800">
+              {ai.buyers[0].stops.k ? `${ROLE[ai.buyers[0].id] ?? ai.buyers[0].id} stops reading in ${kOfN(ai.buyers[0].stops)}.` : 'No buyer stops reading.'} Five AI buyers read this statement {ai.reads.length === 1 ? 'once' : `${ai.reads.length} times`}.
+            </p>
+          </div>
+          <Answers result={ai} />
+        </section>
+      )}
+
       <section>
-        <h2 className="mb-3 font-display text-[24px] font-bold text-ember-900">What the buyers said</h2>
+        <h2 className="mb-3 font-display text-[24px] font-bold text-ember-900">What the quick check found</h2>
         <div className="space-y-4">
           {objections.map((o) => {
             const p = panel.find((x) => x.id === o.personaId);

@@ -62,6 +62,9 @@ flowchart LR
 - **Safe page reading.** `api/_lib/snapshot.ts` checks every address and redirect, and refuses private networks. It stops at 12 seconds or 3 MB, and never keeps the text of an error page.
 - **Same words, same copy.** Reading an unchanged page again reuses the earlier copy, so its runs still count. Runs also store the brief they answered, so a run counts only while the brief says the same thing.
 - **Edits are tested on a copy.** `POST /api/runs/edit` swaps one paragraph in a saved copy (`api/_lib/edit.ts`). The two copies differ in that paragraph and nothing else, and they are read in turns, so both see the same model on the same day.
+- **Buyers can be checked too.** The same endpoint can add a paragraph that names a need and answers nothing (`fillerFor` in `api/_lib/edit.ts`). It is kept apart from real edits and shown under “How we know”.
+- **Changed buyers, dated answers.** A run stores the buyers it was asked with. Change one (`api/_lib/buyers.ts`), and older answers are shown as older until the new buyers are asked.
+- **Share links hold the report.** `/share#r=…` carries the whole report, compressed, after the `#`, which browsers never send to a server. Nothing is stored, so a link cannot be taken back. What comes out is checked field by field and shown as text (`src/logic/shareLink.ts`).
 - **Luck is named.** An edit is called a clear change only when Fisher's exact test says so: p < 0.01 below 20 runs a side, p < 0.05 from 20. A test simulates pages where nothing changed and checks that luck is called clear less than 5% of the time.
 - **Tests that outlive the tab.** `POST /api/runs/start` queues a list of runs. The open page works through it, and a database schedule takes over when the page is closed. Off until `supabase/foil_jobs.sql` is applied and `VITE_BACKGROUND_TESTS=on`; until then the page runs the test itself.
 - **Failed runs cost nothing.** A run is refunded if the provider is busy, runs out of time or leaves out a vendor. The app tries once more, then stops and says why.
@@ -69,7 +72,7 @@ flowchart LR
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
 - **Locked-down storage.** Working data lives in an isolated Postgres schema, reachable only through secret-checked `SECURITY DEFINER` functions.
-- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants, edits and background tests.
+- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants, edits, background tests, changed buyers, positioning answers, reports, share links and exports.
 
 ## The app
 
@@ -80,8 +83,9 @@ flowchart LR
 | `/tour` | Product tour. Copy lives in `src/data/intro.ts` |
 | `/start` | Sign-up; reads `?plan=` and shows the chosen trial, then a short welcome and a four-step Get started list |
 | `/deals`, `/deals/berlin` | Page tests, and the example (result, added text, evidence, brief). All numbers come from `src/data/lab.json` |
-| `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Paste an address (or `?write=1` to write the brief by hand), check the drafted brief, take a quick read of 3 runs, test an edit without publishing it, run the full test of 20, edit the brief |
-| `/positioning`, `/buyers`, `/reports` | Positioning checks, the buyers who read them, and reports. `/spars` and `/personas` redirect here |
+| `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Paste an address (or `?write=1` to write the brief by hand), check the drafted brief, take a quick read of 3 runs, test an edit without publishing it, run the full test of 20, edit the brief. `?tab=evidence` lists every answer, `?tab=deal` shows what the buyers were told |
+| `/positioning`, `/buyers`, `/reports` | Positioning checks, the five AI buyers used everywhere, and reports. `/spars` and `/personas` redirect here |
+| `/share#r=…` | A report anyone can open. The report is inside the link |
 | `/help`, `/about`, `/changelog` | Help, who makes Foil, what changed (`src/pages/Info.tsx`) |
 | `/lab` | The public experiment write-up |
 
