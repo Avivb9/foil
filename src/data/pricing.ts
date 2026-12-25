@@ -47,7 +47,7 @@ export const PLANS: Plan[] = [
     unit: 'per month',
     blurb: 'For one marketer testing their own pages.',
     runs: '3 page tests, 200 runs a month',
-    features: ['Your page and your competitors’ pages', 'Page text saved, so every run reads the same words', 'Every quote checked against the page'],
+    features: ['Foil drafts the buyer and their needs from your page', 'Your page and your competitors’ pages', 'Page text saved, so every run reads the same words', 'Every quote checked against the page'],
     cta: 'Start 14 days free',
     featured: true,
     trial: true,

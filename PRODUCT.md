@@ -20,7 +20,7 @@ Deal-level, measured answers instead of "AI visibility" mention counts. Syntheti
 
 ## Operating Context
 
-- Primary flow (v2, leads): brief → read the pages → ask the five buyers → result (who blocks, on what need, the quote) → publish a change → read the pages again and compare. Testing an unpublished draft is planned, not built.
+- Primary flow (v2, leads): page address → drafted brief the user checks → quick read (3 runs, labelled as early) → full test (20 runs) → result (who blocks, on what need, the quote, what to change first) → publish a change → read the pages again and compare. Testing an unpublished draft is planned, not built.
 - Secondary feature (v1, kept): positioning check, where AI buyers challenge a positioning statement, score its April Dunford components, and propose a rewrite.
 - Public results page `/lab`, shared reports `/share/:slug`.
 

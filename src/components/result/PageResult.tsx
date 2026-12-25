@@ -86,6 +86,8 @@ export function PageResult({
   wasLabel = 'On the earlier copy',
   meta,
   noneWhy,
+  early,
+  how,
   children,
 }: {
   vendor: string;
@@ -97,6 +99,10 @@ export function PageResult({
   wasLabel?: string;
   meta?: ReactNode;
   noneWhy?: string;
+  /** Too few runs to trust: say so above the answer. */
+  early?: boolean;
+  /** The method, one click away. */
+  how?: ReactNode;
   /** The next step. */
   children?: ReactNode;
 }) {
@@ -111,8 +117,9 @@ export function PageResult({
           <h2 id="result-title" tabIndex={-1} className="text-[16px] focus-visible:ring-0 focus-visible:ring-offset-0 font-semibold text-sand-700">Who says no, and why</h2>
           {meta && <p className="text-[14px] text-sand-600">{meta}</p>}
         </div>
+        {early && <p className="mt-3 inline-block bg-canary-200 px-2 py-1 text-[15px] font-semibold text-ember-900">Early read, not a result. {n} {n === 1 ? 'run' : 'runs'} so far.</p>}
         <p aria-live="polite" className="mt-2 max-w-[24ch] text-balance font-display text-[34px] font-extrabold leading-[1.04] text-ember-900 sm:max-w-none sm:text-[44px]">
-          {top && top.blocked.k > 0 ? `${ROLE[top.id] ?? top.id} blocks ${vendor} in ${kOfN(top.blocked)} runs.` : `No buyer blocks ${vendor} in these runs.`}
+          {top && top.blocked.k > 0 ? `${ROLE[top.id] ?? top.id} blocks ${vendor} in ${kOfN(top.blocked)} ${n === 1 ? 'run' : 'runs'}.` : `No buyer blocks ${vendor} in ${n === 1 ? 'this run' : 'these runs'}.`}
         </p>
       </div>
 
@@ -124,7 +131,7 @@ export function PageResult({
             <div>
               <h3 className="text-[18px] font-bold leading-tight text-sand-900">{ROLE[b.id] ?? b.id}</h3>
               <p className="mt-1.5 flex items-center gap-2 text-[16px] font-semibold text-red-600">
-                <RedCard /> Blocks in {kOfN(b.blocked)} runs
+                <RedCard /> Blocks in {kOfN(b.blocked)} {n === 1 ? 'run' : 'runs'}
               </p>
               <div className="mt-3">
                 <RunMarks tally={b.blocked} />
@@ -156,12 +163,18 @@ export function PageResult({
             <p className="mt-1 text-[15px] text-sand-700">Can veto the final decision</p>
           </div>
           <p className="max-w-[65ch] text-[16px] leading-relaxed text-sand-900">
-            {vendor} was chosen in {chosen} of {n} runs.{none > 0 ? ` No vendor was chosen in ${none}${noneWhy ? `, most often because ${noneWhy}` : ''}.` : ''}
+            {vendor} was chosen in {chosen} of {n} {n === 1 ? 'run' : 'runs'}.{none > 0 ? ` No vendor was chosen in ${none}${noneWhy ? `, most often because ${noneWhy}` : ''}.` : ''}
           </p>
         </li>
       </ul>
 
       {children && <div className="border-t border-ember-200 bg-canary-50 px-5 py-6 sm:px-6">{children}</div>}
+      {how && (
+        <details className="group border-t border-ember-200 px-5 sm:px-6">
+          <summary className="cursor-pointer py-4 text-[16px] font-semibold text-ember-700">How we know</summary>
+          <div className="max-w-[70ch] pb-6 text-[15px] leading-relaxed text-sand-800">{how}</div>
+        </details>
+      )}
     </section>
   );
 }

@@ -1,19 +1,26 @@
-import { AlertTriangle, Loader2, Pencil, Play, RefreshCw, Square } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Loader2, Pencil, RefreshCw, Square } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { BriefReview } from '../components/deals/BriefReview';
 import { PageResult } from '../components/result/PageResult';
 import { Button, cx } from '../components/ui';
 import { ROLE } from '../data/committee';
 import { api, supabase, useCloud } from '../lib/cloud';
 import { relativeTime } from '../logic/format';
-import { blockingEvidence, buyersFor, runsOf, summarise, type Run } from '../logic/pageTest';
+import { FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, isEarly, kOfN, likelyRange, method, runsOf, share, summarise, type Run } from '../logic/pageTest';
 import { pagesChanged } from '../logic/brief';
-import type { DraftDeal } from '../store/deals';
+import { useDeals, type DraftDeal } from '../store/deals';
 
 interface Snapshot {
   id: string;
   createdAt: string;
   vendors: { name: string; pages: { url: string; chars: number; error?: string }[] }[];
+}
+interface PageRow {
+  vendor: string;
+  url: string;
+  chars: number;
+  error: string | null;
 }
 
 const WHY: Record<string, string> = {
@@ -23,99 +30,155 @@ const WHY: Record<string, string> = {
   economic_buyer_veto: 'the economic buyer vetoed',
 };
 
+const BIG = 'press inline-flex min-h-12 items-center justify-center gap-2 bg-canary-300 px-6 py-2 font-display text-[20px] font-bold text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300 disabled:cursor-not-allowed disabled:opacity-60';
+const TEXT = 'font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 hover:decoration-ember-700';
 const pctOf = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
+/** Under this, a page has too little text to judge. The server uses the same number. */
+const readable = (p: PageRow) => !p.error && p.chars >= 200;
+const rowsOf = (s: Snapshot): PageRow[] => s.vendors.flatMap((v) => v.pages.map((p) => ({ vendor: v.name, url: p.url, chars: p.chars, error: p.error ?? null })));
+const minutes = (n: number) => {
+  const m = Math.max(1, Math.round((n * 20) / 60));
+  return `about ${m} ${m === 1 ? 'minute' : 'minutes'}`;
+};
 
 export function LiveDeal({ deal }: { deal: DraftDeal }) {
   const { ready, session, account } = useCloud();
+  const reviewDraft = useDeals((s) => s.reviewDraft);
   const [data, setData] = useState<{ snapshots: Snapshot[]; runs: Run[] } | null>(null);
-  const [loadErr, setLoadErr] = useState<string | null>(null);
-  const [freezing, setFreezing] = useState(false);
-  const [pages, setPages] = useState<{ vendor: string; url: string; chars: number; error: string | null }[] | null>(null);
-  const [target, setTarget] = useState(10);
+  const [loadErr, setLoadErr] = useState(false);
+  const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [allowance, setAllowance] = useState<{ used: number; limit: number } | null>(null);
+  const [extra, setExtra] = useState(5);
   const stopRef = useRef(false);
+  const stopBtn = useRef<HTMLButtonElement>(null);
   const canRun = !!account && account.effective !== 'free';
+  const busy = reading || !!progress;
 
   const load = useCallback(async () => {
     if (!account) return;
     const { data: d, error } = await supabase.rpc('saas_foil_runs', { p_deal: deal.id });
-    if (error) setLoadErr('Could not load past runs. Refresh to try again.');
-    else setData(d as { snapshots: Snapshot[]; runs: Run[] });
+    setLoadErr(!!error);
+    if (!error) setData(d as { snapshots: Snapshot[]; runs: Run[] });
   }, [account, deal.id]);
   useEffect(() => {
     void load();
   }, [load]);
+  // Leaving the page stops after the run in progress. Finished runs are already saved.
+  useEffect(() => {
+    stopRef.current = false;
+    return () => {
+      stopRef.current = true;
+    };
+  }, []);
+  const running = !!progress;
+  useEffect(() => {
+    if (running) stopBtn.current?.focus();
+  }, [running]);
 
   const snapshot = data?.snapshots.at(-1) ?? null;
   const previous = data && data.snapshots.length > 1 ? data.snapshots.at(-2)! : null;
   const runs = useMemo(() => (data && snapshot ? runsOf(data.runs, snapshot.id, deal.updatedAt) : []), [data, snapshot, deal.updatedAt]);
   const prevRuns = useMemo(() => (data && previous ? runsOf(data.runs, previous.id, deal.updatedAt) : []), [data, previous, deal.updatedAt]);
   const sum = useMemo(() => summarise(runs), [runs]);
+  const how = useMemo(() => method(runs), [runs]);
   const mine = deal.vendors[0]?.name;
   const buyers = useMemo(() => (mine ? buyersFor(runs, mine, deal.requirements, prevRuns) : []), [runs, prevRuns, mine, deal.requirements]);
   const kinds = useMemo(() => Object.fromEntries(deal.requirements.map((r) => [r.id, r.kind])), [deal.requirements]);
   const oldBriefRuns = data && snapshot ? data.runs.filter((r) => r.snapshotId === snapshot.id).length - runs.length : 0;
   const stale = !!snapshot && pagesChanged(deal.vendors, snapshot.vendors);
   const missingUrls = deal.vendors.filter((v) => v.name && !v.url.trim());
+  const reviewing = !!deal.drafted && sum.n === 0;
+  const blocked = busy || !data || missingUrls.length > 0;
 
-  const freeze = async () => {
-    setErr(null);
-    setFreezing(true);
+  /** Saves a fresh copy of the pages. Null when it did not work; the reason is on screen. */
+  const read = async (vendors: DraftDeal['vendors']): Promise<{ id: string; pages: PageRow[] } | null> => {
+    setReading(true);
     try {
-      const r = await api<{ snapshotId: string; pages: { vendor: string; url: string; chars: number; error: string | null }[] }>('/api/runs/freeze', {
-        dealId: deal.id,
-        vendors: deal.vendors,
-      });
-      setPages(r.pages);
+      const r = await api<{ snapshotId: string; pages: PageRow[] }>('/api/runs/freeze', { dealId: deal.id, vendors });
       await load();
+      return { id: r.snapshotId, pages: r.pages };
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Could not read the pages.');
+      setErr(e instanceof Error ? e.message : 'Could not read the pages. Try again.');
+      return null;
     } finally {
-      setFreezing(false);
+      setReading(false);
     }
   };
 
-  const run = async () => {
-    if (!snapshot) return;
+  const readAgain = async () => {
     setErr(null);
+    setNote(null);
+    const before = snapshot?.id;
+    const r = await read(deal.vendors);
+    if (r && r.id === before) setNote('The words on your pages have not changed since the last copy, so there is nothing new to test.');
+    requestAnimationFrame(() => document.getElementById(r && r.id !== before ? 'start-title' : 'result-title')?.focus());
+  };
+
+  const ask = async (count: number, d: DraftDeal = deal) => {
+    setErr(null);
+    setNote(null);
     stopRef.current = false;
-    setProgress({ done: 0, of: target });
-    const brief = { buyer: deal.buyer, need: deal.need, budget: deal.budget, statusQuo: deal.statusQuo, requirements: deal.requirements };
-    for (let i = 0; i < target; i++) {
-      if (stopRef.current) break;
+    let id = snapshot?.id;
+    let pages = snapshot ? rowsOf(snapshot) : [];
+    if (!snapshot || pagesChanged(d.vendors, snapshot.vendors)) {
+      const r = await read(d.vendors);
+      if (!r) return;
+      ({ id, pages } = r);
+    }
+    if (stopRef.current) return;
+    // Without your own page every buyer would "block", and that would say nothing about the page.
+    if (!pages.some((p) => p.vendor === d.vendors[0]?.name && readable(p))) {
+      setErr('Foil could not read your page, so the buyers were not asked. Check the address, and that the page is public.');
+      return;
+    }
+    const brief = { buyer: d.buyer, need: d.need, budget: d.budget, statusQuo: d.statusQuo, requirements: d.requirements };
+    setProgress({ done: 0, of: count });
+    for (let i = 0; i < count && !stopRef.current; i++) {
       try {
-        await api('/api/runs/run', { dealId: deal.id, snapshotId: snapshot.id, brief });
-        setProgress({ done: i + 1, of: target });
-        if ((i + 1) % 2 === 0 || i + 1 === target) await load();
+        const r = await api<{ used: number; limit: number }>('/api/runs/run', { dealId: d.id, snapshotId: id, brief });
+        setAllowance({ used: r.used, limit: r.limit });
+        setProgress({ done: i + 1, of: count });
+        await load();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : 'A run failed.');
+        setErr(e instanceof Error ? e.message : 'A run failed. Try again.');
         break;
       }
     }
-    await load();
     setProgress(null);
+    setNote(null);
+    if (!stopRef.current || document.activeElement === document.body) requestAnimationFrame(() => document.getElementById('result-title')?.focus());
   };
 
   if (!ready) return null;
 
+  const top = buyers[0]?.blocked.k ? buyers[0] : null;
+  const need = top?.needs[0];
+  const unread = snapshot && !stale ? rowsOf(snapshot).filter((p) => !readable(p)) : [];
+  const toFull = Math.max(0, FULL_RUNS - sum.n);
+  const spinner = <Loader2 className="h-5 w-5 animate-spin" aria-hidden />;
+
   return (
     <div className="mx-auto max-w-[1100px] px-4 pb-20 pt-8 sm:px-8">
-      <p className="text-[13px] text-sand-600">
+      <p className="text-[14px] text-sand-600">
         <Link to="/deals" className="hover:text-ember-700">Page tests</Link> <span aria-hidden>/</span> {deal.name}
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <h1 className="min-w-0 break-words font-display text-[36px] font-extrabold leading-tight text-ember-900">{deal.name}</h1>
-        <Link to={`/deals/${deal.id}/edit`} className="press inline-flex h-10 items-center gap-2 rounded-[3px] border border-ember-700 bg-white px-4 text-[14px] font-semibold text-ember-700 hover:bg-ember-50">
-          <Pencil className="h-4 w-4" /> Edit brief
-        </Link>
+        {!(reviewing && canRun) && (
+          <Link to={`/deals/${deal.id}/edit`} className="press inline-flex h-10 items-center gap-2 rounded-[3px] border border-ember-700 bg-white px-4 text-[14px] font-semibold text-ember-700 hover:bg-ember-50">
+            <Pencil className="h-4 w-4" /> Edit brief
+          </Link>
+        )}
       </div>
-      <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{deal.need || deal.buyer}</p>
+      {!(reviewing && canRun) && <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{deal.need || deal.buyer}</p>}
 
       {!canRun ? (
         <section className="mt-8 rounded-[3px] border border-canary-400 bg-canary-50 p-6">
           <h2 className="text-[19px] font-bold text-sand-900">{session ? 'Running a test needs a trial or a paid plan' : 'Create your account to test this page'}</h2>
-          <p className="mt-2 max-w-prose text-[14.5px] text-sand-800">
+          <p className="mt-2 max-w-prose text-[15px] text-sand-800">
             {account?.trialExpired
               ? 'Your trial has ended, so your brief is saved but runs are paused. Choose a plan to pick up where you left off.'
               : 'Your brief is saved. In each run, five AI buyers read the pages. You see who says no, and the sentence behind it.'}
@@ -139,85 +202,75 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
         </section>
       ) : (
         <>
-          {/* Step 1: freeze */}
-          <section className="mt-8 rounded-[3px] border border-ember-200 bg-white p-6 shadow-card">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="text-[19px] font-bold text-sand-900">Step 1. Read the pages</h2>
-                <p className="mt-1 max-w-prose text-[14px] text-sand-700">
-                  {snapshot
-                    ? `Read ${relativeTime(snapshot.createdAt)}. Every run judges this copy. To test a change, publish it, then read the pages again.`
-                    : 'Foil keeps a copy, so every run judges the same words.'}
-                </p>
-              </div>
-              <Button icon={freezing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} disabled={freezing || !!progress || missingUrls.length > 0} onClick={freeze}>
-                {freezing ? 'Reading pages…' : snapshot ? 'Read the pages again' : 'Read the pages'}
-              </Button>
-            </div>
-            {missingUrls.length > 0 && (
-              <p className="mt-3 text-[14px] text-amber-800">
-                <Link to={`/deals/${deal.id}/edit`} className="font-semibold underline underline-offset-4">Add a page address</Link> for {missingUrls.map((v) => v.name).join(', ')} first.
-              </p>
-            )}
-            {stale && !freezing && <p role="status" className="mt-3 text-[14px] font-semibold text-amber-800">You changed the pages in your brief. Read them again before you ask the buyers.</p>}
-            <ul className="mt-4 divide-y divide-ember-100 text-[13.5px]">
-              {(pages ?? snapshot?.vendors.flatMap((v) => v.pages.map((p) => ({ vendor: v.name, url: p.url, chars: p.chars, error: p.error ?? null }))) ?? deal.vendors.map((v) => ({ vendor: v.name, url: v.url, chars: -1, error: null }))).map((p) => (
-                <li key={`${p.vendor}-${p.url}`} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                  <span>
-                    <b className="font-semibold text-sand-900">{p.vendor}</b> <span className="break-all text-sand-600">{p.url || 'no address yet'}</span>
-                  </span>
-                  <span className={cx('typed text-[12px]', p.error || p.chars === 0 ? 'text-red-600' : 'text-sand-500')}>
-                    {p.chars < 0 ? 'not read yet' : p.error ? `couldn’t read: ${p.error}` : `${p.chars.toLocaleString()} characters`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {err && <Notice tone="error">{err}</Notice>}
+          {loadErr && (
+            <Notice tone="error">
+              Could not load this test’s runs. <button type="button" className="font-semibold underline underline-offset-4" onClick={() => void load()}>Try again</button>
+            </Notice>
+          )}
+          {note && <Notice>{note}</Notice>}
+          {missingUrls.length > 0 && (
+            <Notice>
+              <Link to={`/deals/${deal.id}/edit`} className="font-semibold underline underline-offset-4">Add a page address</Link> for {missingUrls.map((v) => v.name).join(', ')} first.
+            </Notice>
+          )}
+          {unread.length > 0 && !busy && (
+            <Notice>
+              Foil could not read {unread.map((p) => p.url.replace(/^https?:\/\//, '')).join(', ')}. The buyers judge {unread.length === 1 ? 'that page' : 'those pages'} as empty. <Link to={`/deals/${deal.id}/edit`} className="font-semibold underline underline-offset-4">Change the address</Link>
+            </Notice>
+          )}
 
-          {/* Step 2: run */}
-          <section className="mt-4 rounded-[3px] border border-ember-200 bg-white p-6 shadow-card">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="text-[19px] font-bold text-sand-900">Step 2. Ask the five buyers</h2>
-                <p className="mt-1 max-w-prose text-[14px] text-sand-700">
-                  Each run takes about 20 seconds. Keep this tab open. Answers vary from run to run, so use 10 or more. Each run counts once against your monthly allowance.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <label htmlFor="run-n" className="sr-only">Runs</label>
-                <select id="run-n" className="input h-10 w-24" value={target} disabled={!!progress} onChange={(e) => setTarget(Number(e.target.value))}>
-                  {[5, 10, 20].map((n) => (
-                    <option key={n} value={n}>{n} runs</option>
-                  ))}
-                </select>
-                {progress ? (
-                  <Button icon={<Square className="h-4 w-4" />} onClick={() => (stopRef.current = true)}>
-                    Stop
-                  </Button>
-                ) : (
-                  <Button variant="primary" icon={<Play className="h-4 w-4" />} disabled={!snapshot || freezing || stale} onClick={run}>
-                    Ask the buyers
-                  </Button>
-                )}
-              </div>
-            </div>
-            {progress && (
-              <div className="mt-4" role="status" aria-live="polite">
-                <div className="flex justify-between text-[13px] text-sand-700">
-                  <span>Run {Math.min(progress.done + 1, progress.of)} of {progress.of} in progress, about 20 seconds each</span>
-                  <span className="typed">{progress.done} done</span>
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200">
-                  <div className="h-full rounded-full bg-ember-500 transition-[width] duration-500" style={{ width: `${pctOf(progress.done, progress.of)}%` }} />
-                </div>
-              </div>
-            )}
-          </section>
-
-          {(err || loadErr) && (
-            <p role="alert" className="mt-4 flex items-start gap-2 rounded-[2px] bg-red-50 px-3 py-2.5 text-[13.5px] text-red-700">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {err ?? loadErr}
+          {reading && (
+            <p role="status" className="mt-6 flex items-center gap-3 border border-ember-200 bg-white p-5 text-[16px] text-sand-900 shadow-card">
+              {spinner} Reading the pages and saving a copy
             </p>
+          )}
+
+          {progress && (
+            <section aria-label="Test in progress" className="mt-6 border border-ember-200 bg-white p-5 shadow-card sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div role="status">
+                  <p className="text-[17px] font-semibold text-sand-900">The buyers are reading. Run {Math.min(progress.done + 1, progress.of)} of {progress.of}</p>
+                  <p className="mt-0.5 text-[15px] text-sand-700">About 20 seconds each. Keep this page open. Finished runs are saved.</p>
+                </div>
+                <Button ref={stopBtn} icon={<Square className="h-4 w-4" />} onClick={() => { stopRef.current = true; setNote('Stopping after this run.'); }}>Stop</Button>
+              </div>
+              <div className="mt-4 h-2 overflow-hidden bg-ember-100">
+                <div className="h-full bg-ember-600 transition-[width] duration-500" style={{ width: `${pctOf(progress.done, progress.of)}%` }} />
+              </div>
+            </section>
+          )}
+
+          {reviewing && !busy && (
+            <BriefReview
+              deal={deal}
+              busy={!data}
+              onChange={(f) => reviewDraft(deal.id, f)}
+              onRun={(f) => {
+                // From here on, edits set older results aside like any other brief.
+                reviewDraft(deal.id, { ...f, drafted: false });
+                void ask(QUICK_RUNS, { ...deal, ...f });
+              }}
+            />
+          )}
+
+          {!reviewing && sum.n === 0 && !busy && (
+            <section className="mt-6 border border-ember-200 bg-white p-5 shadow-card sm:p-6">
+              <h2 id="start-title" tabIndex={-1} className="font-display text-[28px] font-extrabold leading-tight text-ember-900 focus-visible:ring-0 focus-visible:ring-offset-0">
+                {prevRuns.length ? 'New copy saved. Ask the buyers again.' : 'Ready to ask the buyers'}
+              </h2>
+              <p className="mt-2 max-w-[62ch] text-[16px] leading-relaxed text-sand-800">
+                {oldBriefRuns > 0 && `You changed the brief after ${oldBriefRuns} ${oldBriefRuns === 1 ? 'run' : 'runs'}, so that result no longer applies. `}
+                {prevRuns.length > 0 && `You will see each answer next to the ${prevRuns.length} ${prevRuns.length === 1 ? 'run' : 'runs'} on the earlier copy. `}
+                Start with a quick read: {QUICK_RUNS} runs, about 20 seconds each. It shows who is likely to say no.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <button type="button" className={BIG} disabled={blocked} onClick={() => void ask(QUICK_RUNS)}>Ask the buyers</button>
+                <button type="button" className={cx(TEXT, 'py-2 text-[15px] disabled:opacity-60')} disabled={blocked} onClick={() => void ask(FULL_RUNS)}>
+                  Go straight to the full test: {FULL_RUNS} runs, {minutes(FULL_RUNS)}
+                </button>
+              </div>
+            </section>
           )}
 
           {sum.n > 0 && mine && (
@@ -230,19 +283,84 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                 noneWhy={sum.topWhy ? (WHY[sum.topWhy] ?? sum.topWhy) : undefined}
                 buyers={buyers}
                 kinds={kinds}
+                early={isEarly(sum.n)}
                 meta={snapshot ? `Pages read ${relativeTime(snapshot.createdAt)}` : undefined}
+                how={
+                  <>
+                    <ul className="list-disc space-y-2 pl-5">
+                      {top && (
+                        <li>
+                          {ROLE[top.id] ?? top.id} blocked in {kOfN(top.blocked)} runs, which is {share(top.blocked)}%. With this many runs, the true share is likely between {likelyRange(top.blocked).lo}% and {likelyRange(top.blocked).hi}%. More runs narrow that range.
+                        </li>
+                      )}
+                      {how.checked > 0 && <li>Foil looked up {how.checked} quotes on the saved pages and found {how.verified}. A “yes” without a real quote counts as unclear.</li>}
+                      <li>Code works out the final decision from the buyers’ answers. The AI does not decide it.</li>
+                      {how.models.length > 0 && <li>AI model: {how.models.join(', ')}.</li>}
+                    </ul>
+                    {snapshot && (
+                      <>
+                        <h3 className="mt-5 text-[16px] font-bold text-sand-900">Pages the buyers read</h3>
+                        <ul className="mt-1 divide-y divide-ember-100">
+                          {rowsOf(snapshot).map((p) => (
+                            <li key={`${p.vendor}-${p.url}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
+                              <span><b className="font-semibold">{p.vendor}</b> <span className="break-all text-sand-600">{p.url}</span></span>
+                              <span className={readable(p) ? 'text-sand-600' : 'font-semibold text-red-600'}>{readable(p) ? `${p.chars.toLocaleString()} characters` : 'Could not be read'}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </>
+                }
               >
-                <h3 className="text-[18px] font-bold text-sand-900">What to do next</h3>
+                <h3 className="text-[18px] font-bold text-sand-900">What to change first</h3>
                 <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
-                  {buyers[0]?.blocked.k > 0
-                    ? `Add one sentence that answers ${(ROLE[buyers[0].id] ?? buyers[0].id).toLowerCase()}, in words they can quote. To test a change, publish it, then read the pages again.`
-                    : 'Nobody blocks your page on these needs. To test a change, publish it, then read the pages again.'}
-                  {sum.n < 10 ? ` This is only ${sum.n} ${sum.n === 1 ? 'run' : 'runs'}. Do 10 or more before you trust it.` : ''}
+                  {top && need
+                    ? `Write one short paragraph for ${(ROLE[top.id] ?? top.id).toLowerCase()} that answers “${need.text}”. ${need.quote ? 'Put it next to the sentence they stopped at.' : 'Your page may not mention it at all yet.'} Say only what is true, in words they can quote.`
+                    : 'Nobody blocks your page on these needs. Add a harder need, or a competitor’s page, to push it further.'}
                 </p>
-                <Button className="mt-4" icon={freezing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} disabled={freezing || !!progress || missingUrls.length > 0} onClick={freeze}>
-                  {freezing ? 'Reading pages…' : 'Read the pages again'}
-                </Button>
+
+                {!busy && (
+                  <>
+                    <h3 className="mt-6 text-[18px] font-bold text-sand-900">{toFull > 0 ? (isEarly(sum.n) ? 'Then check it was not luck' : 'Finish the full test') : 'Published a change?'}</h3>
+                    <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
+                      {toFull > 0
+                        ? `The full test adds ${toFull} more ${toFull === 1 ? 'run' : 'runs'}, ${minutes(toFull)}. It counts once per run against your month.`
+                        : 'Read the pages again, then ask the buyers. You will see each answer before and after.'}
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                      {toFull > 0 ? (
+                        <button type="button" className={BIG} disabled={blocked} onClick={() => void ask(toFull)}>Run the full test</button>
+                      ) : (
+                        <button type="button" className={BIG} disabled={blocked} onClick={() => void readAgain()}><RefreshCw className="h-5 w-5" aria-hidden /> Read the pages again</button>
+                      )}
+                      {toFull > 0 && (
+                        <button type="button" className={cx(TEXT, 'py-2 text-[15px] disabled:opacity-60')} disabled={blocked} onClick={() => void readAgain()}>I published a change. Read the pages again</button>
+                      )}
+                    </div>
+                    <div className="mt-5 flex flex-wrap items-center gap-2 text-[15px] text-sand-800">
+                      <label htmlFor="run-n">Or add</label>
+                      <select id="run-n" className="input h-10 w-20" value={extra} onChange={(e) => setExtra(Number(e.target.value))}>
+                        {[1, 5, 10, 20].map((n) => (
+                          <option key={n} value={n}>{n}</option>
+                        ))}
+                      </select>
+                      <span>more {extra === 1 ? 'run' : 'runs'}</span>
+                      <Button disabled={blocked} onClick={() => void ask(extra)}>Add runs</Button>
+                    </div>
+                  </>
+                )}
               </PageResult>
+              {!busy && toFull === 0 && deal.vendors.filter((v) => v.name).length === 1 && (
+                <section className="mt-6 flex flex-wrap items-center justify-between gap-4 border border-ember-200 bg-white p-5 shadow-card sm:px-6">
+                  <div>
+                    <h2 className="text-[18px] font-bold text-sand-900">See how a rival’s page does with the same buyers</h2>
+                    <p className="mt-1 max-w-[62ch] text-[15.5px] text-sand-700">Add a competitor’s page to compare. That changes the test, so the buyers start again and this result is set aside.</p>
+                  </div>
+                  <Link to={`/deals/${deal.id}/edit`} className="press inline-flex min-h-11 items-center border border-ember-700 bg-white px-4 text-[15px] font-semibold text-ember-700 hover:bg-ember-50">Add a competitor</Link>
+                </section>
+              )}
+              {allowance && <p className="mt-3 text-[14.5px] text-sand-700">{allowance.used} of {allowance.limit} runs used this month.</p>}
 
               {sum.blockers.some((b) => b.vendor !== mine) && (
                 <section aria-labelledby="rivals-title" className="mt-10">
@@ -268,15 +386,16 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
               )}
             </div>
           )}
-          {snapshot && sum.n === 0 && !progress && (
-            <p className="mt-6 text-[15px] text-sand-700">
-              {oldBriefRuns > 0
-                ? `You changed the brief after ${oldBriefRuns} ${oldBriefRuns === 1 ? 'run' : 'runs'}, so that result no longer applies. Ask the buyers again.`
-                : 'Pages read. Ask the buyers to see who says no.'}
-            </p>
-          )}
         </>
       )}
     </div>
+  );
+}
+
+function Notice({ tone = 'warn', children }: { tone?: 'warn' | 'error'; children: ReactNode }) {
+  return (
+    <p role={tone === 'error' ? 'alert' : 'status'} className={cx('mt-4 flex items-start gap-3 border-l-4 px-4 py-3 text-[15.5px] leading-relaxed', tone === 'error' ? 'border-red-500 bg-red-50 text-red-700' : 'border-canary-400 bg-canary-50 text-sand-900')}>
+      <AlertTriangle className="mt-1 h-4 w-4 shrink-0" aria-hidden /> <span className="min-w-0 break-words">{children}</span>
+    </p>
   );
 }

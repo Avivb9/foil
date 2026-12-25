@@ -11,7 +11,7 @@ export interface GuideStep {
 /** Getting started. Each step ticks when it is done, not when its page is opened. */
 export const GUIDE: GuideStep[] = [
   { id: 'slip', title: 'Compare the example', hint: 'See who said no to a real pricing page, then what two new paragraphs changed.', to: '/deals/berlin' },
-  { id: 'page', title: 'Save your own page test', hint: 'Give the address of your page and what the buyer needs.', to: '/deals/new' },
+  { id: 'page', title: 'Start your own page test', hint: 'Paste your page address. Foil drafts the buyer and what they need.', to: '/deals/new' },
   { id: 'evidence', title: 'See how the AI is checked', hint: 'Every quote is looked up on the page before it counts.', to: '/deals/berlin?tab=evidence' },
   { id: 'check', title: 'Run a positioning check', hint: 'Five buyers react to one positioning statement.', to: '/positioning/new' },
 ];

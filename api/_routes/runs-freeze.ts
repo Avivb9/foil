@@ -1,11 +1,9 @@
 // POST /api/runs/freeze {dealId, vendors:[{name,url}]} → {snapshotId, pages}
 // Freezes the customer's vendor pages once, so every committee run for this
 // deal reads exactly the same text. Needs a paid plan or an active trial.
-import { createHash } from 'node:crypto';
+import { pageRows, saveSnapshot } from '../_lib/save-snapshot.js';
 import { snapshotPage } from '../_lib/snapshot.js';
-import { fail, json, requirePaid, rpc, secret } from '../_saas.js';
-
-
+import { fail, json, requirePaid } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -27,21 +25,8 @@ export async function POST(req: Request): Promise<Response> {
     if (!readable.length) {
       return fail('None of those pages could be read. Check the addresses are public web pages, not behind a login.', 422);
     }
-    const fingerprint = createHash('sha256')
-      .update(frozen.flatMap((v) => v.pages.map((p) => p.sha256)).join(''))
-      .digest('hex')
-      .slice(0, 10);
-    const id = `${gate.user.id.slice(0, 8)}:${dealId}@${new Date().toISOString().slice(0, 10)}-${fingerprint}`;
-    await rpc('saas_foil_server_save', {
-      p_secret: secret(),
-      p_kind: 'snapshot',
-      p_user: gate.user.id,
-      p: { id, dealId, payload: { id, dealId, createdAt: new Date().toISOString(), vendors: frozen } },
-    });
-    return json({
-      snapshotId: id,
-      pages: frozen.flatMap((v) => v.pages.map((p) => ({ vendor: v.name, url: p.url, status: p.status, chars: p.chars, truncated: p.truncated, error: p.error ?? null }))),
-    });
+    const snapshotId = await saveSnapshot(gate.user.id, dealId, frozen);
+    return json({ snapshotId, pages: pageRows(frozen) });
   } catch (e) {
     console.error(e);
     return fail('Could not read the pages. Try again in a minute.', 500);

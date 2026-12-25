@@ -21,25 +21,32 @@ export interface DraftDeal {
   createdAt: number;
   /** When the deal or its needs last changed. Runs from before then answered another question. */
   updatedAt?: number;
+  /** Drafted by Foil and not checked by the user yet. */
+  drafted?: boolean;
 }
 
 interface DealsState {
   drafts: DraftDeal[];
-  saveDraft: (d: Omit<DraftDeal, 'id' | 'createdAt'>) => DraftDeal;
+  saveDraft: (d: Omit<DraftDeal, 'id' | 'createdAt'> & { id?: string }) => DraftDeal;
   updateDraft: (id: string, patch: Omit<DraftDeal, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  /** Saves edits to a brief nobody has been asked about yet, so there is no older result to set aside. */
+  reviewDraft: (id: string, patch: Partial<Omit<DraftDeal, 'id' | 'createdAt' | 'updatedAt'>>) => void;
   deleteDraft: (id: string) => void;
 }
+
+export const newDealId = () => `d-${Date.now().toString(36)}`;
 
 export const useDeals = create<DealsState>()(
   persist(
     (set) => ({
       drafts: [],
       saveDraft: (d) => {
-        const draft = { ...d, id: `d-${Date.now().toString(36)}`, createdAt: Date.now() };
+        const draft = { ...d, id: d.id ?? newDealId(), createdAt: Date.now() };
         set((s) => ({ drafts: [draft, ...s.drafts] }));
         return draft;
       },
       updateDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: briefChanged(x, patch) ? Date.now() : x.updatedAt } : x)) })),
+      reviewDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
       deleteDraft: (id) => set((s) => ({ drafts: s.drafts.filter((x) => x.id !== id) })),
     }),
     { name: 'foil-deals-v1', storage: createJSONStorage(() => localStorage) },

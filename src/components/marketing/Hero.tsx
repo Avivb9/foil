@@ -62,7 +62,7 @@ function PageForm() {
         </p>
       )}
       <p id="hero-page-hint" className="mt-3 text-[15px] text-ember-200">
-        You create an account next. {TRIAL_DAYS} days free, no card.
+        {signedIn ? 'Foil drafts the buyer and their needs next. You check them first.' : `You create an account next. ${TRIAL_DAYS} days free, no card.`}
       </p>
     </form>
   );

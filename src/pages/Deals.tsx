@@ -1,6 +1,6 @@
-import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BriefForm } from '../components/deals/BriefForm';
 import { PageResult } from '../components/result/PageResult';
 import { RoutingSlip, type SlipState } from '../components/slip/RoutingSlip';
@@ -8,15 +8,17 @@ import { Button, Modal, Segmented, Tabs, cx } from '../components/ui';
 import { AB, BASELINE, BRIEF, JUDGE, RELIABILITY, REQ_SHORT, ROLE, TOTALS, VENDORS, fmtP, ofN, pct } from '../data/committee';
 import { ADDED, EXAMPLE_KINDS, example } from '../data/example';
 import { blankNeed, type BriefFields } from '../logic/brief';
-import { clearFirstPage, nameFromPage, readFirstPage, shortPage } from '../logic/firstPage';
+import { clearFirstPage, nameFromPage, normalisePage, readFirstPage, saveFirstPage, shortPage } from '../logic/firstPage';
 import { relativeTime } from '../logic/format';
-import { useDeals, type DraftDeal } from '../store/deals';
+import { newDealId, useDeals, type DraftDeal } from '../store/deals';
 import { useOnboarding } from '../store/onboarding';
 import { toast } from '../store/ui';
 import { LiveDeal } from './LiveDeal';
-import { useCloud } from '../lib/cloud';
+import { api, useCloud } from '../lib/cloud';
 
 const BIG = 'press inline-flex h-12 items-center justify-center px-6 font-display text-[20px] font-bold';
+
+const TEXT = 'font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 hover:decoration-ember-700';
 
 // ─── List ──────────────────────────────────────────────────────────────────
 
@@ -42,7 +44,7 @@ export function DealsList() {
         <section className="mt-8 rounded-[3px] border border-ember-200 bg-white p-6 shadow-card sm:p-10">
           <h2 className="font-display text-[28px] font-extrabold leading-tight text-ember-900">Test your first page</h2>
           <p className="mt-2 max-w-[60ch] text-[16px] leading-relaxed text-sand-800">
-            Give Foil a page address and a few lines about the deal. You get back who blocks it, and the sentence behind each no.
+            Give Foil a page address. It drafts the buyer and what they need, then tells you who blocks the page and the sentence behind each no.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/deals/new" className={cx(BIG, 'bg-canary-300 text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>Test my page</Link>
@@ -405,33 +407,122 @@ export function DealView() {
 
 const TEST_LIMIT: Record<string, number> = { free: 1, pmm: 3, team: 10 };
 
+const blankBrief = (page: string | null): BriefFields => {
+  const needs = [blankNeed([])];
+  while (needs.length < 3) needs.push(blankNeed(needs));
+  const name = page ? nameFromPage(page) : '';
+  return {
+    name: name ? `${name} page test` : '',
+    buyer: '',
+    need: '',
+    budget: '',
+    statusQuo: '',
+    vendors: [
+      { name, url: page ?? '' },
+      { name: '', url: '' },
+    ],
+    requirements: needs,
+  };
+};
+
+interface Drafted {
+  brief: Omit<BriefFields, 'name' | 'vendors'> & { product: string };
+}
+
+/** One address in, a drafted brief out. Writing the brief by hand is one click away. */
 export function NewDeal() {
   const nav = useNavigate();
+  const loc = useLocation();
+  const [params] = useSearchParams();
+  const byHand = params.get('write') === '1';
   const saveDraft = useDeals((s) => s.saveDraft);
   const held = useDeals((s) => s.drafts.length);
-  const account = useCloud((s) => s.account);
+  const { ready, account } = useCloud();
   const complete = useOnboarding((s) => s.complete);
-  const [firstPage] = useState(readFirstPage);
-  const [initial] = useState<BriefFields>(() => {
-    const needs = [blankNeed([])];
-    while (needs.length < 3) needs.push(blankNeed(needs));
-    const name = firstPage ? nameFromPage(firstPage) : '';
-    return {
-      name: name ? `${name} page test` : '',
-      buyer: '',
-      need: '',
-      budget: '',
-      statusQuo: '',
-      vendors: [
-        { name, url: firstPage ?? '' },
-        { name: '', url: '' },
-      ],
-      requirements: needs,
-    };
-  });
+  const setWelcomed = useOnboarding((s) => s.setWelcomed);
+  const [waiting] = useState(readFirstPage);
+  const [address, setAddress] = useState(waiting ? shortPage(waiting) : '');
+  const [bad, setBad] = useState(false);
+  const [reading, setReading] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  // Choosing to write by hand makes a draft still on its way unwelcome.
+  const turn = useRef(0);
+  const here = useRef(true);
+  const auto = useRef(false);
   const cap = account ? (TEST_LIMIT[account.effective] ?? 1) : 1;
+  const full = held >= cap;
+  const canDraft = !!account && account.effective !== 'free';
 
-  if (held >= cap) {
+  const draft = async (url: string) => {
+    const mine = ++turn.current;
+    // They are already testing their own page, so the welcome has nothing to add.
+    setWelcomed(true);
+    setFailed(null);
+    setReading(url);
+    const id = newDealId();
+    try {
+      const { brief } = await api<Drafted>('/api/runs/draft', { dealId: id, url, name: nameFromPage(url) });
+      if (mine !== turn.current) return;
+      const { product, ...rest } = brief;
+      clearFirstPage();
+      saveDraft({ id, ...rest, name: `${product} page test`, vendors: [{ name: product, url }], drafted: true });
+      complete('page');
+      // The run is spent either way, so a draft that lands after the user has left is kept, not lost.
+      if (here.current) nav(`/deals/${id}`, { replace: true });
+      else toast({ tone: 'success', title: 'Your draft is ready', body: `Open “${product} page test” to check it.` });
+    } catch (e) {
+      if (mine !== turn.current) return;
+      if (!here.current) return;
+      setReading(null);
+      setFailed(e instanceof Error ? e.message : 'Foil could not draft the brief.');
+      requestAnimationFrame(() => document.getElementById('nd-page')?.focus());
+    }
+  };
+
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  // The address was typed on the landing page, so do not ask for it twice.
+  useEffect(() => {
+    if (!ready || byHand || full || !canDraft || !waiting || auto.current) return;
+    auto.current = true;
+    void draft(waiting);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, byHand, full, canDraft, waiting]);
+
+  const writeByHand = () => {
+    turn.current++;
+    setReading(null);
+    clearFirstPage();
+    nav('/deals/new?write=1', { state: { url: normalisePage(address) } });
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const url = normalisePage(address);
+    if (!url) {
+      setBad(true);
+      document.getElementById('nd-page')?.focus();
+      return;
+    }
+    if (canDraft) {
+      void draft(url);
+      return;
+    }
+    if (account) {
+      writeByHand();
+      return;
+    }
+    saveFirstPage(url);
+    nav('/start?plan=pmm');
+  };
+
+  if (!ready) return null;
+
+  if (full && !reading) {
     return (
       <Shell crumb="New" title={`Your plan holds ${cap} page ${cap === 1 ? 'test' : 'tests'}`}>
         <p className="mt-2 max-w-[60ch] text-[16px] text-sand-700">
@@ -445,24 +536,77 @@ export function NewDeal() {
     );
   }
 
+  if (byHand) {
+    const url = (loc.state as { url?: string | null } | null)?.url ?? null;
+    return (
+      <Shell crumb="New" title="Tell the buyers about this deal">
+        <p className="mt-1 max-w-[60ch] text-[16px] text-sand-700">
+          Not sure what to write? <Link to="/deals/berlin?tab=brief" className={TEXT}>See the example brief</Link>, or <Link to="/deals/new" className={TEXT}>let Foil draft it from your page</Link>.
+        </p>
+        <BriefForm
+          initial={blankBrief(url)}
+          submitLabel="Save and continue"
+          onCancel={() => nav('/deals')}
+          onSave={(f) => {
+            clearFirstPage();
+            const d = saveDraft(f);
+            complete('page');
+            toast({ tone: 'success', title: 'Saved', body: account ? 'Next, ask the buyers.' : 'It stays in this browser until you create your account.' });
+            nav(`/deals/${d.id}`);
+          }}
+        />
+      </Shell>
+    );
+  }
+
+  if (reading) {
+    return (
+      <Shell crumb="New" title="Reading your page">
+        <div role="status" className="mt-6 flex items-start gap-4 border border-ember-200 bg-white p-5 shadow-card sm:p-6">
+          <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-ember-700" aria-hidden />
+          <div className="min-w-0">
+            <p className="break-all text-[17px] font-semibold text-sand-900">{shortPage(reading)}</p>
+            <p className="mt-1 max-w-[58ch] text-[16px] leading-relaxed text-sand-700">Foil reads the page, then drafts who might buy from it and what each buyer needs. You check it before the buyers see it.</p>
+          </div>
+        </div>
+        <button type="button" onClick={writeByHand} className={cx(TEXT, 'mt-4 py-2 text-[15px]')}>Write the brief myself instead</button>
+      </Shell>
+    );
+  }
+
   return (
-    <Shell crumb="New" title="Tell the buyers about this deal">
-      <p className="mt-1 max-w-[60ch] text-[16px] text-sand-700">
-        {firstPage ? <strong className="font-semibold text-sand-900">Your page is already filled in. </strong> : null}
-        Not sure what to write? <Link to="/deals/berlin?tab=brief" className="font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4">See the example brief</Link>.
-      </p>
-      <BriefForm
-        initial={initial}
-        submitLabel="Save and continue"
-        onCancel={() => nav('/deals')}
-        onSave={(f) => {
-          clearFirstPage();
-          const d = saveDraft(f);
-          complete('page');
-          toast({ tone: 'success', title: 'Saved', body: account ? 'Next, read the pages.' : 'It stays in this browser until you create your account.' });
-          nav(`/deals/${d.id}`);
-        }}
-      />
+    <Shell crumb="New" title="Which page should the buyers read?">
+      <form onSubmit={submit} noValidate className="mt-6 max-w-[680px]">
+        {failed && (
+          <p role="alert" className="mb-5 border-l-4 border-red-500 bg-red-50 px-4 py-3 text-[16px] text-red-700">{failed}</p>
+        )}
+        <label htmlFor="nd-page" className="text-[16px] font-semibold text-sand-900">Your page address</label>
+        <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+          <input
+            id="nd-page"
+            inputMode="url"
+            autoCapitalize="none"
+            autoComplete="url"
+            spellCheck={false}
+            placeholder="yourcompany.com/pricing"
+            className={cx('input h-14 min-w-0 shrink-0 text-[18px] sm:flex-1 sm:shrink', bad && 'input-error')}
+            value={address}
+            onChange={(e) => { setAddress(e.target.value); setBad(false); }}
+            aria-invalid={bad || undefined}
+            aria-describedby={bad ? 'nd-page-err' : 'nd-page-hint'}
+          />
+          <button type="submit" className={cx(BIG, 'h-14 shrink-0 bg-canary-300 text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>{account && !canDraft ? 'Write the brief' : 'Find who says no'}</button>
+        </div>
+        {bad && <p id="nd-page-err" role="alert" className="mt-2 text-[15px] text-red-600">Enter a public web address, like yourcompany.com/pricing.</p>}
+        <p id="nd-page-hint" className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-sand-700">
+          {canDraft
+            ? 'Foil reads the page and drafts the buyer and their needs. You check the draft first. Drafting counts as 1 of your monthly runs.'
+            : account
+              ? <>Drafting from your page needs a trial or a paid plan. <Link to="/settings/billing" className={TEXT}>See plans</Link>, or write the brief yourself.</>
+              : 'You create an account next. Then Foil reads the page and drafts the buyer and their needs for you to check.'}
+        </p>
+      </form>
+      {!(account && !canDraft) && <button type="button" onClick={writeByHand} className={cx(TEXT, 'mt-6 py-2 text-[15px]')}>Write the brief myself</button>}
     </Shell>
   );
 }
@@ -473,7 +617,7 @@ export function EditDeal() {
   const deal = useDeals((s) => s.drafts.find((d) => d.id === id));
   const updateDraft = useDeals((s) => s.updateDraft);
   if (!deal) return <Gone />;
-  const { id: _id, createdAt: _c, updatedAt: _u, ...fields } = deal;
+  const { id: _id, createdAt: _c, updatedAt: _u, drafted: _d, ...fields } = deal;
   return (
     <Shell crumb="Edit" title={`Edit “${deal.name}”`}>
       <p className="mt-1 max-w-[60ch] text-[16px] text-sand-700">If you change the deal or the needs, Foil starts a new result, so old and new answers never mix.</p>

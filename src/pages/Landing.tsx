@@ -13,7 +13,7 @@ const H2 = 'text-balance font-display text-[34px] font-extrabold leading-[1.04] 
 const TEXT_LINK = 'inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-white underline decoration-canary-300 decoration-2 underline-offset-4 hover:text-canary-300';
 
 const STEPS = [
-  { t: 'Paste', d: 'Add your page address and the competitor pages your buyers compare you with. Then describe the deal: the buyer, the budget and what each person needs.' },
+  { t: 'Paste', d: 'Give Foil your page address. It drafts who is buying and what each person needs. You fix what is wrong, and add competitors if you like.' },
   { t: 'Read', d: 'Five AI buyers read the same saved text and rate every vendor on every need. They can say no, and they can choose nobody.' },
   { t: 'Fix', d: 'See who blocks you, the need behind it and the sentence they stopped at. That is the line to rewrite first.' },
 ];

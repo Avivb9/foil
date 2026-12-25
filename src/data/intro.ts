@@ -22,8 +22,8 @@ export const INTRO = {
   steps: {
     heading: 'How it works',
     items: [
-      'Tell the buyers about the deal: who is buying, the budget, and what they need. Add your page and up to three competitors.',
-      'Foil saves a copy of each page and has the five buyers read them. Run it again to see whether the answer holds.',
+      'Paste your page address. Foil drafts who is buying and what they need, and you fix what is wrong. Add up to three competitors if you like.',
+      'Foil saves a copy of each page and has the five buyers read them. A quick read of 3 runs shows who is likely to say no. A full test of 20 shows whether it holds.',
       'See who says no and why. Change the page, publish it, then read it again and compare.',
     ],
   },

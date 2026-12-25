@@ -2,7 +2,7 @@ import { ROLE } from '../data/committee';
 import type { DraftDeal, DraftRequirement } from '../store/deals';
 import { normalisePage } from './firstPage';
 
-export type BriefFields = Omit<DraftDeal, 'id' | 'createdAt' | 'updatedAt'>;
+export type BriefFields = Omit<DraftDeal, 'id' | 'createdAt' | 'updatedAt' | 'drafted'>;
 
 /** The four buyers who can own a need. The economic buyer makes the final call instead. */
 export const NEED_OWNERS = Object.keys(ROLE).filter((r) => r !== 'economic_buyer');

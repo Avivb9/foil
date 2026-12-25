@@ -64,9 +64,11 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
   {
     group: 'Your first test',
     items: [
-      ['How do I test a page?', <>Choose Test my page and paste the address. Describe the deal and what each buyer needs. Then choose Read the pages, and Ask the buyers.</>],
+      ['How do I test a page?', <>Choose Test my page and paste the address. Foil reads it and drafts the buyer and their needs. Fix what is wrong, then ask the buyers.</>],
+      ['Can I write the brief myself?', <>Yes. Choose Write the brief myself under the address field. You can also change a draft at any time.</>],
+      ['What is a quick read?', <>Three runs, to show who is likely to say no. It is an early read, not a result. The full test takes it to 20 runs.</>],
       ['Which page should I use?', <>One that a buyer reads before a decision. Pricing and product pages give the clearest answers.</>],
-      ['What is a run?', <>One run is all five AI buyers reading your pages once. Answers vary, so one run proves little. Use 10 or more.</>],
+      ['What is a run?', <>One run is all five AI buyers reading your pages once. Answers vary, so one run proves little. Drafting a brief from your page also counts as one run.</>],
       ['How do I write a good need?', <>Write it the way the buyer would say it, such as “Our data must stay in the EU”. Keep one need to one line. <Link to="/deals/berlin?tab=brief" className={A}>See the example brief</Link>.</>],
     ],
   },
@@ -76,14 +78,14 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
       ['What does “blocks” mean?', <>The buyer who checks that need could not confirm it on your page. The page either fails the need or leaves it unclear.</>],
       ['What does “no vendor chosen” mean?', <>The buyers did not agree on anyone. This is a common result, and usually means every page left something open.</>],
       ['Can I trust the quotes?', <>Code checks every quote against the page. If the words are not there, the answer counts as unclear.</>],
-      ['How do I test a change?', <>Publish the change, then choose Read the pages again and ask the buyers again. The result shows what moved. You cannot test an unpublished draft yet.</>],
+      ['How do I test a change?', <>Publish the change, then choose Read the pages again on the test and ask the buyers. The result shows what moved. You cannot test an unpublished draft yet.</>],
     ],
   },
   {
     group: 'When something goes wrong',
     items: [
       ['Foil could not read my page', <>The page must be public. Pages behind a login, and pages that load their text late, may come back empty. Try another page on your site.</>],
-      ['A run failed', <>Failed runs do not count against your plan. Wait a minute and try again.</>],
+      ['A run failed', <>Failed runs and failed drafts do not count against your plan. Wait a minute and try again.</>],
       ['I did not get the email to confirm my account', <>Check your spam folder. Then write to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a>.</>],
     ],
   },
@@ -121,6 +123,9 @@ const CHANGES: { date: string; items: string[] }[] = [
   {
     date: '25 December 2026',
     items: [
+      'Start a test with one page address. Foil drafts the buyer and what they need, and you check it.',
+      'Quick read: three runs that show who is likely to say no, before you run the full test.',
+      'Each result has a “How we know” section with the method.',
       'You can edit a page test after you save it.',
       'New accounts start empty. The example sits in its own section.',
       'The result page now opens with who blocks your page, and why.',

@@ -58,6 +58,7 @@ flowchart LR
 
 ## Engineering notes
 
+- **Drafted briefs.** `POST /api/runs/draft` reads one page, makes one model call (`api/_lib/draft.ts`), and saves the copy the first test reads. It counts as one run, and a failed draft is refunded.
 - **Small prompts.** Prompts were cut from ~15K to ~3–4K tokens by evidence packs, which also made Groq's 8K tokens/minute limit workable.
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
@@ -73,7 +74,7 @@ flowchart LR
 | `/tour` | Product tour. Copy lives in `src/data/intro.ts` |
 | `/start` | Sign-up; reads `?plan=` and shows the chosen trial, then a short welcome and a four-step Get started list |
 | `/deals`, `/deals/berlin` | Page tests, and the example (result, added text, evidence, brief). All numbers come from `src/data/lab.json` |
-| `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Write a brief, read the pages, ask the buyers, edit the brief |
+| `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Paste an address (or `?write=1` to write the brief by hand), check the drafted brief, take a quick read of 3 runs, run the full test of 20, edit the brief |
 | `/positioning`, `/buyers`, `/reports` | Positioning checks, the buyers who read them, and reports. `/spars` and `/personas` redirect here |
 | `/help`, `/about`, `/changelog` | Help, who makes Foil, what changed (`src/pages/Info.tsx`) |
 | `/lab` | The public experiment write-up |

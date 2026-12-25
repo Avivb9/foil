@@ -24,6 +24,7 @@ import Start from './pages/Start';
 import Tour from './pages/Tour';
 import { readFirstPage } from './logic/firstPage';
 import { useCloud } from './lib/cloud';
+import { useDeals } from './store/deals';
 import { useOnboarding } from './store/onboarding';
 import { useUI } from './store/ui';
 
@@ -59,9 +60,9 @@ export default function App() {
   const welcomed = useOnboarding((s) => s.welcomed);
   const hasAccount = useCloud((s) => !!s.account);
 
-  // A new account sees the welcome once. Visitors who came for the example go straight to it.
+  // A new account sees the welcome once, never on top of their own page test. Visitors who came for the example go straight to it.
   useEffect(() => {
-    if (inApp && hasAccount && !welcomed && !readFirstPage()) useUI.getState().openIntro();
+    if (inApp && hasAccount && !welcomed && !readFirstPage() && !useDeals.getState().drafts.length) useUI.getState().openIntro();
   }, [inApp, hasAccount, welcomed]);
 
   // Marketing pages: honour #anchors, otherwise start at the top.

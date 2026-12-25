@@ -11,6 +11,8 @@ export interface RunReq {
 }
 export interface RunAgent {
   role: string;
+  model?: string;
+  citationStats?: { checked: number; verified: number };
   vendors: { vendor: string; fitScore: number; topConcern?: string; requirements: RunReq[] }[];
 }
 export interface Run {
@@ -24,6 +26,34 @@ export interface Run {
 /** Runs on one copy of the pages, leaving out any made before the brief last changed: they answered another question. */
 export const runsOf = (runs: Run[], snapshotId: string, briefChangedAt?: number) =>
   runs.filter((r) => r.snapshotId === snapshotId && (!briefChangedAt || new Date(r.createdAt).getTime() >= briefChangedAt));
+
+/** A first look. Too few runs to be a result. */
+export const QUICK_RUNS = 3;
+/** A full test. */
+export const FULL_RUNS = 20;
+/** Below this many runs the page says so, loudly. */
+export const isEarly = (n: number) => n < 10;
+
+/** 95% Wilson interval, in whole percent: where the true share plausibly sits. */
+export function likelyRange({ k, n }: Tally): { lo: number; hi: number } {
+  if (!n) return { lo: 0, hi: 100 };
+  const z2 = 1.96 ** 2;
+  const p = k / n;
+  const mid = p + z2 / (2 * n);
+  const half = 1.96 * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n));
+  const at = (x: number) => Math.min(100, Math.max(0, Math.round((x / (1 + z2 / n)) * 100)));
+  return { lo: at(mid - half), hi: at(mid + half) };
+}
+
+/** What stands behind a result: which model answered, and how many quotes were found on the page. */
+export function method(runs: Run[]) {
+  const agents = runs.flatMap((r) => r.agents);
+  return {
+    models: [...new Set(agents.map((a) => a.model).filter((m): m is string => !!m))],
+    checked: agents.reduce((s, a) => s + (a.citationStats?.checked ?? 0), 0),
+    verified: agents.reduce((s, a) => s + (a.citationStats?.verified ?? 0), 0),
+  };
+}
 
 export interface Tally {
   k: number;
