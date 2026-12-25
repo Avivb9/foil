@@ -59,11 +59,14 @@ flowchart LR
 ## Engineering notes
 
 - **Drafted briefs.** `POST /api/runs/draft` reads one page, makes one model call (`api/_lib/draft.ts`), and saves the copy the first test reads. It counts as one run, and a failed draft is refunded.
+- **Safe page reading.** `api/_lib/snapshot.ts` checks every address and redirect, and refuses private networks. It stops at 12 seconds or 3 MB, and never keeps the text of an error page.
+- **Same words, same copy.** Reading an unchanged page again reuses the earlier copy, so its runs still count. Runs also store the brief they answered, so a run counts only while the brief says the same thing.
+- **Failed runs cost nothing.** A run is refunded if the provider is busy, runs out of time or leaves out a vendor. The app tries once more, then stops and says why.
 - **Small prompts.** Prompts were cut from ~15K to ~3–4K tokens by evidence packs, which also made Groq's 8K tokens/minute limit workable.
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
 - **Locked-down storage.** Working data lives in an isolated Postgres schema, reachable only through secret-checked `SECURITY DEFINER` functions.
-- **Tested.** Unit tests: quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants.
+- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants.
 
 ## The app
 

@@ -1,10 +1,10 @@
 // POST /api/runs/draft {dealId, url, name} → {brief, snapshotId, pages, used, limit}
 // Reads one page, drafts the brief from it and keeps the copy, so the first test can
 // start from the same text. One model call; counts as one run against the plan.
-import { draftBrief, MIN_PAGE_CHARS } from '../_lib/draft.js';
+import { draftBrief } from '../_lib/draft.js';
 import type { Provider } from '../_lib/providers.js';
 import { pageRows, saveSnapshot } from '../_lib/save-snapshot.js';
-import { snapshotPage } from '../_lib/snapshot.js';
+import { MIN_PAGE_CHARS, snapshotPage } from '../_lib/snapshot.js';
 import { fail, json, requirePaid, useUnits } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
@@ -24,7 +24,7 @@ export async function POST(req: Request): Promise<Response> {
     if (page.error || page.chars < MIN_PAGE_CHARS) {
       return fail(
         page.error
-          ? 'Foil could not open that page. Check the address, and that the page is public.'
+          ? `Foil could not read that page. ${page.error}`
           : 'Foil opened that page but found almost no text on it. Try another page on your site.',
         422,
       );
@@ -37,7 +37,7 @@ export async function POST(req: Request): Promise<Response> {
     const provider: Provider = process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY ? 'groq' : 'gemini';
     const { draft } = await draftBrief(page, name, provider);
     const vendors = [{ name: draft.product, pages: [page] }];
-    const snapshotId = await saveSnapshot(gate.user.id, dealId, vendors);
+    const { id: snapshotId } = await saveSnapshot(gate.user.id, dealId, vendors);
     refund = null;
     return json({ brief: draft, snapshotId, pages: pageRows(vendors), used, limit: gate.limit });
   } catch (e) {

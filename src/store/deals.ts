@@ -9,6 +9,12 @@ export interface DraftRequirement {
   kind: 'must_have' | 'deal_breaker';
 }
 
+export interface LastResult {
+  owner: string | null;
+  k: number;
+  n: number;
+}
+
 export interface DraftDeal {
   id: string;
   name: string;
@@ -21,6 +27,8 @@ export interface DraftDeal {
   createdAt: number;
   /** When the deal or its needs last changed. Runs from before then answered another question. */
   updatedAt?: number;
+  /** The latest answer, so the list can show it: who blocks most often, or nobody. */
+  last?: LastResult;
   /** Drafted by Foil and not checked by the user yet. */
   drafted?: boolean;
 }
@@ -31,6 +39,8 @@ interface DealsState {
   updateDraft: (id: string, patch: Omit<DraftDeal, 'id' | 'createdAt' | 'updatedAt'>) => void;
   /** Saves edits to a brief nobody has been asked about yet, so there is no older result to set aside. */
   reviewDraft: (id: string, patch: Partial<Omit<DraftDeal, 'id' | 'createdAt' | 'updatedAt'>>) => void;
+  /** Remembers the latest answer. Not an edit, so runs keep counting. */
+  noteResult: (id: string, last: LastResult | undefined) => void;
   deleteDraft: (id: string) => void;
 }
 
@@ -47,8 +57,22 @@ export const useDeals = create<DealsState>()(
       },
       updateDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: briefChanged(x, patch) ? Date.now() : x.updatedAt } : x)) })),
       reviewDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+      noteResult: (id, last) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, last } : x)) })),
       deleteDraft: (id) => set((s) => ({ drafts: s.drafts.filter((x) => x.id !== id) })),
     }),
     { name: 'foil-deals-v1', storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+/** The account's saved tests, plus any made signed out in this browser. */
+export function mergeDeals(saved: string, local: string): string {
+  try {
+    const a = JSON.parse(saved) as { state: Pick<DealsState, 'drafts'> };
+    const b = JSON.parse(local) as { state: Pick<DealsState, 'drafts'> };
+    const have = new Set(a.state.drafts.map((d) => d.id));
+    const extra = (b.state.drafts ?? []).filter((d) => !have.has(d.id));
+    return extra.length ? JSON.stringify({ ...a, state: { ...a.state, drafts: [...extra, ...a.state.drafts] } }) : saved;
+  } catch {
+    return saved;
+  }
+}

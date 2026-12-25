@@ -70,3 +70,34 @@ describe('workspace', () => {
     expect('members' in s).toBe(false);
   });
 });
+
+describe('signing in with work already in this browser', () => {
+  beforeEach(() => vi.unstubAllGlobals());
+  const state = () => saved.get(KEY)!;
+
+  it('adds the visitor’s own checks to the account’s, once, and leaves the examples behind', async () => {
+    let store = await load();
+    store.getState().adoptAccount(profile);
+    const old = store.getState().createSpar({ company: 'Old' });
+    const account = state();
+    store = await load();
+    const mine = store.getState().createSpar({ company: 'New' });
+    const { mergeWorkspace } = await import('../src/store/app');
+    const merged = mergeWorkspace(account, state());
+    const out = JSON.parse(merged).state;
+    expect(out.spars.map((x: { id: string }) => x.id)).toEqual([mine, old]);
+    expect(out.spars[0].owner).toBe('Ada');
+    expect(out.reports).toEqual([]);
+    expect(out.profile.email).toBe('ada@example.com');
+    expect(mergeWorkspace(merged, state())).toBe(merged);
+    expect(mergeWorkspace(account, 'broken')).toBe(account);
+  });
+  it('does the same for page tests', async () => {
+    await load();
+    const { mergeDeals } = await import('../src/store/deals');
+    const t = (...ids: string[]) => JSON.stringify({ state: { drafts: ids.map((id) => ({ id })) }, version: 0 });
+    expect(JSON.parse(mergeDeals(t('a'), t('b', 'a'))).state.drafts.map((d: { id: string }) => d.id)).toEqual(['b', 'a']);
+    expect(mergeDeals(t('a'), t('a'))).toBe(t('a'));
+    expect(mergeDeals(t('a'), 'broken')).toBe(t('a'));
+  });
+});

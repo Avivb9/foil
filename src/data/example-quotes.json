@@ -1,0 +1,12 @@
+{
+  "about": "The words the blocking buyers quoted in the published Berlin experiment. Each text is the passage every one of those blocks quoted, whole or in part. All were found on the saved page by code.",
+  "snapshot": "product-analytics-eu-series-b@2026-11-19-b69092a140",
+  "pagesRead": "19 November 2026",
+  "before": {
+    "technical_evaluator": { "text": "Write SQL queries directly against your data without a separate data warehouse", "url": "https://posthog.com/product-analytics", "blocks": 16 },
+    "procurement": { "text": "Generous monthly free tiers on every product, usage-based pricing after that, and no surprise bills.", "url": "https://posthog.com/pricing", "blocks": 14 }
+  },
+  "after": {
+    "procurement": { "text": "PostHog has per-product usage-based pricing. This means you only pay for what you use, such as events captured, sessions recorded, and flags requested.", "url": "https://posthog.com/pricing", "blocks": 17 }
+  }
+}

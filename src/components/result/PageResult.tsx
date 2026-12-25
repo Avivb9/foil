@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ROLE } from '../../data/committee';
-import { kOfN, share, type BuyerResult, type Need, type Tally } from '../../logic/pageTest';
+import { biggestMove, isEarly, kOfN, share, type BuyerResult, type Need, type Tally } from '../../logic/pageTest';
 import { cx } from '../ui';
 
 /** The one football wink: a red card, always next to the word "Blocks". */
@@ -45,6 +45,9 @@ function Score({ vendors, none, n }: { vendors: { name: string; chosen: number }
   );
 }
 
+/** Percentages only help once there are enough runs to divide. */
+const often = (t: Tally) => (isEarly(t.n) ? kOfN(t) : `${kOfN(t)} (${share(t)}%)`);
+
 function NeedRow({ need, kind, wasLabel }: { need: Need; kind?: 'must_have' | 'deal_breaker'; wasLabel?: string }) {
   const blocks = need.blocked.k > 0;
   return (
@@ -53,19 +56,18 @@ function NeedRow({ need, kind, wasLabel }: { need: Need; kind?: 'must_have' | 'd
         <span className="text-sand-600">{kind === 'deal_breaker' ? 'Deal-breaker: ' : 'Needs: '}</span>
         <span className="font-semibold">{need.text}</span>
       </p>
-      {blocks && need.quote ? (
+      {blocks && need.quote && (
         <figure className="mt-2">
           <blockquote className="text-[16px] leading-relaxed text-sand-900">
             <q className="bg-canary-100 box-decoration-clone px-1 py-0.5">{need.quote.text}</q>
           </blockquote>
           <figcaption className="mt-1.5 [overflow-wrap:anywhere] text-[13.5px] text-sand-600">The sentence behind it{need.quote.url ? `, from ${need.quote.url.replace(/^https?:\/\//, '')}` : ''}</figcaption>
         </figure>
-      ) : (
-        (blocks || need.was) && need.note && <p className="mt-1.5 text-[15px] leading-relaxed text-sand-700">{need.note}</p>
       )}
+      {(blocks || need.was) && need.note && <p className="mt-1.5 text-[15px] leading-relaxed text-sand-700">{need.note}</p>}
       {need.was && (
         <p className="mt-1.5 text-[14px] text-sand-600">
-          {wasLabel}: blocked in {kOfN(need.was)} ({share(need.was)}%). Now {kOfN(need.blocked)} ({share(need.blocked)}%).
+          {wasLabel}: blocked in {often(need.was)}. Now {often(need.blocked)}.
         </p>
       )}
     </div>
@@ -107,6 +109,7 @@ export function PageResult({
   children?: ReactNode;
 }) {
   const top = buyers[0];
+  const move = biggestMove(buyers);
   const blocking = buyers.filter((b) => b.blocked.k > 0);
   const clear = buyers.filter((b) => b.blocked.k === 0);
   const chosen = vendors.find((v) => v.name === vendor)?.chosen ?? 0;
@@ -121,6 +124,17 @@ export function PageResult({
         <p aria-live="polite" className="mt-2 max-w-[24ch] text-balance font-display text-[34px] font-extrabold leading-[1.04] text-ember-900 sm:max-w-none sm:text-[44px]">
           {top && top.blocked.k > 0 ? `${ROLE[top.id] ?? top.id} blocks ${vendor} in ${kOfN(top.blocked)} ${n === 1 ? 'run' : 'runs'}.` : `No buyer blocks ${vendor} in ${n === 1 ? 'this run' : 'these runs'}.`}
         </p>
+        {move !== undefined && (
+          <p className="mt-3 text-[16px] text-sand-900">
+            {move ? (
+              <>
+                <span className="font-semibold">Biggest change since the earlier copy:</span> {ROLE[move.id] ?? move.id} blocked in {often(move.was!)}, now {often(move.blocked)}.
+              </>
+            ) : (
+              'No buyer changed their answer since the earlier copy.'
+            )}
+          </p>
+        )}
       </div>
 
       <Score vendors={vendors} none={none} n={n} />

@@ -10,7 +10,7 @@ const AGENCY_URL = 'mailto:hello@avivbraun.com?subject=Foil%20for%20an%20agency'
 
 export function BillingToggle({ value, onChange, dark }: { value: Billing; onChange: (b: Billing) => void; dark?: boolean }) {
   return (
-    <div role="radiogroup" aria-label="Billing period" className={cx('inline-flex border-2 p-1', dark ? 'border-ember-600 bg-ember-800' : 'border-ember-700 bg-white')}>
+    <div role="group" aria-label="Billing period" className={cx('inline-flex border-2 p-1', dark ? 'border-ember-600 bg-ember-800' : 'border-ember-700 bg-white')}>
       {(
         [
           ['monthly', 'Monthly'],
@@ -19,8 +19,8 @@ export function BillingToggle({ value, onChange, dark }: { value: Billing; onCha
       ).map(([id, label]) => (
         <button
           key={id}
-          role="radio"
-          aria-checked={value === id}
+          type="button"
+          aria-pressed={value === id}
           onClick={() => onChange(id)}
           className={cx(
             'press h-9 whitespace-nowrap px-3.5 font-display text-[16px] font-bold',
@@ -95,7 +95,7 @@ export function PlanGrid({ billing }: { billing: Billing }) {
             <ul className="mt-4 flex-1 space-y-2.5">
               {p.features.map((f) => (
                 <li key={f} className="flex gap-2.5 text-[14px] leading-snug text-ember-100">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-canary-300" aria-hidden />
+                  {!p.soon && p.price !== null && <Check className="mt-0.5 h-4 w-4 shrink-0 text-canary-300" aria-hidden />}
                   {f}
                 </li>
               ))}
@@ -119,7 +119,7 @@ export function PlanGrid({ billing }: { billing: Billing }) {
                 <SecondaryLink to={to} className="w-full">{p.cta}</SecondaryLink>
               )}
               <p className="mt-2.5 text-center text-[12.5px] text-ember-300">
-                {p.soon ? 'Not on sale yet.' : hasAccount && p.trial ? 'Secure checkout by Stripe. Cancel anytime.' : p.trial ? 'No card needed. Cancel anytime.' : p.price === 0 ? 'No card, no time limit.' : 'Tell us what you need.'}
+                {p.soon ? 'Not on sale yet.' : hasAccount && p.trial ? 'Secure checkout by Stripe. Cancel anytime.' : p.trial ? 'No card needed. Cancel anytime.' : p.price === 0 ? 'No card, no time limit.' : 'Opens an email to Foil.'}
               </p>
             </div>
           </section>

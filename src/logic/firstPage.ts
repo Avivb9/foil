@@ -58,3 +58,6 @@ export function clearFirstPage() {
 
 /** Where a new account lands: its own page test if an address is waiting, else the list, where both starting points are. */
 export const firstStop = () => (readFirstPage() ? '/deals/new' : '/deals');
+
+/** Only paths on this site. A link from an email must never send someone elsewhere after sign-in. */
+export const safeNext = (next: string | null, fallback: string) => (next && /^\/(?![/\\])/.test(next) && !/[\t\n\r]/.test(next) ? next : fallback);

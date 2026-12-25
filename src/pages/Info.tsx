@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PrimaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { TRIAL_DAYS } from '../data/pricing';
+import { useTestLink } from '../lib/testLink';
 
 const CONTACT = 'hello@avivbraun.com';
 const MAKER = 'https://avivbraun.com/?utm_source=foil&utm_medium=referral&utm_campaign=foil&utm_content=about';
@@ -35,11 +36,12 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function About() {
+  const testLink = useTestLink();
   return (
-    <Page title="About Foil" intro="Foil shows B2B marketers who would say no to their page, and which line to fix.">
+    <Page title="About Foil" intro="Foil shows B2B marketers who would say no to their page, and what to fix first.">
       <Part title="Why it exists">
         <p>A page rarely loses a deal because everyone dislikes it. It loses because one person could not find the answer they needed. Often that person never tells you.</p>
-        <p>Foil gives your page to five AI buyers. Each one checks different needs. You see who blocks, how often, and the sentence they stopped at.</p>
+        <p>Foil gives your page to five AI buyers. Each one checks different needs. You see who blocks, how often, and the sentence they stopped at. If no sentence answers their need, Foil tells you that instead.</p>
       </Part>
       <Part title="What it cannot do">
         <p>Foil does not predict whether you will win a deal. AI buyers are not real people. They read only the pages you give them, and a real buyer also asks colleagues, reads reviews and talks to sales.</p>
@@ -55,7 +57,7 @@ export function About() {
           <a href={MAKER} className={A}>Aviv Braun</a>, a product marketer, builds and runs Foil. Questions and complaints go straight to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a>.
         </p>
       </Part>
-      <div className="mt-12"><PrimaryLink to="/start?plan=pmm" className="ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300">Test my page</PrimaryLink></div>
+      <div className="mt-12"><PrimaryLink to={testLink} className="ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300">Test my page</PrimaryLink></div>
     </Page>
   );
 }
@@ -78,7 +80,8 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
       ['What does “blocks” mean?', <>The buyer who checks that need could not confirm it on your page. The page either fails the need or leaves it unclear.</>],
       ['What does “no vendor chosen” mean?', <>The buyers did not agree on anyone. This is a common result, and usually means every page left something open.</>],
       ['Can I trust the quotes?', <>Code checks every quote against the page. If the words are not there, the answer counts as unclear.</>],
-      ['How do I test a change?', <>Publish the change, then choose Read the pages again on the test and ask the buyers. The result shows what moved. You cannot test an unpublished draft yet.</>],
+      ['Are the buyers in a positioning check AI too?', <>No. They follow written rules, so the same words always get the same answer. Only page tests use AI buyers.</>],
+      ['How do I test a change?', <>Publish the change, then choose Read the pages again on the test and ask the buyers. The result shows what moved. If the words on the page are the same, Foil keeps the earlier copy and its runs. You cannot test an unpublished draft yet.</>],
     ],
   },
   {
@@ -86,7 +89,7 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
     items: [
       ['Foil could not read my page', <>The page must be public. Pages behind a login, and pages that load their text late, may come back empty. Try another page on your site.</>],
       ['A run failed', <>Failed runs and failed drafts do not count against your plan. Wait a minute and try again.</>],
-      ['I did not get the email to confirm my account', <>Check your spam folder. Then write to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a>.</>],
+      ['I did not get the email to confirm my account', <>Check your spam folder. Then sign in with your password and choose Send the link again. Still nothing? Write to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a>.</>],
     ],
   },
   {
@@ -126,7 +129,12 @@ const CHANGES: { date: string; items: string[] }[] = [
       'Start a test with one page address. Foil drafts the buyer and what they need, and you check it.',
       'Quick read: three runs that show who is likely to say no, before you run the full test.',
       'Each result has a “How we know” section with the method.',
-      'You can edit a page test after you save it.',
+      'You can edit a page test after you save it. Undo the edit, and the earlier runs count again.',
+      'After you change a page, the result names the buyer whose answer moved most.',
+      'The list of page tests shows the latest answer for each page.',
+      'Failed runs are tried once more, never counted, and the test shows how many runs you have left.',
+      'Work you start before signing in is added to your account when you sign in.',
+      'The example shows the sentence each buyer stopped at.',
       'New accounts start empty. The example sits in its own section.',
       'The result page now opens with who blocks your page, and why.',
       'Plain words across the site and the app.',

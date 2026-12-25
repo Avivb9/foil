@@ -11,6 +11,12 @@ export const TRIAL_DAYS = 14;
 /** Months charged when billed yearly: 20% off, so 12 months cost 9.6. */
 export const ANNUAL_MONTHS_PAID = 9.6;
 
+/** Runs each plan includes per month. The server enforces the same numbers (PAID_PLANS in api/_saas.ts). */
+export const RUNS_PER_MONTH: Record<string, number> = { free: 0, pmm: 200, team: 1000 };
+/** One draft and 20 runs. */
+export const RUNS_PER_FULL_TEST = 21;
+const FULL_TESTS = Math.floor(RUNS_PER_MONTH.pmm / RUNS_PER_FULL_TEST);
+
 export type Billing = 'monthly' | 'annual';
 
 export interface Plan {
@@ -37,7 +43,7 @@ export const PLANS: Plan[] = [
     unit: 'forever',
     blurb: 'Explore the example and check your positioning.',
     runs: 'Example and positioning checks',
-    features: ['A finished example, fully open', 'Positioning checks with five buyers', 'Reports you can keep'],
+    features: ['A finished example, fully open', 'Positioning checks with five buyers that follow written rules, not AI', 'Reports you can keep'],
     cta: 'Start free',
   },
   {
@@ -46,8 +52,8 @@ export const PLANS: Plan[] = [
     price: 10,
     unit: 'per month',
     blurb: 'For one marketer testing their own pages.',
-    runs: '3 page tests, 200 runs a month',
-    features: ['Foil drafts the buyer and their needs from your page', 'Your page and your competitors’ pages', 'Page text saved, so every run reads the same words', 'Every quote checked against the page'],
+    runs: `3 page tests, ${RUNS_PER_MONTH.pmm} runs a month`,
+    features: [`Enough runs to test each page in full ${Math.floor(FULL_TESTS / 3)} times a month`, 'Foil drafts the buyer and their needs from your page', 'Your page and your competitors’ pages', 'Page text saved, so every run reads the same words', 'Every quote checked against the page'],
     cta: 'Start 14 days free',
     featured: true,
     trial: true,
@@ -69,8 +75,8 @@ export const PLANS: Plan[] = [
     price: null,
     unit: '',
     blurb: 'For people testing pages for several clients.',
-    runs: 'Contact me',
-    features: ['Tell me how many clients and pages you have'],
+    runs: 'Agreed by email',
+    features: ['Tell us how many clients and pages you have'],
     cta: 'Send an email',
   },
 ];
@@ -89,7 +95,7 @@ export const BILLING_FAQ = [
     a: `Solo starts with ${TRIAL_DAYS} days free. No card. When it ends you pick a plan or stay on Free, and your work stays where it is.`,
   },
   { q: 'Can I cancel anytime?', a: 'Yes. Monthly plans stop at the end of the month you cancel in. Yearly plans run to the end of the year you paid for.' },
-  { q: 'What is a run?', a: 'Five buyers read every page in a test once, rate every need and reach a decision. A clear result usually takes about 20 runs.' },
+  { q: 'What is a run?', a: `Five buyers read every page in a test once, rate every need and reach a decision. A clear result usually takes about 20 runs, and drafting a brief counts as one. So ${RUNS_PER_MONTH.pmm} runs cover about ${FULL_TESTS} full tests.` },
   { q: 'What happens if I run out of runs?', a: 'Runs pause until next month. You are never charged extra.' },
-  { q: 'What happens to my pages?', a: 'Foil saves the text of each page, so every run reads the same words.' },
+  { q: 'What happens to my pages?', a: 'Foil saves the text of each page, so every run reads the same words. When the buyers read it, the text goes to an AI model provider, today Google Gemini.' },
 ];

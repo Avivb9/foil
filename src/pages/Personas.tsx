@@ -58,7 +58,7 @@ export default function Personas() {
         <div>
           <h1 className="font-display text-[36px] font-extrabold text-ember-900 leading-tight">Buyers</h1>
           <p className="mt-1 max-w-2xl text-sm text-sand-600">
-            These buyers react to your positioning checks. Each one cares about one thing and pushes back on the part of your statement that covers it. Page tests use their own five buyers.
+            These buyers react to your positioning checks. Each one cares about one thing and pushes back on the part of your statement that covers it. They follow written rules, not AI. Page tests use their own five buyers.
           </p>
         </div>
         <div className="flex items-center gap-2">

@@ -354,7 +354,8 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(
-        'relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors disabled:opacity-50',
+        // The switch looks small, but the whole 44px around it can be tapped.
+        "relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-x-1 before:-inset-y-[11px] before:content-[''] disabled:opacity-50",
         checked ? 'bg-ember-500' : 'bg-sand-300',
       )}
     >

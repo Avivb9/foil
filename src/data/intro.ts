@@ -2,7 +2,7 @@
 
 export const INTRO = {
   title: 'See how Foil works',
-  tagline: 'Find out who will say no to your page, and which words stop them.',
+  tagline: 'Find out who will say no to your page, and what to fix first.',
 
   what: {
     heading: 'What Foil does',

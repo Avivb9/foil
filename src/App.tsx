@@ -1,25 +1,16 @@
-import { useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { IntroOverlay } from './components/IntroOverlay';
+import { Screen } from './components/Screen';
 import { Toaster } from './components/Toaster';
 import { DealView, DealsList, EditDeal, NewDeal } from './pages/Deals';
-import Lab from './pages/Lab';
-import Label from './pages/Label';
 import Landing from './pages/Landing';
-import NewSpar from './pages/NewSpar';
 import NotFound from './pages/NotFound';
-import Personas from './pages/Personas';
 import Pricing from './pages/Pricing';
-import ReportView from './pages/ReportView';
-import Reports from './pages/Reports';
-import Settings from './pages/Settings';
-import SharedReport from './pages/SharedReport';
 import SignIn, { AuthCallback, BillingDone } from './pages/Auth';
 import { About, Changelog, Help } from './pages/Info';
 import { Privacy, Terms } from './pages/Legal';
-import SparWorkspace from './pages/SparWorkspace';
-import SparsList from './pages/SparsList';
 import Start from './pages/Start';
 import Tour from './pages/Tour';
 import { readFirstPage } from './logic/firstPage';
@@ -27,6 +18,18 @@ import { useCloud } from './lib/cloud';
 import { useDeals } from './store/deals';
 import { useOnboarding } from './store/onboarding';
 import { useUI } from './store/ui';
+
+// Loaded when opened, so a visitor to the site does not download the charts and the whole app first.
+const Lab = lazy(() => import('./pages/Lab'));
+const Label = lazy(() => import('./pages/Label'));
+const NewSpar = lazy(() => import('./pages/NewSpar'));
+const Personas = lazy(() => import('./pages/Personas'));
+const ReportView = lazy(() => import('./pages/ReportView'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Settings = lazy(() => import('./pages/Settings'));
+const SharedReport = lazy(() => import('./pages/SharedReport'));
+const SparWorkspace = lazy(() => import('./pages/SparWorkspace'));
+const SparsList = lazy(() => import('./pages/SparsList'));
 
 const PUBLIC = [/^\/about/, /^\/help/, /^\/changelog/, /^\/$/, /^\/pricing/, /^\/start/, /^\/tour/, /^\/share\//, /^\/signin/, /^\/auth\//, /^\/billing\//, /^\/terms/, /^\/privacy/, /^\/label/, /^\/lab/];
 
@@ -50,7 +53,7 @@ const TITLES: [RegExp, string][] = [
 ];
 
 export default function App() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
   useEffect(() => {
     const t = TITLES.find(([re]) => re.test(pathname))?.[1];
     if (t) document.title = `${t} | Foil`;
@@ -68,9 +71,15 @@ export default function App() {
   // Marketing pages: honour #anchors, otherwise start at the top.
   useEffect(() => {
     if (inApp) return;
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+    const target = hash ? document.getElementById(hash.slice(1)) : null;
+    // A link to a field should leave the visitor ready to type in it.
+    if (target instanceof HTMLInputElement) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center' });
+    } else if (target) target.scrollIntoView();
     else window.scrollTo(0, 0);
-  }, [pathname, hash, inApp]);
+    // The key makes a second click on the same link work too.
+  }, [pathname, hash, key, inApp]);
 
   return (
     <>
@@ -96,7 +105,7 @@ export default function App() {
           <Route path="settings/:tab" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="share/:slug" element={<SharedReport />} />
+        <Route path="share/:slug" element={<Screen><SharedReport /></Screen>} />
         <Route path="signin" element={<SignIn />} />
         <Route path="auth/callback" element={<AuthCallback />} />
         <Route path="billing/done" element={<BillingDone />} />
@@ -105,8 +114,8 @@ export default function App() {
         <Route path="about" element={<About />} />
         <Route path="help" element={<Help />} />
         <Route path="changelog" element={<Changelog />} />
-        {import.meta.env.DEV && <Route path="label" element={<Label />} />}
-        <Route path="lab" element={<Lab />} />
+        {import.meta.env.DEV && <Route path="label" element={<Screen><Label /></Screen>} />}
+        <Route path="lab" element={<Screen><Lab /></Screen>} />
       </Routes>
       {inApp && <IntroOverlay />}
       <Toaster />

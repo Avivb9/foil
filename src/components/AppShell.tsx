@@ -30,6 +30,7 @@ import { GUIDE, useOnboarding } from '../store/onboarding';
 import { toast, useUI } from '../store/ui';
 import { CommandPalette } from './CommandPalette';
 import { Logo } from './Logo';
+import { Screen } from './Screen';
 import { Avatar, Kbd, Menu, Modal, cx, modKey, useDialogFocus } from './ui';
 
 const NAV = [
@@ -107,7 +108,9 @@ export function AppShell() {
         <Topbar onMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
         <AccountBar />
         <main id="main" ref={mainRef} tabIndex={-1} className="relative flex-1 overflow-y-auto focus:outline-none print:overflow-visible">
-          <Outlet />
+          <Screen>
+            <Outlet />
+          </Screen>
         </main>
       </div>
       <CommandPalette />
@@ -247,13 +250,16 @@ function GuideCard({ onPick }: { onPick?: () => void }) {
 /** One line under the top bar: example-data note, trial countdown or a billing problem. */
 function AccountBar() {
   const { ready, session, account } = useCloud();
+  const { pathname } = useLocation();
   if (!ready) return null;
   let tone: 'info' | 'warn' | 'ok' = 'info';
   let text: string;
   let action: { label: string; to: string };
   if (!session) {
+    // The page itself asks for the address there, so a second invitation would only repeat it.
+    if (pathname === '/deals/new') return null;
     text = 'You’re looking at example data.';
-    action = { label: 'Test your own page', to: '/start?plan=pmm' };
+    action = { label: 'Test your own page', to: '/deals/new' };
   } else {
     const sum = planSummary(account, (id) => planById(id)?.name ?? id);
     if (!sum) return null;

@@ -60,7 +60,14 @@ export function DealsList() {
                   <span className="block text-[17px] font-semibold text-sand-900">{d.name}</span>
                   <span className="block truncate text-[14px] text-sand-600">{d.vendors[0]?.url ? shortPage(d.vendors[0].url) : 'No page address yet'}</span>
                 </span>
-                <span className="truncate text-[14px] text-sand-700">{d.vendors.map((v) => v.name).filter(Boolean).join(', ')}</span>
+                <span className="min-w-0 text-[14px] text-sand-700">
+                  {d.last && (
+                    <span className="block font-semibold text-sand-900">
+                      {d.last.owner ? `${ROLE[d.last.owner] ?? d.last.owner} blocks in ${d.last.k} of ${d.last.n}` : `Nobody blocks in ${d.last.n} ${d.last.n === 1 ? 'run' : 'runs'}`}
+                    </span>
+                  )}
+                  <span className="block truncate">{d.vendors.map((v) => v.name).filter(Boolean).join(', ')}</span>
+                </span>
                 <span className="text-[14px] text-sand-600">Saved {relativeTime(new Date(d.updatedAt ?? d.createdAt).toISOString())}</span>
               </Link>
               <button

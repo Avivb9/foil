@@ -18,6 +18,8 @@ const good = {
   ],
 };
 
+vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '93.184.216.34', family: 4 }] }));
+
 describe('cleanDraft', () => {
   it('keeps one need for each buyer, in a fixed order, with one deal-breaker at most', () => {
     const d = cleanDraft(good, 'X');

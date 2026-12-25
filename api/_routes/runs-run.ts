@@ -1,48 +1,15 @@
 // POST /api/runs/run {dealId, snapshotId, brief} → one full committee run.
 // The client calls this once per run, so each request stays well inside the
 // function time limit. Each run counts against the plan's monthly allowance.
-import { ROLE_KEYS, runAgent, type DealBrief, type RoleKey, type Vendor } from '../_lib/agent.js';
+import { ROLE_KEYS, runAgent, type Vendor } from '../_lib/agent.js';
+import { toBrief, type DraftBrief } from '../_lib/brief.js';
 import { decide } from '../_lib/committee.js';
-import type { Provider } from '../_lib/providers.js';
+import { ProviderError, type Provider } from '../_lib/providers.js';
 import { fail, json, requirePaid, rpc, secret, useUnits } from '../_saas.js';
 
-
-
+/** Every model call must end inside the function's 120 seconds, or a failed run could not be given back. */
+const BUDGET_MS = 95_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const STOP = new Set(['with', 'that', 'this', 'from', 'have', 'than', 'they', 'their', 'into', 'more', 'less', 'your', 'about', 'should', 'must', 'without']);
-
-interface DraftBrief {
-  name?: string;
-  buyer?: string;
-  need?: string;
-  budget?: string;
-  statusQuo?: string;
-  stack?: string[];
-  requirements?: { id?: string; text?: string; owner?: string; kind?: string }[];
-}
-
-/** Turns the brief the customer wrote into the shape the agents read. */
-function toBrief(dealId: string, d: DraftBrief): DealBrief {
-  const reqs = (d.requirements ?? [])
-    .filter((r) => r.text && String(r.text).trim())
-    .slice(0, 8)
-    .map((r, i) => {
-      const text = String(r.text).trim().slice(0, 200);
-      const owner = (ROLE_KEYS as string[]).includes(String(r.owner)) ? (r.owner as RoleKey) : 'champion';
-      const terms = [...new Set(text.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length >= 4 && !STOP.has(w)))];
-      return { id: String(r.id || `R${i + 1}`).slice(0, 8), kind: r.kind === 'deal_breaker' ? ('deal_breaker' as const) : ('must_have' as const), text, owner, terms };
-    });
-  const s = (v: unknown, fallback: string) => String(v ?? '').trim().slice(0, 300) || fallback;
-  return {
-    id: dealId,
-    buyer: s(d.buyer, 'A B2B company evaluating vendors'),
-    need: s(d.need, 'Not stated'),
-    stack: (d.stack ?? []).map(String).slice(0, 8),
-    budget: s(d.budget, 'Not stated'),
-    statusQuo: s(d.statusQuo, 'Keep the current approach'),
-    requirements: reqs,
-  };
-}
 
 export async function POST(req: Request): Promise<Response> {
   let refund: (() => Promise<unknown>) | null = null;
@@ -50,7 +17,7 @@ export async function POST(req: Request): Promise<Response> {
     const gate = await requirePaid(req);
     if (gate instanceof Response) return gate;
     const body = (await req.json().catch(() => ({}))) as { dealId?: string; snapshotId?: string; brief?: DraftBrief };
-    const dealId = String(body.dealId ?? '');
+    const dealId = String(body.dealId ?? '').slice(0, 80);
     const snapshotId = String(body.snapshotId ?? '');
     const brief = toBrief(dealId, body.brief ?? {});
     if (!brief.requirements.length) return fail('Add at least one need to the brief.');
@@ -67,7 +34,7 @@ export async function POST(req: Request): Promise<Response> {
     const provider: Provider = process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY ? 'groq' : 'gemini';
     // Stagger the five desks so they do not hit the model API in the same instant.
     const agents = await Promise.all(
-      ROLE_KEYS.map((role, k) => sleep(k * 600).then(() => runAgent({ role, brief, vendors: snap.vendors, provider, charsPerVendor: 3200, maxAttempts: 3 }))),
+      ROLE_KEYS.map((role, k) => sleep(k * 600).then(() => runAgent({ role, brief, vendors: snap.vendors, provider, charsPerVendor: 3200, maxAttempts: 3, budgetMs: BUDGET_MS }))),
     );
     const outcome = decide(agents, brief);
     const record = { dealId, snapshotId, brief, provider, model: agents[0].model, promptVersion: agents[0].promptVersion, outcome, agents };
@@ -83,8 +50,7 @@ export async function POST(req: Request): Promise<Response> {
     console.error(e);
     // A failed run does not count against the plan.
     if (refund) await refund().catch(() => undefined);
-    const msg = e instanceof Error ? e.message : '';
-    if (/429|rate|quota/i.test(msg)) return fail('The model service is busy. Wait a minute and run again.', 503);
-    return fail('That run failed and was not counted. Try again.', 500);
+    if (e instanceof ProviderError && [429, 503, 504].includes(e.status)) return fail('The AI model is busy. That run was not counted. Wait a minute and try again.', 503);
+    return fail('A run failed and was not counted. Try again.', 500);
   }
 }

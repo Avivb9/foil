@@ -1,17 +1,17 @@
-// POST /api/runs/freeze {dealId, vendors:[{name,url}]} → {snapshotId, pages}
+// POST /api/runs/freeze {dealId, vendors:[{name,url}], previousId?} → {snapshotId, changed, pages}
 // Freezes the customer's vendor pages once, so every committee run for this
 // deal reads exactly the same text. Needs a paid plan or an active trial.
 import { pageRows, saveSnapshot } from '../_lib/save-snapshot.js';
-import { snapshotPage } from '../_lib/snapshot.js';
+import { MIN_PAGE_CHARS, snapshotPage } from '../_lib/snapshot.js';
 import { fail, json, requirePaid } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
   try {
     const gate = await requirePaid(req);
     if (gate instanceof Response) return gate;
-    const body = (await req.json().catch(() => ({}))) as { dealId?: string; vendors?: { name?: string; url?: string }[] };
+    const body = (await req.json().catch(() => ({}))) as { dealId?: string; vendors?: { name?: string; url?: string }[]; previousId?: string };
     const dealId = String(body.dealId ?? '').slice(0, 80);
-    const vendors = (body.vendors ?? [])
+    const vendors = (Array.isArray(body.vendors) ? body.vendors : [])
       .map((v) => ({ name: String(v.name ?? '').trim().slice(0, 60), url: String(v.url ?? '').trim() }))
       .filter((v) => v.name && v.url)
       .slice(0, 4);
@@ -21,14 +21,15 @@ export async function POST(req: Request): Promise<Response> {
     const frozen = await Promise.all(
       vendors.map(async (v) => ({ name: v.name, pages: await Promise.all(v.url.split(/[\s,]+/).filter(Boolean).slice(0, 3).map(snapshotPage)) })),
     );
-    const readable = frozen.filter((v) => v.pages.some((p) => p.chars > 200));
-    if (!readable.length) {
-      return fail('None of those pages could be read. Check the addresses are public web pages, not behind a login.', 422);
+    // The first vendor is the customer's own page. Without it there is nothing to test, and the last good copy stays.
+    const own = frozen[0].pages;
+    if (!own.some((p) => p.chars >= MIN_PAGE_CHARS)) {
+      return fail(`Foil could not read your page. ${own.find((p) => p.error)?.error ?? 'It has almost no text, or needs a browser to show it.'} The buyers were not asked.`, 422);
     }
-    const snapshotId = await saveSnapshot(gate.user.id, dealId, frozen);
-    return json({ snapshotId, pages: pageRows(frozen) });
+    const { id, changed } = await saveSnapshot(gate.user.id, dealId, frozen, body.previousId ? String(body.previousId) : undefined);
+    return json({ snapshotId: id, changed, pages: pageRows(frozen) });
   } catch (e) {
     console.error(e);
-    return fail('Could not read the pages. Try again in a minute.', 500);
+    return fail('Foil could not save a copy of the pages. Try again in a minute.', 500);
   }
 }

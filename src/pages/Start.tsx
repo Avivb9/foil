@@ -8,7 +8,7 @@ import { useApp } from '../store/app';
 import { useOnboarding } from '../store/onboarding';
 import { useUI } from '../store/ui';
 import { firstStop, readFirstPage, shortPage } from '../logic/firstPage';
-import { signUp, startAccount, useCloud } from '../lib/cloud';
+import { resendConfirmation, signUp, startAccount, useCloud } from '../lib/cloud';
 
 const ROLES = ['Product marketing', 'Founder', 'Marketing lead', 'Sales or solutions', 'Product', 'Other'];
 const FOCUS = [
@@ -44,6 +44,11 @@ export default function Start() {
   const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resent, setResent] = useState<'no' | 'sending' | 'sent' | 'failed'>('no');
+  const sendAgain = async () => {
+    setResent('sending');
+    setResent(await resendConfirmation(sentTo!).then(() => 'sent' as const, () => 'failed' as const));
+  };
   const { session, account, needsProfile } = useCloud();
   useEffect(() => {
     if (session && account) nav(focus === 'positioning' && !readFirstPage() ? '/positioning/new' : firstStop(), { replace: true });
@@ -117,11 +122,18 @@ export default function Start() {
               We sent a confirmation link to <b className="text-sand-900">{sentTo}</b>. {page ? 'Open the link in this browser. Your page test is waiting.' : 'Open the link in this browser to finish.'}
             </p>
             <p className="mt-6 text-[13.5px] text-sand-600">
-              Nothing after a few minutes? Check spam, or{' '}
-              <button type="button" onClick={() => setSentTo(null)} className="font-semibold text-ember-700 underline underline-offset-4">
+              Nothing after a few minutes? Check spam,{' '}
+              <button type="button" disabled={resent === 'sending'} onClick={() => void sendAgain()} className="font-semibold text-ember-700 underline underline-offset-4">
+                send it again
+              </button>
+              , or{' '}
+              <button type="button" onClick={() => { setSentTo(null); setResent('no'); }} className="font-semibold text-ember-700 underline underline-offset-4">
                 use a different email
               </button>
               .
+            </p>
+            <p aria-live="polite" className="mt-3 text-[14px] text-sand-700">
+              {resent === 'sent' ? 'Sent. Use the newest email: older links may stop working.' : resent === 'failed' ? 'That did not work. Wait a minute, then try again.' : ''}
             </p>
           </div>
         ) : (
@@ -201,7 +213,7 @@ export default function Start() {
                 ))}
               </select>
             </div>
-            <fieldset>
+            {!page && <fieldset>
               <legend className="label">What brings you here</legend>
               <div className="mt-2 space-y-2">
                 {FOCUS.map((f) => (
@@ -220,7 +232,7 @@ export default function Start() {
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </fieldset>}
           </div>
 
           {formErr && (

@@ -5,7 +5,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ScorePill } from '../components/spar/bits';
 import { Avatar, Badge, Button, Field, Modal, Segmented, Toggle, cx } from '../components/ui';
 import { BUZZWORDS } from '../data/lexicon';
-import { PLANS, TRIAL_DAYS, planById, priceFor, type Billing } from '../data/pricing';
+import { PLANS, RUNS_PER_MONTH, TRIAL_DAYS, planById, priceFor, type Billing } from '../data/pricing';
 import { BillingToggle } from '../components/marketing/Plans';
 import { openPortal, planSummary, startCheckout, usageThisMonth, useCloud } from '../lib/cloud';
 import { COMPONENT_KEYS, COMPONENT_LABELS, DEFAULT_WEIGHTS, scoreSnapshot } from '../logic/scoring';
@@ -291,7 +291,7 @@ function ScoringTab() {
                   step={1}
                   value={draft[k]}
                   onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })}
-                  className="w-full accent-ember-500"
+                  className="-my-1.5 h-9 w-full accent-ember-500"
                 />
               </div>
             ))}
@@ -366,8 +366,6 @@ function ScoringTab() {
 
 // ─── Billing ───────────────────────────────────────────────────────────────
 
-const RUN_LIMIT: Record<string, number> = { free: 0, pmm: 200, team: 1000 };
-
 function BillingTab() {
   const nav = useNavigate();
   const { session, account } = useCloud();
@@ -386,7 +384,7 @@ function BillingTab() {
           You’re looking at example data. Create an account to test your own pages and save the results. It’s free for {TRIAL_DAYS} days and needs no card.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => nav('/start?plan=pmm')}>Test my page</Button>
+          <Button variant="primary" onClick={() => nav('/deals/new')}>Test my page</Button>
           <Button onClick={() => nav('/signin?next=/settings/billing')}>Sign in</Button>
         </div>
       </Section>
@@ -398,7 +396,7 @@ function BillingTab() {
   const shown = account.trialExpired || account.status === 'canceled' ? effective : plan ?? effective;
   const summary = planSummary(account, (id) => planById(id)?.name ?? id);
   const subscribed = account.hasBilling && ['active', 'past_due', 'trialing'].includes(account.status);
-  const limit = RUN_LIMIT[account.effective] ?? 0;
+  const limit = RUNS_PER_MONTH[account.effective] ?? 0;
   const statusBadge =
     account.status === 'trialing' && !account.trialExpired
       ? { tone: 'amber' as const, label: 'Trial' }

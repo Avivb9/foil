@@ -1,4 +1,5 @@
-import type { DraftRequirement } from '../store/deals';
+import { briefKey, toBrief } from '../../api/_lib/brief';
+import type { DraftDeal, DraftRequirement } from '../store/deals';
 
 // Shapes returned by saas_foil_runs (the server stores the full run record).
 export type Effective = 'met' | 'not_met' | 'unclear';
@@ -19,13 +20,31 @@ export interface Run {
   id: number;
   snapshotId: string;
   createdAt: string;
+  /** The brief the buyers were given. */
+  brief?: Parameters<typeof briefKey>[0];
   outcome: { result: 'win' | 'no_decision'; vendor?: string; why: string; blockers: { vendor: string; requirement: string; owner: string; effective: Effective }[]; votes: Record<string, string> };
   agents: RunAgent[];
 }
 
-/** Runs on one copy of the pages, leaving out any made before the brief last changed: they answered another question. */
-export const runsOf = (runs: Run[], snapshotId: string, briefChangedAt?: number) =>
-  runs.filter((r) => r.snapshotId === snapshotId && (!briefChangedAt || new Date(r.createdAt).getTime() >= briefChangedAt));
+/** True when this run answered the brief as it reads now. Change a need back, and its older runs count again. */
+const answers = (r: Run, deal: DraftDeal, key: string) =>
+  r.brief ? briefKey(r.brief) === key : !deal.updatedAt || new Date(r.createdAt).getTime() >= deal.updatedAt;
+
+/** Runs on one copy of the pages, leaving out any that answered an older brief. */
+export const runsOf = (runs: Run[], snapshotId: string, deal: DraftDeal) => {
+  const key = briefKey(toBrief(deal.id, deal));
+  return runs.filter((r) => r.snapshotId === snapshotId && answers(r, deal, key));
+};
+
+/** Runs on the last earlier copy that can be compared: same brief, and your page under the same name. */
+export function earlierRuns(runs: Run[], snapshots: { id: string; vendors: { name: string }[] }[], deal: DraftDeal): Run[] {
+  for (const s of snapshots.slice(0, -1).reverse()) {
+    if (!s.vendors.some((v) => v.name === deal.vendors[0]?.name)) continue;
+    const found = runsOf(runs, s.id, deal);
+    if (found.length) return found;
+  }
+  return [];
+}
 
 /** A first look. Too few runs to be a result. */
 export const QUICK_RUNS = 3;
@@ -70,12 +89,14 @@ export interface Need {
   blocked: Tally;
   was?: Tally;
   quote?: Quote | null;
-  /** Shown when there is no quote, or to explain a change. */
+  /** What the reader should know besides the quote: why there is none, or what changed. */
   note?: string;
 }
 export interface BuyerResult {
   id: string;
   blocked: Tally;
+  /** The same count on the earlier copy, when there is one. */
+  was?: Tally;
   needs: Need[];
 }
 
@@ -133,17 +154,32 @@ export function blockingEvidence(runs: Run[], vendor: string, req: string, owner
   return { counts, quote };
 }
 
+const ownerBlocks = (runs: Run[], vendor: string, owner: string): Tally => ({
+  k: runs.filter((r) => r.outcome.blockers.some((b) => b.vendor === vendor && b.owner === owner)).length,
+  n: runs.length,
+});
+const rate = (t: Tally) => (t.n ? t.k / t.n : 0);
+const shift = (b: BuyerResult) => (b.was ? Math.abs(rate(b.blocked) - rate(b.was)) : 0);
+
+/** The buyer whose answer moved most since the earlier copy. Null when nobody moved, undefined when there is nothing to compare. */
+export function biggestMove(buyers: BuyerResult[]): BuyerResult | null | undefined {
+  if (!buyers.some((b) => b.was)) return undefined;
+  const top = [...buyers].sort((a, b) => shift(b) - shift(a))[0];
+  return top && shift(top) > 0 ? top : null;
+}
+
 const blocksOn = (runs: Run[], vendor: string, req: string, owner: string): Tally => ({
   k: runs.filter((r) => r.outcome.blockers.some((b) => b.vendor === vendor && b.requirement === req && b.owner === owner)).length,
   n: runs.length,
 });
 
-/** Every buyer who owns a need, most frequent blocker first. */
+/** Every buyer who owns a need, most frequent blocker first, then the one whose answer moved most. */
 export function buyersFor(runs: Run[], vendor: string, requirements: DraftRequirement[], previous: Run[] = []): BuyerResult[] {
   return [...new Set(requirements.map((r) => r.owner))]
     .map((owner) => ({
       id: owner,
-      blocked: { k: runs.filter((r) => r.outcome.blockers.some((b) => b.vendor === vendor && b.owner === owner)).length, n: runs.length },
+      blocked: ownerBlocks(runs, vendor, owner),
+      was: previous.length ? ownerBlocks(previous, vendor, owner) : undefined,
       needs: requirements
         .filter((r) => r.owner === owner)
         .map((r) => {
@@ -156,10 +192,10 @@ export function buyersFor(runs: Run[], vendor: string, requirements: DraftRequir
             was: previous.length ? blocksOn(previous, vendor, r.id, owner) : undefined,
             // A need that never blocked has nothing to explain.
             quote: blocked.k ? ev.quote : null,
-            note: !blocked.k ? undefined : ev.counts.not_met > ev.counts.unclear ? 'They read the page as not offering this. No single sentence was quoted.' : 'They found no sentence on the page that answers this.',
+            note: !blocked.k || ev.quote ? undefined : ev.counts.not_met > ev.counts.unclear ? 'They read the page as not offering this. No single sentence was quoted.' : 'They found no sentence on the page that answers this.',
           };
         })
         .sort((a, b) => b.blocked.k - a.blocked.k),
     }))
-    .sort((a, b) => b.blocked.k - a.blocked.k);
+    .sort((a, b) => b.blocked.k - a.blocked.k || shift(b) - shift(a));
 }

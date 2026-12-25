@@ -137,6 +137,31 @@ function migrate(old: unknown, version: number) {
 }
 
 const now = () => new Date().toISOString();
+const VERSION = 2;
+
+/** The account's saved workspace, plus checks, reports and buyers made signed out in this browser. Untouched examples stay out. */
+export function mergeWorkspace(saved: string, local: string): string {
+  try {
+    const parse = (raw: string) => {
+      const x = JSON.parse(raw) as { state: unknown; version?: number };
+      return migrate(x.state, x.version ?? 0) as AppState;
+    };
+    const a = parse(saved);
+    const b = parse(local);
+    const fresh = <T extends { id: string }>(mine: T[] = [], theirs: T[] = []) => mine.filter((x) => !theirs.some((y) => y.id === x.id));
+    const who = (owner: string) => (['', 'You', EXAMPLE_OWNER].includes(owner) ? a.profile?.name || 'You' : owner);
+    const spars = fresh(b.spars, a.spars).filter((x) => !isUntouchedSpar(x)).map((x) => ({ ...x, owner: who(x.owner) }));
+    const reports = fresh(b.reports, a.reports).filter((r) => !isUntouchedReport(r)).map((r) => ({ ...r, createdBy: who(r.createdBy) }));
+    const personas = fresh(b.personas, a.personas).filter((p) => p.custom);
+    if (!spars.length && !reports.length && !personas.length) return saved;
+    return JSON.stringify({
+      state: { ...a, spars: [...spars, ...(a.spars ?? [])], reports: [...reports, ...(a.reports ?? [])], personas: [...(a.personas ?? []), ...personas] },
+      version: VERSION,
+    });
+  } catch {
+    return saved;
+  }
+}
 
 export const useApp = create<AppState>()(
   persist(
@@ -290,7 +315,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: 'foil-workspace-v1',
-      version: 2,
+      version: VERSION,
       migrate: (old, version) => migrate(old, version) as AppState,
       storage: createJSONStorage(() => safeStorage),
     },

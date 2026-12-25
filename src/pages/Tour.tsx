@@ -5,11 +5,13 @@ import { Link } from 'react-router-dom';
 import { LogoMark } from '../components/Logo';
 import { PrimaryLink, SecondaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { INTRO } from '../data/intro';
+import { useTestLink } from '../lib/testLink';
 
 /** Public product tour at /tour. Copy lives in src/data/intro.ts; edit it there. */
 const EASE = [0.23, 1, 0.32, 1] as const;
 
 export default function Tour() {
+  const testLink = useTestLink();
   const reduce = useReducedMotion();
   const container: Variants = { hidden: {}, show: { transition: { staggerChildren: reduce ? 0 : 0.06 } } };
   const item: Variants = reduce
@@ -96,8 +98,8 @@ export default function Tour() {
               <SecondaryLink to="/deals/berlin" className="px-3 sm:px-5">
                 {INTRO.cta}
               </SecondaryLink>
-              <PrimaryLink to="/start?plan=pmm" className="px-3 sm:px-5">
-                Start free trial <ArrowRight className="h-4 w-4" />
+              <PrimaryLink to={testLink} className="px-3 sm:px-5">
+                Test my page <ArrowRight className="h-4 w-4" />
               </PrimaryLink>
             </div>
           </div>

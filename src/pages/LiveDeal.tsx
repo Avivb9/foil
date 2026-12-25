@@ -5,9 +5,10 @@ import { BriefReview } from '../components/deals/BriefReview';
 import { PageResult } from '../components/result/PageResult';
 import { Button, cx } from '../components/ui';
 import { ROLE } from '../data/committee';
-import { api, supabase, useCloud } from '../lib/cloud';
+import { RUNS_PER_MONTH } from '../data/pricing';
+import { ApiError, api, supabase, usageThisMonth, useCloud } from '../lib/cloud';
 import { relativeTime } from '../logic/format';
-import { FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, isEarly, kOfN, likelyRange, method, runsOf, share, summarise, type Run } from '../logic/pageTest';
+import { FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, earlierRuns, isEarly, kOfN, likelyRange, method, runsOf, share, summarise, type Run } from '../logic/pageTest';
 import { pagesChanged } from '../logic/brief';
 import { useDeals, type DraftDeal } from '../store/deals';
 
@@ -36,6 +37,10 @@ const pctOf = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 /** Under this, a page has too little text to judge. The server uses the same number. */
 const readable = (p: PageRow) => !p.error && p.chars >= 200;
 const rowsOf = (s: Snapshot): PageRow[] => s.vendors.flatMap((v) => v.pages.map((p) => ({ vendor: v.name, url: p.url, chars: p.chars, error: p.error ?? null })));
+/** Older copies hold short technical notes instead of a sentence. Those stay hidden. */
+const reason = (p: PageRow) => (p.error?.endsWith('.') ? p.error : '');
+/** Worth one more try: no answer, or a problem on the server's side. */
+const passing = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500);
 const minutes = (n: number) => {
   const m = Math.max(1, Math.round((n * 20) / 60));
   return `about ${m} ${m === 1 ? 'minute' : 'minutes'}`;
@@ -50,7 +55,7 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [allowance, setAllowance] = useState<{ used: number; limit: number } | null>(null);
+  const [used, setUsed] = useState<number | null>(null);
   const [extra, setExtra] = useState(5);
   const stopRef = useRef(false);
   const stopBtn = useRef<HTMLButtonElement>(null);
@@ -66,6 +71,9 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (account) usageThisMonth().then(setUsed).catch(() => setUsed(null));
+  }, [account]);
   // Leaving the page stops after the run in progress. Finished runs are already saved.
   useEffect(() => {
     stopRef.current = false;
@@ -79,27 +87,40 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
   }, [running]);
 
   const snapshot = data?.snapshots.at(-1) ?? null;
-  const previous = data && data.snapshots.length > 1 ? data.snapshots.at(-2)! : null;
-  const runs = useMemo(() => (data && snapshot ? runsOf(data.runs, snapshot.id, deal.updatedAt) : []), [data, snapshot, deal.updatedAt]);
-  const prevRuns = useMemo(() => (data && previous ? runsOf(data.runs, previous.id, deal.updatedAt) : []), [data, previous, deal.updatedAt]);
+  const runs = useMemo(() => (data && snapshot ? runsOf(data.runs, snapshot.id, deal) : []), [data, snapshot, deal]);
+  const prevRuns = useMemo(() => (data ? earlierRuns(data.runs, data.snapshots, deal) : []), [data, deal]);
   const sum = useMemo(() => summarise(runs), [runs]);
   const how = useMemo(() => method(runs), [runs]);
   const mine = deal.vendors[0]?.name;
   const buyers = useMemo(() => (mine ? buyersFor(runs, mine, deal.requirements, prevRuns) : []), [runs, prevRuns, mine, deal.requirements]);
+  // The list of tests shows the latest answer, so keep it with the test.
+  const noteResult = useDeals((s) => s.noteResult);
+  const loaded = !!data;
+  const lastOwner = buyers[0]?.blocked.k ? buyers[0].id : null;
+  const lastK = buyers[0]?.blocked.k ?? 0;
+  useEffect(() => {
+    if (!loaded) return;
+    const was = deal.last;
+    if (!sum.n) {
+      if (was) noteResult(deal.id, undefined);
+    } else if (was?.owner !== lastOwner || was.k !== lastK || was.n !== sum.n) noteResult(deal.id, { owner: lastOwner, k: lastK, n: sum.n });
+  }, [loaded, sum.n, lastOwner, lastK, deal.id, deal.last, noteResult]);
   const kinds = useMemo(() => Object.fromEntries(deal.requirements.map((r) => [r.id, r.kind])), [deal.requirements]);
   const oldBriefRuns = data && snapshot ? data.runs.filter((r) => r.snapshotId === snapshot.id).length - runs.length : 0;
   const stale = !!snapshot && pagesChanged(deal.vendors, snapshot.vendors);
   const missingUrls = deal.vendors.filter((v) => v.name && !v.url.trim());
   const reviewing = !!deal.drafted && sum.n === 0;
-  const blocked = busy || !data || missingUrls.length > 0;
+  const limit = RUNS_PER_MONTH[account?.effective ?? 'free'] ?? 0;
+  const left = used === null ? null : Math.max(0, limit - used);
+  const blocked = busy || !data || missingUrls.length > 0 || left === 0;
 
   /** Saves a fresh copy of the pages. Null when it did not work; the reason is on screen. */
-  const read = async (vendors: DraftDeal['vendors']): Promise<{ id: string; pages: PageRow[] } | null> => {
+  const read = async (vendors: DraftDeal['vendors']): Promise<{ id: string; changed: boolean; pages: PageRow[] } | null> => {
     setReading(true);
     try {
-      const r = await api<{ snapshotId: string; pages: PageRow[] }>('/api/runs/freeze', { dealId: deal.id, vendors });
+      const r = await api<{ snapshotId: string; changed: boolean; pages: PageRow[] }>('/api/runs/freeze', { dealId: deal.id, vendors, previousId: snapshot?.id });
       await load();
-      return { id: r.snapshotId, pages: r.pages };
+      return { id: r.snapshotId, changed: r.changed, pages: r.pages };
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not read the pages. Try again.');
       return null;
@@ -111,10 +132,9 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
   const readAgain = async () => {
     setErr(null);
     setNote(null);
-    const before = snapshot?.id;
     const r = await read(deal.vendors);
-    if (r && r.id === before) setNote('The words on your pages have not changed since the last copy, so there is nothing new to test.');
-    requestAnimationFrame(() => document.getElementById(r && r.id !== before ? 'start-title' : 'result-title')?.focus());
+    if (r && !r.changed) setNote('The words on your pages have not changed since the last copy, so this result still stands.');
+    requestAnimationFrame(() => document.getElementById(r?.changed ? 'start-title' : 'result-title')?.focus());
   };
 
   const ask = async (count: number, d: DraftDeal = deal) => {
@@ -134,16 +154,32 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
       setErr('Foil could not read your page, so the buyers were not asked. Check the address, and that the page is public.');
       return;
     }
+    const pause = async (seconds: number) => {
+      for (let t = 0; t < seconds * 4 && !stopRef.current; t++) await new Promise((r) => setTimeout(r, 250));
+    };
     const brief = { buyer: d.buyer, need: d.need, budget: d.budget, statusQuo: d.statusQuo, requirements: d.requirements };
     setProgress({ done: 0, of: count });
-    for (let i = 0; i < count && !stopRef.current; i++) {
+    let done = 0;
+    let missed = 0;
+    while (done < count && !stopRef.current) {
       try {
         const r = await api<{ used: number; limit: number }>('/api/runs/run', { dealId: d.id, snapshotId: id, brief });
-        setAllowance({ used: r.used, limit: r.limit });
-        setProgress({ done: i + 1, of: count });
+        missed = 0;
+        done++;
+        setUsed(r.used);
+        setProgress({ done, of: count });
+        setNote(null);
         await load();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : 'A run failed. Try again.');
+        // One hiccup should not end a 20-run test. Two in a row means something is wrong.
+        if (passing(e) && missed++ === 0) {
+          const wait = e instanceof ApiError && e.status === 503 ? 20 : 5;
+          setNote(`That run did not finish, and it was not counted. Foil tries it once more in ${wait} seconds.`);
+          await pause(wait);
+          continue;
+        }
+        setErr(`${e instanceof Error ? e.message : 'A run failed. Try again.'}${done ? ` ${done} of ${count} runs finished and are saved.` : ''}`);
+        await load();
         break;
       }
     }
@@ -216,9 +252,17 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
           )}
           {unread.length > 0 && !busy && (
             <Notice>
-              Foil could not read {unread.map((p) => p.url.replace(/^https?:\/\//, '')).join(', ')}. The buyers judge {unread.length === 1 ? 'that page' : 'those pages'} as empty. <Link to={`/deals/${deal.id}/edit`} className="font-semibold underline underline-offset-4">Change the address</Link>
+              Foil could not read {unread.map((p) => p.url.replace(/^https?:\/\//, '')).join(', ')}. {unread.length === 1 && reason(unread[0]) ? `${reason(unread[0])} ` : ''}The buyers judge {unread.length === 1 ? 'that page' : 'those pages'} as empty. <Link to={`/deals/${deal.id}/edit`} className="font-semibold underline underline-offset-4">Change the address</Link>
             </Notice>
           )}
+
+          {left !== null && !busy && (left < QUICK_RUNS ? (
+            <Notice>
+              {left === 0 ? `You have used all ${limit} runs this month.` : `You have ${left} ${left === 1 ? 'run' : 'runs'} left this month.`} The count starts again on the 1st. You are never charged extra.
+            </Notice>
+          ) : (
+            <p className="mt-3 text-[14.5px] text-sand-600">{used} of {limit} runs used this month.</p>
+          ))}
 
           {reading && (
             <p role="status" className="mt-6 flex items-center gap-3 border border-ember-200 bg-white p-5 text-[16px] text-sand-900 shadow-card">
@@ -280,7 +324,7 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                 n={sum.n}
                 vendors={deal.vendors.filter((v) => v.name).map((v) => ({ name: v.name, chosen: sum.wins.get(v.name) ?? 0 }))}
                 none={sum.none}
-                noneWhy={sum.topWhy ? (WHY[sum.topWhy] ?? sum.topWhy) : undefined}
+                noneWhy={sum.topWhy === 'no_eligible_vendor' && deal.vendors.length === 1 ? 'a buyer blocked your page' : sum.topWhy ? (WHY[sum.topWhy] ?? sum.topWhy) : undefined}
                 buyers={buyers}
                 kinds={kinds}
                 early={isEarly(sum.n)}
@@ -325,7 +369,7 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                     <h3 className="mt-6 text-[18px] font-bold text-sand-900">{toFull > 0 ? (isEarly(sum.n) ? 'Then check it was not luck' : 'Finish the full test') : 'Published a change?'}</h3>
                     <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
                       {toFull > 0
-                        ? `The full test adds ${toFull} more ${toFull === 1 ? 'run' : 'runs'}, ${minutes(toFull)}. It counts once per run against your month.`
+                        ? `The full test adds ${toFull} more ${toFull === 1 ? 'run' : 'runs'}, ${minutes(toFull)}. That uses ${toFull} of your monthly runs.`
                         : 'Read the pages again, then ask the buyers. You will see each answer before and after.'}
                     </p>
                     <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -360,7 +404,6 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                   <Link to={`/deals/${deal.id}/edit`} className="press inline-flex min-h-11 items-center border border-ember-700 bg-white px-4 text-[15px] font-semibold text-ember-700 hover:bg-ember-50">Add a competitor</Link>
                 </section>
               )}
-              {allowance && <p className="mt-3 text-[14.5px] text-sand-700">{allowance.used} of {allowance.limit} runs used this month.</p>}
 
               {sum.blockers.some((b) => b.vendor !== mine) && (
                 <section aria-labelledby="rivals-title" className="mt-10">

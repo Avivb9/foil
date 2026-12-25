@@ -1,7 +1,9 @@
 import { ArrowDown, ArrowRight, Code2 as Github } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import lab from '../data/lab.json';
 import { Logo } from '../components/Logo';
+import { useTestLink } from '../lib/testLink';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const ROLE: Record<string, string> = {
@@ -46,6 +48,7 @@ function Bar({ value, tone }: { value: number; tone: 'before' | 'after' }) {
 export default function Lab() {
   const { brief, baseline, ab, reliability, judgeEval, totals } = lab;
   const [gem, groq] = reliability;
+  const testLink = useTestLink();
 
   return (
     <div className="min-h-screen bg-[#f6f7fa] text-sand-900">
@@ -57,9 +60,9 @@ export default function Lab() {
           <div className="flex items-center gap-1 text-sm">
             <a href="#result" className="hidden rounded-[3px] px-3 py-1.5 text-sand-600 hover:bg-sand-100 hover:text-sand-900 sm:block">Results</a>
             <a href={REPO} className="hidden rounded-[3px] px-3 py-1.5 text-sand-600 hover:bg-sand-100 hover:text-sand-900 sm:block">GitHub</a>
-            <a href="/start?plan=pmm" className="ml-2 inline-flex items-center gap-1.5 rounded-[3px] bg-ember-500 px-3.5 py-1.5 font-medium text-white shadow-card hover:bg-ember-600">
+            <Link to={testLink} className="ml-2 inline-flex items-center gap-1.5 rounded-[3px] bg-ember-500 px-3.5 py-1.5 font-medium text-white shadow-card hover:bg-ember-600">
               Test my page <ArrowRight className="h-3.5 w-3.5" />
-            </a>
+            </Link>
           </div>
         </div>
       </nav>

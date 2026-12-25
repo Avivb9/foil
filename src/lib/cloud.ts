@@ -159,6 +159,12 @@ export async function sendReset(email: string) {
   if (error) throw new Error(friendly(error.message));
 }
 
+/** Sends the sign-up confirmation again, for a link that expired or never arrived. */
+export async function resendConfirmation(email: string) {
+  const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: callback() } });
+  if (error) throw new Error(friendly(error.message));
+}
+
 export async function setPassword(password: string) {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw new Error(friendly(error.message));
@@ -180,20 +186,39 @@ export async function authHeader(): Promise<Record<string, string>> {
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
+/** A failed request, with a message to show and the status it came with. 0 means no answer at all. */
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
 export async function api<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error ?? `Request failed (${res.status})`);
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('Foil could not be reached. Check your internet connection, then try again.', 0);
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    const said = (json as { error?: unknown } | null)?.error;
+    throw new ApiError(typeof said === 'string' ? said : res.status === 504 ? 'That took too long, so Foil stopped it. Try again in a minute.' : 'Something went wrong on Foil’s side. Try again in a minute.', res.status);
+  }
+  if (json === null) throw new ApiError('Something went wrong on Foil’s side. Try again in a minute.', 502);
   return json as T;
 }
 
+/** Shown when the password is right but the address was never confirmed. */
+export const UNCONFIRMED = 'Confirm your email first. We sent you a link when you signed up.';
+
 function friendly(msg: string): string {
   if (/invalid login credentials/i.test(msg)) return 'That email and password don’t match an account.';
-  if (/email not confirmed/i.test(msg)) return 'Confirm your email first. We sent you a link when you signed up.';
+  if (/email not confirmed/i.test(msg)) return UNCONFIRMED;
   if (/rate limit/i.test(msg)) return 'Too many attempts. Wait a minute and try again.';
   if (/password should be at least/i.test(msg)) return 'Use a password of at least 8 characters.';
   return msg;
@@ -203,6 +228,8 @@ function friendly(msg: string): string {
 interface SyncStore {
   key: string;
   store: { subscribe: (fn: () => void) => () => void; persist: { rehydrate: () => Promise<void> | void } };
+  /** Adds work done signed out in this browser to the account's saved work. Both are the stored text. */
+  merge?: (saved: string, local: string) => string;
 }
 const SYNC_AT = `${PRODUCT}-sync-at`;
 let syncStores: SyncStore[] = [];
@@ -258,12 +285,20 @@ async function startSync() {
     const remote = await rpc<{ state: Record<string, string>; updatedAt: string } | null>('saas_ws_get', { p_product: PRODUCT });
     const localAt = localStorage.getItem(SYNC_AT);
     if (remote?.state && (!localAt || new Date(remote.updatedAt) > new Date(localAt))) {
+      // Never synced here: anything in this browser was made before signing in, so it is added, not replaced.
+      let added = false;
       for (const s of syncStores) {
-        if (remote.state[s.key]) localStorage.setItem(s.key, remote.state[s.key]);
+        const saved = remote.state[s.key];
+        if (!saved) continue;
+        const local = localAt ? null : localStorage.getItem(s.key);
+        const next = local && s.merge ? s.merge(saved, local) : saved;
+        added ||= next !== saved;
+        localStorage.setItem(s.key, next);
       }
       localStorage.setItem(SYNC_AT, remote.updatedAt);
-      lastSent = JSON.stringify(collect());
       await Promise.all(syncStores.map((s) => s.store.persist.rehydrate()));
+      lastSent = added ? '' : JSON.stringify(collect());
+      if (added) await push();
     } else {
       await push();
     }

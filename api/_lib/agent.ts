@@ -168,13 +168,15 @@ export async function runAgent(opts: {
   apiKey?: string;
   charsPerVendor?: number;
   maxAttempts?: number;
+  /** Longest time all attempts together may take. */
+  budgetMs?: number;
 }): Promise<AgentRun> {
   const packs = buildPacks(opts.vendors, queriesFor(opts.role, opts.brief), {
     charsPerVendor: opts.charsPerVendor ?? 4200,
   });
   const names = opts.vendors.map((v) => v.name);
   const { system, user, evidenceChars } = buildPrompt(opts.role, opts.brief, names, packs);
-  const res = await callModel({ provider: opts.provider, model: opts.model, system, user, apiKey: opts.apiKey }, opts.maxAttempts);
+  const res = await callModel({ provider: opts.provider, model: opts.model, system, user, apiKey: opts.apiKey }, opts.maxAttempts, opts.budgetMs);
   const raw = parseJson<RawMemo>(res.text);
 
   // quotes are checked against the FULL page text, not just the pack
@@ -182,7 +184,10 @@ export async function runAgent(opts: {
   const stats = { checked: 0, verified: 0, downgraded: 0 };
 
   const vendors = names.map((name) => {
-    const rv = (raw.vendors ?? []).find((x) => x.vendor?.toLowerCase() === name.toLowerCase());
+    const said = (raw.vendors ?? []).filter((x) => x?.requirements?.length);
+    const rv = said.find((x) => x.vendor?.toLowerCase() === name.toLowerCase()) ?? (names.length === 1 ? said[0] : undefined);
+    // Silence is not a "no". A reply that skips a vendor is a failed run, never a block.
+    if (!rv) throw new Error(`reply left out ${name}`);
     const requirements: CheckedRequirement[] = opts.brief.requirements.map((req) => {
       const rr = rv?.requirements?.find((x) => x.id === req.id);
       const status: Verdict = rr && ['met', 'not_met', 'unclear'].includes(rr.status) ? rr.status : 'unclear';

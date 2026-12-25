@@ -1,13 +1,17 @@
 import { AB, BASELINE, BRIEF, DESKS, VENDORS, fmtP } from './committee';
-import type { BuyerResult, Need } from '../logic/pageTest';
+import quotes from './example-quotes.json';
+import type { BuyerResult, Need, Quote } from '../logic/pageTest';
 
 /**
- * The labelled example, shaped like a real page test. Every count comes from lab.json.
- * The published data keeps verdicts, not page quotes, so the "before" view has none.
+ * The labelled example, shaped like a real page test. Every count comes from lab.json, and
+ * every quoted sentence from example-quotes.json, which records where it was found.
  */
 export type Version = 'before' | 'after';
 
 const [warehouseTitle, warehouseText, pricingTitle, pricingText] = AB.insert.split('\n');
+export const PAGES_READ = quotes.pagesRead;
+/** The words a buyer stopped at when they blocked. */
+const quoteFor = (version: Version, buyer: string): Quote | null => (quotes[version] as Record<string, { text: string; url: string }>)[buyer] ?? null;
 export const ADDED = { warehouse: { title: warehouseTitle, text: warehouseText }, pricing: { title: pricingTitle, text: pricingText } };
 
 const win = AB.rows.find((r) => r.label === `${AB.vendor} wins the deal`)!;
@@ -24,11 +28,12 @@ export function example(version: Version) {
       const need: Need = { id: d.req!, text: BRIEF.requirements.find((r) => r.id === d.req)!.text, blocked: now };
       if (d.after) {
         if (after) need.was = before;
-        if (d.id === 'technical_evaluator') need.note = after ? 'The new warehouse paragraph answered it.' : 'The page did not convince them. One paragraph was then added to answer this.';
+        need.quote = quoteFor(version, d.id);
+        if (d.id === 'technical_evaluator') need.note = after ? 'The new warehouse paragraph answered it.' : `That does not say ${AB.vendor} works with a warehouse they already have. One paragraph was then added to answer that.`;
         else
           need.note = after
             ? `The new pricing paragraph did not help. Blocks went up, though with this few runs the rise could still be chance (${fmtP(d.after.p)}).`
-            : 'The page did not convince them. One paragraph was then added to answer this.';
+            : 'They did not take this as proof of a predictable bill. One paragraph was then added to answer that.';
       }
       return { id: d.id, blocked: now, needs: [need] };
     })

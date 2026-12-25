@@ -7,6 +7,12 @@
 @import '@fontsource/barlow-condensed/800.css';
 @import '@fontsource/barlow-condensed/800-italic.css';
 @import '@fontsource/barlow-condensed/900-italic.css';
+/* Stands in until the headline font arrives, at the same width, so nothing jumps. */
+@font-face {
+  font-family: 'Barlow Condensed Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold'), local('Arial');
+  size-adjust: 74%;
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -54,25 +60,25 @@
     @apply inline-flex h-5 min-w-[20px] items-center justify-center rounded border border-sand-200 bg-sand-50 px-1 font-mono text-[10px] font-medium text-sand-500;
   }
   .display {
-    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', Barlow, ui-sans-serif, sans-serif;
     font-weight: 800;
     line-height: 1.1;
   }
   .form-title {
-    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', Barlow, ui-sans-serif, sans-serif;
     font-weight: 700;
   }
   .narrow {
-    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', Barlow, ui-sans-serif, sans-serif;
   }
   .typed {
-    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', Barlow, ui-sans-serif, sans-serif;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
   }
   /* Broadcast caption: the heavy italic used for the hero and scoreboard */
   .broadcast {
-    font-family: 'Barlow Condensed', Barlow, ui-sans-serif, sans-serif;
+    font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', Barlow, ui-sans-serif, sans-serif;
     font-weight: 900;
     font-style: italic;
     text-transform: uppercase;

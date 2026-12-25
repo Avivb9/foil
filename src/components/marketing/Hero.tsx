@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AB, REQ_SHORT, ROLE } from '../../data/committee';
-import { ADDED, example } from '../../data/example';
+import { ADDED, PAGES_READ, example } from '../../data/example';
 import { TRIAL_DAYS } from '../../data/pricing';
 import { useCloud } from '../../lib/cloud';
 import { normalisePage, saveFirstPage } from '../../logic/firstPage';
@@ -70,8 +70,10 @@ function PageForm() {
 
 /** One finding from the labelled example: who blocked, what they needed, the line added, what changed. */
 function ExampleCard() {
-  const find = (v: 'before' | 'after', id: string) => example(v).buyers.find((b) => b.id === id)!.blocked;
+  const buyer = (v: 'before' | 'after', id: string) => example(v).buyers.find((b) => b.id === id)!;
+  const find = (v: 'before' | 'after', id: string) => buyer(v, id).blocked;
   const id = 'technical_evaluator';
+  const quote = buyer('before', id).needs[0].quote!;
   const before = find('before', id);
   const after = find('after', id);
   const procBefore = find('before', 'procurement');
@@ -80,7 +82,7 @@ function ExampleCard() {
     <section aria-labelledby="hero-example" className="bg-white text-sand-900">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-ember-200 px-5 py-3.5 sm:px-6">
         <h2 id="hero-example" className="text-[15px] font-semibold">Example result</h2>
-        <p className="text-[14px] text-sand-600">{AB.vendor}’s pricing page, one Berlin buyer</p>
+        <p className="text-[14px] text-sand-600">{AB.vendor}’s pages, read for a company in Berlin</p>
       </div>
       <div className="px-5 py-5 sm:px-6">
         <p className="font-display text-[30px] font-extrabold leading-[1.05] text-ember-900">{ROLE[id]}</p>
@@ -93,6 +95,12 @@ function ExampleCard() {
         <p className="mt-3 text-[16px]">
           <span className="text-sand-600">Needs: </span>
           <span className="font-semibold">{REQ_SHORT.M3}</span>
+        </p>
+
+        <p className="mt-5 text-[14px] text-sand-600">The sentence they stopped at</p>
+        <p className="mt-1 text-[16px] leading-relaxed">
+          <q>{quote.text}</q>
+          <span className="mt-0.5 block text-[14px] text-sand-600">{quote.url!.replace('https://', '')}, read {PAGES_READ}</span>
         </p>
 
         <p className="mt-5 text-[14px] text-sand-600">Text added for the test</p>
@@ -117,10 +125,10 @@ export function Hero() {
     <section className="mx-auto grid max-w-6xl gap-12 px-5 pb-16 pt-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-14 lg:pb-20 lg:pt-14">
       <div>
         <h1 className="text-balance font-display text-[clamp(42px,5.4vw,72px)] font-extrabold leading-[0.98]">
-          Find out who will say no to your page, and which line to fix.
+          Find out who will say no to your page, and what to fix first.
         </h1>
         <p className="mt-6 max-w-[34rem] text-[18px] leading-relaxed text-ember-100 sm:text-[19px]">
-          Foil has five AI buyers, from security to procurement, read your page. You see who objects, and the sentence behind it.
+          Five AI buyers, from security to procurement, read your page. You see who objects, and the sentence behind it.
         </p>
         <PageForm />
         <p className="mt-5 text-[16px]">

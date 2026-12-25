@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Logo } from '../Logo';
 import { cx } from '../ui';
 import { useCloud } from '../../lib/cloud';
+import { useTestLink } from '../../lib/testLink';
 
 const CREDIT = 'https://avivbraun.com/?utm_source=foil&utm_medium=app&utm_campaign=foil&utm_content=site_footer';
 const LINKS = [
@@ -13,10 +14,11 @@ const LINKS = [
   { to: '/pricing', label: 'Pricing' },
 ];
 
-export function PrimaryLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+export function PrimaryLink({ to, children, className, onClick }: { to: string; children: ReactNode; className?: string; onClick?: () => void }) {
   return (
     <Link
       to={to}
+      onClick={onClick}
       className={cx(
         'press inline-flex h-12 items-center justify-center gap-2 bg-canary-300 px-6 font-display text-[19px] font-bold text-ember-900 hover:bg-white',
         className,
@@ -57,6 +59,7 @@ export function SiteHeader() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
   const signedIn = useCloud((s) => !!s.session);
+  const testLink = useTestLink();
   const acct = signedIn ? { to: '/deals', label: 'Open your page tests' } : { to: '/signin', label: 'Sign in' };
   return (
     <header className="sticky top-0 z-30 border-b border-ember-700 bg-ember-900/95 backdrop-blur">
@@ -75,7 +78,7 @@ export function SiteHeader() {
           <Link to={acct.to} className="px-3 py-2 text-[15px] font-medium text-ember-200 hover:text-white">
             {acct.label}
           </Link>
-          <PrimaryLink to="/start?plan=pmm" className="h-10 px-4 text-[18px]">
+          <PrimaryLink to={testLink} className="h-10 px-4 text-[18px]">
             Test my page
           </PrimaryLink>
         </div>
@@ -101,7 +104,7 @@ export function SiteHeader() {
             <SecondaryLink to={acct.to} className="flex-1">
               {acct.label}
             </SecondaryLink>
-            <PrimaryLink to="/start?plan=pmm" className="flex-1">
+            <PrimaryLink to={testLink} onClick={() => setOpen(false)} className="flex-1">
               Test my page
             </PrimaryLink>
           </div>
@@ -118,7 +121,7 @@ export function SiteFooter() {
         <div className="sm:col-span-3 md:col-span-1">
           <Logo dark />
           <p className="mt-4 max-w-xs text-[14px] leading-relaxed text-ember-200">
-            Find out who will say no to your page, and which line to fix.
+            Find out who will say no to your page, and what to fix first.
           </p>
         </div>
         <div>

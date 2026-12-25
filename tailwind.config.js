@@ -5,9 +5,9 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Barlow', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"Barlow Condensed"', 'Barlow', 'ui-sans-serif', 'sans-serif'],
+        display: ['"Barlow Condensed"', '"Barlow Condensed Fallback"', 'Barlow', 'ui-sans-serif', 'sans-serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-        type: ['"Barlow Condensed"', 'Barlow', 'ui-sans-serif', 'sans-serif'],
+        type: ['"Barlow Condensed"', '"Barlow Condensed Fallback"', 'Barlow', 'ui-sans-serif', 'sans-serif'],
       },
       colors: {
         // Match Day navy: pitch-side panels, text and rules

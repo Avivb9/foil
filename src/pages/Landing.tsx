@@ -8,6 +8,7 @@ import { PageResult } from '../components/result/PageResult';
 import { AB, BASELINE, JUDGE, RELIABILITY, TOTALS, VENDORS, pct } from '../data/committee';
 import { EXAMPLE_KINDS, example, type Version } from '../data/example';
 import { TRIAL_DAYS, type Billing } from '../data/pricing';
+import { useTestLink } from '../lib/testLink';
 
 const H2 = 'text-balance font-display text-[34px] font-extrabold leading-[1.04] sm:text-[44px]';
 const TEXT_LINK = 'inline-flex items-center gap-2 py-2 text-[16px] font-semibold text-white underline decoration-canary-300 decoration-2 underline-offset-4 hover:text-canary-300';
@@ -15,13 +16,13 @@ const TEXT_LINK = 'inline-flex items-center gap-2 py-2 text-[16px] font-semibold
 const STEPS = [
   { t: 'Paste', d: 'Give Foil your page address. It drafts who is buying and what each person needs. You fix what is wrong, and add competitors if you like.' },
   { t: 'Read', d: 'Five AI buyers read the same saved text and rate every vendor on every need. They can say no, and they can choose nobody.' },
-  { t: 'Fix', d: 'See who blocks you, the need behind it and the sentence they stopped at. That is the line to rewrite first.' },
+  { t: 'Fix', d: 'See who blocks you, the need behind it and the sentence they stopped at. Fix that first. If your page never answers the need, the result says so.' },
 ];
 
 const DEEPER = [
   { t: 'Competitor pages', d: 'Your page is read next to the pages it competes with, so you see where a rival answers a question you leave open.', to: '/deals/berlin', l: 'See the example deal' },
   { t: 'Your own buyers', d: 'For positioning checks, write the buyers you actually sell to: their job, what they care about and what makes them say no.', to: '/buyers', l: 'See the buyers' },
-  { t: 'Positioning', d: 'No page yet? Paste one positioning statement. Five buyers push back on it, score each part and suggest a rewrite.', to: '/positioning', l: 'See a positioning check' },
+  { t: 'Positioning', d: 'No page yet? Paste one positioning statement. Five buyers push back on it, score each part and suggest a rewrite. They follow written rules, not AI.', to: '/positioning', l: 'See a positioning check' },
 ];
 
 const FAQ = [
@@ -34,12 +35,20 @@ const FAQ = [
     a: `You can check them. Quotes are matched against the page, and the final decision is worked out by code, not by the AI. We also scored the AI against one product marketer’s answer key: ${pct(JUDGE.gemini.agreement)} agreement.`,
   },
   {
+    q: 'How is this different from asking a chatbot?',
+    a: 'A chatbot gives you one opinion, once. Foil asks five separate buyers who each check their own needs, on the same saved text, about 20 times. It looks up every quote on your page and counts the answers. After an edit you run it again and compare.',
+  },
+  {
     q: 'What is a run?',
     a: 'One full read: five buyers read every page in the deal, rate each vendor and reach a decision. One run can be luck. About 20 runs show a pattern.',
   },
   {
     q: 'Which pages can it read?',
     a: 'Public pages, such as pricing, product, security or integrations. Foil saves the text once, so every run reads the same words.',
+  },
+  {
+    q: 'What happens to my pages?',
+    a: 'Foil saves the text of each page in your account. When the buyers read it, the text goes to an AI model provider, today Google Gemini. The privacy policy names every provider.',
   },
   {
     q: 'What happens when my trial ends?',
@@ -51,6 +60,7 @@ export default function Landing() {
   const [version, setVersion] = useState<Version>('before');
   const [billing, setBilling] = useState<Billing>('monthly');
   const [gem] = RELIABILITY;
+  const testLink = useTestLink();
 
   return (
     <div className="min-h-screen bg-ember-900 text-white">
@@ -65,7 +75,7 @@ export default function Landing() {
               <div className="max-w-2xl">
                 <h2 id="sample-title" className={H2}>What a finished test looks like</h2>
                 <p className="mt-4 text-[17px] leading-relaxed text-ember-200">
-                  Example: a Berlin company compares {VENDORS.join(', ')}. We added two made-up paragraphs to a copy of {AB.vendor}’s pricing page and ran it again. The added text says nothing about {AB.vendor}’s real product.
+                  Example: a Berlin company compares {VENDORS.slice(0, -1).join(', ')} and {VENDORS[VENDORS.length - 1]}. We added two made-up paragraphs to a copy of {AB.vendor}’s pricing page and ran it again. The added text says nothing about {AB.vendor}’s real product.
                 </p>
               </div>
               <div role="group" aria-label="Example version" className="inline-flex border-2 border-ember-600 p-1">
@@ -93,7 +103,7 @@ export default function Landing() {
           <div className="mt-16 grid gap-6 border-t border-ember-700 pt-12 lg:grid-cols-2 lg:gap-12">
             <h2 className={H2}>Today you find out on the win-loss call.</h2>
             <p className="text-[17px] leading-relaxed text-ember-200">
-              Colleagues review the page and agree with it. Months later a deal goes quiet, and someone says “security didn’t like it”. There is no line to fix. Foil gives you the buyer, the need and the sentence while you can still change the page.
+              Colleagues review the page and agree with it. Months later a deal goes quiet, and someone says “security didn’t like it”. That gives you nothing to fix. Foil gives you the buyer, the need and the sentence while you can still change the page.
             </p>
           </div>
         </section>
@@ -118,7 +128,7 @@ export default function Landing() {
             <h2 className={H2}>How we check the AI</h2>
             <dl className="mt-8 divide-y divide-ember-700 border-y border-ember-700">
               {[
-                { k: pct(JUDGE.gemini.agreement), v: `agreement with a product marketer’s answer key (κ ${JUDGE.gemini.kappa.toFixed(2)}). One person wrote the key: Aviv Braun, who makes Foil.` },
+                { k: pct(JUDGE.gemini.agreement), v: `agreement with a product marketer’s answer key (κ ${JUDGE.gemini.kappa.toFixed(2)}, a score that takes out lucky agreement; 1 is perfect). One person wrote the key: Aviv Braun, who makes Foil.` },
                 { k: pct(gem.quotes.p), v: 'of quotes were found word for word on the page. If a quote is not there, the buyer’s “yes” does not count.' },
                 { k: pct(JUDGE.stable), v: `of verdicts stayed the same on a repeat run, across ${JUDGE.items} test items.` },
               ].map((r) => (
@@ -179,7 +189,7 @@ export default function Landing() {
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 py-16 sm:px-8 md:flex-row md:items-center">
             <h2 className="max-w-[18ch] text-balance font-display text-[40px] font-extrabold leading-none sm:text-[54px]">Find out who says no before your buyer does.</h2>
             <div className="shrink-0">
-              <Link to="/start?plan=pmm" className="press inline-flex h-14 items-center gap-2 bg-ember-900 px-7 font-display text-[22px] font-bold text-white hover:bg-ember-700">
+              <Link to={testLink} className="press inline-flex h-14 items-center gap-2 bg-ember-900 px-7 font-display text-[22px] font-bold text-white hover:bg-ember-700">
                 Test my page <ArrowRight className="h-5 w-5" aria-hidden />
               </Link>
               <p className="mt-3 text-[15px] font-medium">{TRIAL_DAYS} days free. No card.</p>

@@ -7,8 +7,6 @@ import type { PageSnapshot } from './snapshot.js';
 export const DRAFT_VERSION = 'draft-v0.1';
 /** The economic buyer makes the final call, so owns no need. */
 export const DRAFT_OWNERS: RoleKey[] = ['security_legal', 'technical_evaluator', 'champion', 'procurement'];
-/** Below this there is not enough text to judge. */
-export const MIN_PAGE_CHARS = 200;
 const MAX_INPUT_CHARS = 10_000;
 
 export interface BriefDraft {
@@ -81,6 +79,6 @@ export function cleanDraft(raw: unknown, fallbackName: string): BriefDraft {
 }
 
 export async function draftBrief(page: PageSnapshot, fallbackName: string, provider: Provider) {
-  const res = await callModel({ provider, ...draftPrompt(page, fallbackName), temperature: 0.4 }, 3);
+  const res = await callModel({ provider, ...draftPrompt(page, fallbackName), temperature: 0.4 }, 3, 90_000);
   return { draft: cleanDraft(parseJson<unknown>(res.text), fallbackName), model: res.model, inputTokens: res.inputTokens, outputTokens: res.outputTokens };
 }

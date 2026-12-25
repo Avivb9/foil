@@ -80,7 +80,7 @@ export default function SparsList() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Positioning</h1>
-          <p className="mt-1 text-sm text-sand-600">Check a positioning statement before you publish it. Five buyers say what stops them and which part to fix.</p>
+          <p className="mt-1 text-sm text-sand-600">Check a positioning statement before you publish it. Five buyers say what stops them and which part to fix. They follow written rules, not AI, so the same words always get the same answer.</p>
         </div>
         <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => nav('/positioning/new')}>
           New check
@@ -154,15 +154,15 @@ export default function SparsList() {
 
       <div className="card mt-4 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="w-full text-left text-sm sm:min-w-[820px]">
             <thead>
               <tr className="border-b border-sand-200/80 bg-sand-50/70 text-[13px] font-semibold text-sand-600">
                 <th className="px-5 py-3">Company</th>
                 <th className="px-3 py-3">Score</th>
-                <th className="px-3 py-3">Trend</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Last run</th>
-                <th className="px-3 py-3">Owner</th>
+                <th className="hidden px-3 py-3 sm:table-cell">Trend</th>
+                <th className="hidden px-3 py-3 sm:table-cell">Status</th>
+                <th className="hidden px-3 py-3 sm:table-cell">Last run</th>
+                <th className="hidden px-3 py-3 sm:table-cell">Owner</th>
                 <th className="w-12 px-3 py-3" />
               </tr>
             </thead>
@@ -175,7 +175,7 @@ export default function SparsList() {
                     transition={{ delay: i * 0.035 }}
                     className="group relative border-b border-sand-100 transition last:border-0 hover:bg-ember-50/40"
                   >
-                    <td className="px-5 py-3.5">
+                    <td className="w-full max-w-0 px-4 py-3.5 sm:w-auto sm:max-w-none sm:px-5">
                       <div className="flex items-center gap-3">
                         <span className="display flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] border border-sand-200 bg-sand-50 text-[15px] font-semibold text-sand-700">{s.company.charAt(0)}</span>
                         <div className="min-w-0">
@@ -183,7 +183,8 @@ export default function SparsList() {
                             {s.company}
                           </Link>
                           <p className="truncate text-xs text-sand-500">
-                            {s.product} · {s.segment}
+                            <span className="sm:hidden">{s.status}</span>
+                            <span className="hidden sm:inline">{s.product} · {s.segment}</span>
                           </p>
                         </div>
                       </div>
@@ -198,16 +199,16 @@ export default function SparsList() {
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-3.5">{trend.length > 1 ? <Sparkline values={trend} width={84} height={28} /> : <span className="text-xs text-sand-600">1 version</span>}</td>
-                    <td className="px-3 py-3.5">
+                    <td className="hidden px-3 py-3.5 sm:table-cell">{trend.length > 1 ? <Sparkline values={trend} width={84} height={28} /> : <span className="text-xs text-sand-600">1 version</span>}</td>
+                    <td className="hidden px-3 py-3.5 sm:table-cell">
                       <Badge tone={STATUS_TONE[s.status]} dot>
                         {s.status}
                       </Badge>
                     </td>
-                    <td className="px-3 py-3.5 text-[13px] text-sand-600" title={s.lastRun ? formatDateTime(s.lastRun.at) : ''}>
+                    <td className="hidden px-3 py-3.5 text-[13px] text-sand-600 sm:table-cell" title={s.lastRun ? formatDateTime(s.lastRun.at) : ''}>
                       {s.lastRun ? relativeTime(s.lastRun.at) : <span className="text-sand-600">Not run</span>}
                     </td>
-                    <td className="px-3 py-3.5">
+                    <td className="hidden px-3 py-3.5 sm:table-cell">
                       <span className="flex items-center gap-2 text-[13px] text-sand-700">
                         <Avatar name={s.owner} size={22} />
                         {s.owner}
