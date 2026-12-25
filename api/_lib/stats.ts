@@ -20,6 +20,22 @@ export function twoProportion(x1: number, n1: number, x2: number, n2: number): {
   return { diff: p2 - p1, z, p: 2 * (1 - normCdf(Math.abs(z))) };
 }
 
+/**
+ * Fisher's exact test, two-sided: how often luck alone would split the "no" answers at
+ * least this unevenly between two batches. Exact, so it holds for batches of 5 as well as 20.
+ */
+export function fisher(k1: number, n1: number, k2: number, n2: number): number {
+  const lf = (n: number) => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
+  const choose = (n: number, k: number) => lf(n) - lf(k) - lf(n - k);
+  const k = k1 + k2;
+  const total = choose(n1 + n2, k);
+  const p = (x: number) => Math.exp(choose(n1, x) + choose(n2, k - x) - total);
+  const seen = p(k1) * (1 + 1e-9);
+  let sum = 0;
+  for (let x = Math.max(0, k - n2); x <= Math.min(k, n1); x++) if (p(x) <= seen) sum += p(x);
+  return Math.min(1, sum);
+}
+
 export function normCdf(x: number): number {
   // Abramowitz-Stegun 7.1.26
   const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);

@@ -70,7 +70,7 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
       ['Can I write the brief myself?', <>Yes. Choose Write the brief myself under the address field. You can also change a draft at any time.</>],
       ['What is a quick read?', <>Three runs, to show who is likely to say no. It is an early read, not a result. The full test takes it to 20 runs.</>],
       ['Which page should I use?', <>One that a buyer reads before a decision. Pricing and product pages give the clearest answers.</>],
-      ['What is a run?', <>One run is all five AI buyers reading your pages once. Answers vary, so one run proves little. Drafting a brief from your page also counts as one run.</>],
+      ['What is a run?', <>One run is all five AI buyers reading your pages once. Answers vary, so one run proves little. Each time Foil drafts something for you, that also counts as one run.</>],
       ['How do I write a good need?', <>Write it the way the buyer would say it, such as “Our data must stay in the EU”. Keep one need to one line. <Link to="/deals/berlin?tab=brief" className={A}>See the example brief</Link>.</>],
     ],
   },
@@ -81,7 +81,9 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
       ['What does “no vendor chosen” mean?', <>The buyers did not agree on anyone. This is a common result, and usually means every page left something open.</>],
       ['Can I trust the quotes?', <>Code checks every quote against the page. If the words are not there, the answer counts as unclear.</>],
       ['Are the buyers in a positioning check AI too?', <>No. They follow written rules, so the same words always get the same answer. Only page tests use AI buyers.</>],
-      ['How do I test a change?', <>Publish the change, then choose Read the pages again on the test and ask the buyers. The result shows what moved. If the words on the page are the same, Foil keeps the earlier copy and its runs. You cannot test an unpublished draft yet.</>],
+      ['How do I test a change?', <>Under the result, write the new paragraph and choose Test this edit. The buyers read your page with it, five times. Your live page does not change.</>],
+      ['What do “Clear change” and “Too close to call” mean?', <>Answers vary from run to run, so a small difference can be luck. “Clear change” means luck alone would rarely do this. “Too close to call” means it could, so do not count on it.</>],
+      ['I published the change. Now what?', <>Choose “I published a change” on the test. Foil reads your page again and the buyers judge the new copy. If the words are the same as before, Foil keeps the earlier runs.</>],
     ],
   },
   {
@@ -126,6 +128,9 @@ const CHANGES: { date: string; items: string[] }[] = [
   {
     date: '25 December 2026',
     items: [
+      'Test an edit before you publish it. Write a new paragraph, and the same buyers read your page with it and without it.',
+      'Before and after: two numbers, and whether the change is clear or could be luck.',
+      'Foil can draft the new paragraph. It leaves a gap where your page does not give the fact.',
       'Start a test with one page address. Foil drafts the buyer and what they need, and you check it.',
       'Quick read: three runs that show who is likely to say no, before you run the full test.',
       'Each result has a “How we know” section with the method.',

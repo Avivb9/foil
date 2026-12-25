@@ -11,6 +11,8 @@ The code for accounts, billing, legal pages and the paid feature is in place. Th
 | `GROQ_API_KEY` | Fallback model provider. | Set |
 | `STRIPE_SECRET_KEY` | Checkout and the billing portal. | Not set yet (step 3) |
 | `STRIPE_WEBHOOK_SECRET` | Verifies Stripe’s calls to `/api/billing/webhook`. | Not set yet (step 3) |
+| `RESEND_API_KEY`, `MAIL_FROM` | Sends “your test is done” when the page was closed. | Not set yet (step 5) |
+| `VITE_BACKGROUND_TESTS` | `on` lets tests carry on after the page is closed. Set it only after step 5. | Not set yet (step 5) |
 | `PUBLIC_URL` | Your real domain, e.g. `https://foil.com`. Used for Stripe return links. Optional; falls back to the request’s host. | Optional |
 
 `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` default to the shared project and do not need setting.
@@ -42,7 +44,22 @@ Accounts live in the shared Supabase project **event-companion** (schema `saas`)
 2. Confirm `hello@avivbraun.com` receives mail; it is the contact on every page.
 3. Have a lawyer read `/terms` and `/privacy`. They were written to be plain and accurate about what the product does; they are not legal advice.
 
+## 5. Tests that carry on after the page is closed
+
+Everything else works without this step. Until it is done, the app says “Keep this page open”.
+
+1. Read `supabase/foil_jobs.sql`, then apply it on a Supabase branch first. It has never run on a real database. It adds one table, five functions and one schedule, and changes nothing that exists.
+2. On Vercel (preview first), set `VITE_BACKGROUND_TESTS` to `on` and redeploy. Start a full test, close the tab, and open it again after five minutes.
+3. For the email, create a [Resend](https://resend.com) account, verify your domain, and set `RESEND_API_KEY` and `MAIL_FROM` (for example `Foil <tests@foil.com>`). Without them the app does not promise an email.
+4. Apply the same file to the live database, then set the variables for production.
+
+## 6. One check with the real model
+
+`npm run local` checks the product with stand-ins. Before you tell people about edit testing, test one edit on your own page with the real model: draft it, test it, and read whether the answer makes sense. That costs about 7 runs.
+
 ## Known limits
+
+- Edit testing and drafted paragraphs were checked with stand-ins, not yet with the real model (step 6).
 
 - Team seats: billed per seat, but shared workspaces are not built yet.
 - The page-test limit per plan is checked in the browser, not on the server. Runs are metered on the server.

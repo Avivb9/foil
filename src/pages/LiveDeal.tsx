@@ -2,21 +2,20 @@ import { AlertTriangle, Loader2, Pencil, RefreshCw, Square } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BriefReview } from '../components/deals/BriefReview';
+import { ACTION, ACTION_QUIET, LINK } from '../components/result/actions';
+import { BeforeAfter, CallTag } from '../components/result/BeforeAfter';
+import { EditPanel } from '../components/result/EditPanel';
 import { PageResult } from '../components/result/PageResult';
 import { Button, cx } from '../components/ui';
-import { ROLE } from '../data/committee';
+import { ROLE, theBuyer } from '../data/committee';
 import { RUNS_PER_MONTH } from '../data/pricing';
-import { ApiError, api, supabase, usageThisMonth, useCloud } from '../lib/cloud';
+import { api, supabase, usageThisMonth, useCloud } from '../lib/cloud';
+import { briefOf, useRuns } from '../lib/useRuns';
 import { relativeTime } from '../logic/format';
-import { FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, earlierRuns, isEarly, kOfN, likelyRange, method, runsOf, share, summarise, type Run } from '../logic/pageTest';
+import { EDIT_RUNS, FULL_RUNS, QUICK_RUNS, blockingEvidence, buyersFor, earlierRuns, editTests, inTurns, isEarly, kOfN, likelyRange, method, publishedOnly, runsOf, share, summarise, type Run, type SavedCopy } from '../logic/pageTest';
 import { pagesChanged } from '../logic/brief';
-import { useDeals, type DraftDeal } from '../store/deals';
+import { useDeals, type DraftDeal, type EditDraft } from '../store/deals';
 
-interface Snapshot {
-  id: string;
-  createdAt: string;
-  vendors: { name: string; pages: { url: string; chars: number; error?: string }[] }[];
-}
 interface PageRow {
   vendor: string;
   url: string;
@@ -31,16 +30,12 @@ const WHY: Record<string, string> = {
   economic_buyer_veto: 'the economic buyer vetoed',
 };
 
-const BIG = 'press inline-flex min-h-12 items-center justify-center gap-2 bg-canary-300 px-6 py-2 font-display text-[20px] font-bold text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300 disabled:cursor-not-allowed disabled:opacity-60';
-const TEXT = 'font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 hover:decoration-ember-700';
 const pctOf = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 /** Under this, a page has too little text to judge. The server uses the same number. */
 const readable = (p: PageRow) => !p.error && p.chars >= 200;
-const rowsOf = (s: Snapshot): PageRow[] => s.vendors.flatMap((v) => v.pages.map((p) => ({ vendor: v.name, url: p.url, chars: p.chars, error: p.error ?? null })));
+const rowsOf = (s: SavedCopy): PageRow[] => s.vendors.flatMap((v) => v.pages.map((p) => ({ vendor: v.name, url: p.url, chars: p.chars, error: p.error ?? null })));
 /** Older copies hold short technical notes instead of a sentence. Those stay hidden. */
 const reason = (p: PageRow) => (p.error?.endsWith('.') ? p.error : '');
-/** Worth one more try: no answer, or a problem on the server's side. */
-const passing = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500);
 const minutes = (n: number) => {
   const m = Math.max(1, Math.round((n * 20) / 60));
   return `about ${m} ${m === 1 ? 'minute' : 'minutes'}`;
@@ -49,46 +44,46 @@ const minutes = (n: number) => {
 export function LiveDeal({ deal }: { deal: DraftDeal }) {
   const { ready, session, account } = useCloud();
   const reviewDraft = useDeals((s) => s.reviewDraft);
-  const [data, setData] = useState<{ snapshots: Snapshot[]; runs: Run[] } | null>(null);
+  const noteEdit = useDeals((s) => s.noteEdit);
+  const [data, setData] = useState<{ snapshots: SavedCopy[]; runs: Run[] } | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [reading, setReading] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const [used, setUsed] = useState<number | null>(null);
   const [extra, setExtra] = useState(5);
-  const stopRef = useRef(false);
+  /** The edit whose before and after is on screen. The newest one unless another was picked. */
+  const [shown, setShown] = useState<string | null>(null);
   const stopBtn = useRef<HTMLButtonElement>(null);
   const canRun = !!account && account.effective !== 'free';
-  const busy = reading || !!progress;
 
   const load = useCallback(async () => {
     if (!account) return;
     const { data: d, error } = await supabase.rpc('saas_foil_runs', { p_deal: deal.id });
     setLoadErr(!!error);
-    if (!error) setData(d as { snapshots: Snapshot[]; runs: Run[] });
+    if (!error) setData(d as { snapshots: SavedCopy[]; runs: Run[] });
   }, [account, deal.id]);
+  const runner = useRuns(deal.id, canRun, async (n) => {
+    if (n !== undefined) setUsed(n);
+    await load();
+  });
+  const { progress, note, err, setNote, setErr } = runner;
+  const busy = reading || !!progress;
   useEffect(() => {
     void load();
   }, [load]);
   useEffect(() => {
     if (account) usageThisMonth().then(setUsed).catch(() => setUsed(null));
   }, [account]);
-  // Leaving the page stops after the run in progress. Finished runs are already saved.
-  useEffect(() => {
-    stopRef.current = false;
-    return () => {
-      stopRef.current = true;
-    };
-  }, []);
   const running = !!progress;
   useEffect(() => {
     if (running) stopBtn.current?.focus();
   }, [running]);
 
-  const snapshot = data?.snapshots.at(-1) ?? null;
+  const copies = useMemo(() => publishedOnly(data?.snapshots ?? []), [data]);
+  const snapshot = copies.at(-1) ?? null;
   const runs = useMemo(() => (data && snapshot ? runsOf(data.runs, snapshot.id, deal) : []), [data, snapshot, deal]);
-  const prevRuns = useMemo(() => (data ? earlierRuns(data.runs, data.snapshots, deal) : []), [data, deal]);
+  const prevRuns = useMemo(() => (data ? earlierRuns(data.runs, copies, deal) : []), [data, copies, deal]);
+  const edits = useMemo(() => (data && snapshot ? editTests(data.snapshots, data.runs, snapshot, deal) : []), [data, snapshot, deal]);
+  const edited = edits.find((e) => e.id === shown) ?? edits.find((e) => e.after.n > 0) ?? null;
   const sum = useMemo(() => summarise(runs), [runs]);
   const how = useMemo(() => method(runs), [runs]);
   const mine = deal.vendors[0]?.name;
@@ -140,7 +135,6 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
   const ask = async (count: number, d: DraftDeal = deal) => {
     setErr(null);
     setNote(null);
-    stopRef.current = false;
     let id = snapshot?.id;
     let pages = snapshot ? rowsOf(snapshot) : [];
     if (!snapshot || pagesChanged(d.vendors, snapshot.vendors)) {
@@ -148,44 +142,36 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
       if (!r) return;
       ({ id, pages } = r);
     }
-    if (stopRef.current) return;
     // Without your own page every buyer would "block", and that would say nothing about the page.
     if (!pages.some((p) => p.vendor === d.vendors[0]?.name && readable(p))) {
       setErr('Foil could not read your page, so the buyers were not asked. Check the address, and that the page is public.');
       return;
     }
-    const pause = async (seconds: number) => {
-      for (let t = 0; t < seconds * 4 && !stopRef.current; t++) await new Promise((r) => setTimeout(r, 250));
-    };
-    const brief = { buyer: d.buyer, need: d.need, budget: d.budget, statusQuo: d.statusQuo, requirements: d.requirements };
-    setProgress({ done: 0, of: count });
-    let done = 0;
-    let missed = 0;
-    while (done < count && !stopRef.current) {
-      try {
-        const r = await api<{ used: number; limit: number }>('/api/runs/run', { dealId: d.id, snapshotId: id, brief });
-        missed = 0;
-        done++;
-        setUsed(r.used);
-        setProgress({ done, of: count });
-        setNote(null);
-        await load();
-      } catch (e) {
-        // One hiccup should not end a 20-run test. Two in a row means something is wrong.
-        if (passing(e) && missed++ === 0) {
-          const wait = e instanceof ApiError && e.status === 503 ? 20 : 5;
-          setNote(`That run did not finish, and it was not counted. Foil tries it once more in ${wait} seconds.`);
-          await pause(wait);
-          continue;
-        }
-        setErr(`${e instanceof Error ? e.message : 'A run failed. Try again.'}${done ? ` ${done} of ${count} runs finished and are saved.` : ''}`);
-        await load();
-        break;
-      }
-    }
-    setProgress(null);
+    await go(d, Array<string>(count).fill(id!), 'result-title');
+  };
+
+  /** Asks the buyers, then puts the reader at the answer. */
+  const go = async (d: DraftDeal, queue: string[], then: string) => {
+    await runner.run(d, queue);
+    // After Stop, the button is gone and so is the reader's place. Someone who moved on is left alone.
+    window.setTimeout(() => {
+      if (!runner.stopped.current || document.activeElement === document.body) document.getElementById(then)?.focus();
+    }, 60);
+  };
+
+  /** Saves a copy of the page with the new words, then asks the same buyers. Returns what went wrong, if anything did. */
+  const testEdit = async (e: EditDraft): Promise<string | null> => {
+    if (!snapshot) return 'Read the pages first.';
+    setErr(null);
     setNote(null);
-    if (!stopRef.current || document.activeElement === document.body) requestAnimationFrame(() => document.getElementById('result-title')?.focus());
+    try {
+      const { snapshotId } = await api<{ snapshotId: string }>('/api/runs/edit', { dealId: deal.id, snapshotId: snapshot.id, url: e.url, edit: e, brief: briefOf(deal) });
+      setShown(snapshotId);
+      void go(deal, Array<string>(EDIT_RUNS).fill(snapshotId), 'edit-title');
+      return null;
+    } catch (x) {
+      return x instanceof Error ? x.message : 'Foil could not save your edit. Try again in a minute.';
+    }
   };
 
   if (!ready) return null;
@@ -275,9 +261,11 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div role="status">
                   <p className="text-[17px] font-semibold text-sand-900">The buyers are reading. Run {Math.min(progress.done + 1, progress.of)} of {progress.of}</p>
-                  <p className="mt-0.5 text-[15px] text-sand-700">About 20 seconds each. Keep this page open. Finished runs are saved.</p>
+                  <p className="mt-0.5 text-[15px] text-sand-700">
+                    About 20 seconds each. {progress.away ? `You can close this page. Foil carries on${progress.email ? ', and emails you when it is done' : ''}.` : 'Keep this page open. Finished runs are saved.'}
+                  </p>
                 </div>
-                <Button ref={stopBtn} icon={<Square className="h-4 w-4" />} onClick={() => { stopRef.current = true; setNote('Stopping after this run.'); }}>Stop</Button>
+                <Button ref={stopBtn} icon={<Square className="h-4 w-4" />} onClick={runner.stop}>Stop</Button>
               </div>
               <div className="mt-4 h-2 overflow-hidden bg-ember-100">
                 <div className="h-full bg-ember-600 transition-[width] duration-500" style={{ width: `${pctOf(progress.done, progress.of)}%` }} />
@@ -309,8 +297,8 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                 Start with a quick read: {QUICK_RUNS} runs, about 20 seconds each. It shows who is likely to say no.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-                <button type="button" className={BIG} disabled={blocked} onClick={() => void ask(QUICK_RUNS)}>Ask the buyers</button>
-                <button type="button" className={cx(TEXT, 'py-2 text-[15px] disabled:opacity-60')} disabled={blocked} onClick={() => void ask(FULL_RUNS)}>
+                <button type="button" className={ACTION} disabled={blocked} onClick={() => void ask(QUICK_RUNS)}>Ask the buyers</button>
+                <button type="button" className={cx(LINK, 'py-2 text-[15px] disabled:opacity-60')} disabled={blocked} onClick={() => void ask(FULL_RUNS)}>
                   Go straight to the full test: {FULL_RUNS} runs, {minutes(FULL_RUNS)}
                 </button>
               </div>
@@ -328,6 +316,12 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                 buyers={buyers}
                 kinds={kinds}
                 early={isEarly(sum.n)}
+                aside={edited && edited.after.n > 0 && (
+                  <>
+                    <span className="font-semibold">Your unpublished edit:</span> {theBuyer(edited.edit.owner)} blocks in {kOfN(edited.after)}, was {kOfN(edited.before)}. <CallTag call={edited.call} className="text-[14.5px]" />{' '}
+                    <a href="#edit-title" className={cx(LINK, 'whitespace-nowrap')} onClick={(e) => { e.preventDefault(); document.getElementById('edit-title')?.focus(); }}>See before and after</a>
+                  </>
+                )}
                 meta={snapshot ? `Pages read ${relativeTime(snapshot.createdAt)}` : undefined}
                 how={
                   <>
@@ -357,29 +351,55 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                   </>
                 }
               >
-                <h3 className="text-[18px] font-bold text-sand-900">What to change first</h3>
-                <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
-                  {top && need
-                    ? `Write one short paragraph for ${(ROLE[top.id] ?? top.id).toLowerCase()} that answers “${need.text}”. ${need.quote ? 'Put it next to the sentence they stopped at.' : 'Your page may not mention it at all yet.'} Say only what is true, in words they can quote.`
-                    : 'Nobody blocks your page on these needs. Add a harder need, or a competitor’s page, to push it further.'}
-                </p>
+                {top && need && snapshot ? (
+                  <EditPanel
+                    key={snapshot.id}
+                    deal={deal}
+                    copy={snapshot}
+                    buyers={buyers}
+                    disabled={blocked || (left !== null && left < 1)}
+                    primary={!edited}
+                    left={left}
+                    onSave={(e) => noteEdit(deal.id, e)}
+                    onTest={testEdit}
+                    onUsed={setUsed}
+                  />
+                ) : (
+                  <>
+                    <h3 className="text-[18px] font-bold text-sand-900">What to change first</h3>
+                    <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">Nobody blocks your page on these needs. Add a harder need, or a competitor’s page, to push it further.</p>
+                  </>
+                )}
+
+                {edited && (
+                  <BeforeAfter
+                    tests={edits}
+                    shown={edited}
+                    onShow={(id) => { setShown(id); requestAnimationFrame(() => document.getElementById('edit-title')?.focus()); }}
+                    disabled={blocked}
+                    progress={busy}
+                    onMore={(t, more) => void go(deal, inTurns({ id: snapshot!.id, n: more.before }, { id: t.id, n: more.after }), 'edit-title')}
+                    onPublished={() => void readAgain()}
+                    how={<p>Foil calls it a clear change when luck alone would do this less than 1 time in 20 after a full test, and less than 1 time in 100 before that (Fisher’s exact test). Only this paragraph differs between the two copies.</p>}
+                  />
+                )}
 
                 {!busy && (
-                  <>
-                    <h3 className="mt-6 text-[18px] font-bold text-sand-900">{toFull > 0 ? (isEarly(sum.n) ? 'Then check it was not luck' : 'Finish the full test') : 'Published a change?'}</h3>
+                  <div className={cx(top && need && 'mt-8 border-t border-ember-200 pt-6', !(top && need) && 'mt-6')}>
+                    <h3 className="text-[18px] font-bold text-sand-900">{toFull > 0 ? (isEarly(sum.n) ? 'Check that this result is not luck' : 'Finish the full test') : 'Published a change?'}</h3>
                     <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
                       {toFull > 0
-                        ? `The full test adds ${toFull} more ${toFull === 1 ? 'run' : 'runs'}, ${minutes(toFull)}. That uses ${toFull} of your monthly runs.`
+                        ? `The full test adds ${toFull} more ${toFull === 1 ? 'run' : 'runs'} on your published page, ${minutes(toFull)}. That uses ${toFull} of your monthly runs.`
                         : 'Read the pages again, then ask the buyers. You will see each answer before and after.'}
                     </p>
                     <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                       {toFull > 0 ? (
-                        <button type="button" className={BIG} disabled={blocked} onClick={() => void ask(toFull)}>Run the full test</button>
+                        <button type="button" className={top && need ? ACTION_QUIET : ACTION} disabled={blocked} onClick={() => void ask(toFull)}>Run the full test</button>
                       ) : (
-                        <button type="button" className={BIG} disabled={blocked} onClick={() => void readAgain()}><RefreshCw className="h-5 w-5" aria-hidden /> Read the pages again</button>
+                        <button type="button" className={top && need ? ACTION_QUIET : ACTION} disabled={blocked} onClick={() => void readAgain()}><RefreshCw className="h-5 w-5" aria-hidden /> Read the pages again</button>
                       )}
                       {toFull > 0 && (
-                        <button type="button" className={cx(TEXT, 'py-2 text-[15px] disabled:opacity-60')} disabled={blocked} onClick={() => void readAgain()}>I published a change. Read the pages again</button>
+                        <button type="button" className={cx(LINK, 'py-2 text-[15px] disabled:opacity-60')} disabled={blocked} onClick={() => void readAgain()}>I published a change. Read the pages again</button>
                       )}
                     </div>
                     <div className="mt-5 flex flex-wrap items-center gap-2 text-[15px] text-sand-800">
@@ -392,7 +412,7 @@ export function LiveDeal({ deal }: { deal: DraftDeal }) {
                       <span>more {extra === 1 ? 'run' : 'runs'}</span>
                       <Button disabled={blocked} onClick={() => void ask(extra)}>Add runs</Button>
                     </div>
-                  </>
+                  </div>
                 )}
               </PageResult>
               {!busy && toFull === 0 && deal.vendors.filter((v) => v.name).length === 1 && (

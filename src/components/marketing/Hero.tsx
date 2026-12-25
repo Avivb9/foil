@@ -128,7 +128,7 @@ export function Hero() {
           Find out who will say no to your page, and what to fix first.
         </h1>
         <p className="mt-6 max-w-[34rem] text-[18px] leading-relaxed text-ember-100 sm:text-[19px]">
-          Five AI buyers, from security to procurement, read your page. You see who objects, and the sentence behind it.
+          Five AI buyers, from security to procurement, read your page. You see who objects, the sentence behind it, and whether your rewrite changes their mind.
         </p>
         <PageForm />
         <p className="mt-5 text-[16px]">

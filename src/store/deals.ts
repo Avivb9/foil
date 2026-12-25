@@ -15,6 +15,15 @@ export interface LastResult {
   n: number;
 }
 
+/** An edit in progress: where on the page, for which need, and the words so far. */
+export interface EditDraft {
+  need: string;
+  url: string;
+  at: string;
+  how: 'replace' | 'below';
+  text: string;
+}
+
 export interface DraftDeal {
   id: string;
   name: string;
@@ -29,6 +38,8 @@ export interface DraftDeal {
   updatedAt?: number;
   /** The latest answer, so the list can show it: who blocks most often, or nobody. */
   last?: LastResult;
+  /** The paragraph being written for this page, so a reload never loses it. */
+  edit?: EditDraft;
   /** Drafted by Foil and not checked by the user yet. */
   drafted?: boolean;
 }
@@ -41,6 +52,8 @@ interface DealsState {
   reviewDraft: (id: string, patch: Partial<Omit<DraftDeal, 'id' | 'createdAt' | 'updatedAt'>>) => void;
   /** Remembers the latest answer. Not an edit, so runs keep counting. */
   noteResult: (id: string, last: LastResult | undefined) => void;
+  /** Keeps the paragraph being written. Not a change to the brief, so runs keep counting. */
+  noteEdit: (id: string, edit: EditDraft | undefined) => void;
   deleteDraft: (id: string) => void;
 }
 
@@ -58,6 +71,7 @@ export const useDeals = create<DealsState>()(
       updateDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: briefChanged(x, patch) ? Date.now() : x.updatedAt } : x)) })),
       reviewDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
       noteResult: (id, last) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, last } : x)) })),
+      noteEdit: (id, edit) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, edit } : x)) })),
       deleteDraft: (id) => set((s) => ({ drafts: s.drafts.filter((x) => x.id !== id) })),
     }),
     { name: 'foil-deals-v1', storage: createJSONStorage(() => localStorage) },

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ROLE } from '../../data/committee';
-import { biggestMove, isEarly, kOfN, share, type BuyerResult, type Need, type Tally } from '../../logic/pageTest';
+import { CALL, biggestMove, callIt, isEarly, kOfN, share, type BuyerResult, type Need, type Tally } from '../../logic/pageTest';
 import { cx } from '../ui';
 
 /** The one football wink: a red card, always next to the word "Blocks". */
@@ -89,6 +89,7 @@ export function PageResult({
   meta,
   noneWhy,
   early,
+  aside,
   how,
   children,
 }: {
@@ -103,6 +104,8 @@ export function PageResult({
   noneWhy?: string;
   /** Too few runs to trust: say so above the answer. */
   early?: boolean;
+  /** One line under the answer, such as how an unpublished edit did. */
+  aside?: ReactNode;
   /** The method, one click away. */
   how?: ReactNode;
   /** The next step. */
@@ -128,13 +131,14 @@ export function PageResult({
           <p className="mt-3 text-[16px] text-sand-900">
             {move ? (
               <>
-                <span className="font-semibold">Biggest change since the earlier copy:</span> {ROLE[move.id] ?? move.id} blocked in {often(move.was!)}, now {often(move.blocked)}.
+                <span className="font-semibold">Biggest change since the earlier copy:</span> {ROLE[move.id] ?? move.id} blocked in {often(move.was!)}, now {often(move.blocked)}. <span className="font-semibold">{CALL[callIt(move.was!, move.blocked)]}.</span>
               </>
             ) : (
               'No buyer changed their answer since the earlier copy.'
             )}
           </p>
         )}
+        {aside && <p className="mt-3 max-w-[75ch] text-[16px] leading-relaxed text-sand-900">{aside}</p>}
       </div>
 
       <Score vendors={vendors} none={none} n={n} />

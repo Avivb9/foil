@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import type { PageEdit } from './edit.js';
 import { htmlToText } from './extract.js';
 
 export interface PageSnapshot {
@@ -15,6 +16,8 @@ export interface PageSnapshot {
   fullChars: number;
   /** Why the page could not be used, in words the customer can act on. */
   error?: string;
+  /** Set on a copy with one paragraph changed: words that are not published. */
+  edit?: PageEdit;
 }
 
 const MAX_HTML_BYTES = 3_000_000;

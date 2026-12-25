@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { LEGAL, privacy, terms, type LegalSection, type ProductLegal } from '../data/legal';
+import { BACKGROUND } from '../lib/useRuns';
 
 const PRODUCT: ProductLegal = {
   name: 'Foil',
@@ -9,6 +10,8 @@ const PRODUCT: ProductLegal = {
   content: 'deal briefs, the web pages and text you ask the AI buyers to read, copies of those pages, test results and reports',
   processors: [
     'Google (Gemini), and where configured Groq or OpenAI: run the AI buyers. The text of your pages is sent to the model provider when you run a test, and the provider’s own terms cover how it handles that text.',
+    // Named only while Foil sends these emails.
+    ...(BACKGROUND ? ['Resend: sends you an email when a test ends after you closed the page.'] : []),
   ],
   aiNote: 'The buyers are AI. Their answers show how a buyer might read your pages. They do not predict what any real buyer will do. Code checks each quote against the page it cites, but the judgement is the AI’s.',
 };

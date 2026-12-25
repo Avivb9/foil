@@ -2,7 +2,7 @@
 
 **Give Foil a page address. Five AI buyers read it, tell you who would say no, and quote the sentence behind it.**
 
-The five buyers are an economic buyer, a technical evaluator, a champion, procurement, and security & legal. Each reads a saved copy of the vendors' pages and rates every need, quoting the page. Code checks every quote and works out the decision. You repeat the runs, change the page, and compare.
+The five buyers are an economic buyer, a technical evaluator, a champion, procurement, and security & legal. Each reads a saved copy of the vendors' pages and rates every need, quoting the page. Code checks every quote and works out the decision. Then you rewrite a sentence, and the same buyers read both versions before you publish anything.
 
 **Live results:** [foil /lab](https://foil-seven.vercel.app/lab) · **Made by** [Aviv Braun](https://avivbraun.com/?utm_source=github&utm_medium=readme&utm_campaign=foil&utm_content=byline)
 
@@ -61,12 +61,15 @@ flowchart LR
 - **Drafted briefs.** `POST /api/runs/draft` reads one page, makes one model call (`api/_lib/draft.ts`), and saves the copy the first test reads. It counts as one run, and a failed draft is refunded.
 - **Safe page reading.** `api/_lib/snapshot.ts` checks every address and redirect, and refuses private networks. It stops at 12 seconds or 3 MB, and never keeps the text of an error page.
 - **Same words, same copy.** Reading an unchanged page again reuses the earlier copy, so its runs still count. Runs also store the brief they answered, so a run counts only while the brief says the same thing.
+- **Edits are tested on a copy.** `POST /api/runs/edit` swaps one paragraph in a saved copy (`api/_lib/edit.ts`). The two copies differ in that paragraph and nothing else, and they are read in turns, so both see the same model on the same day.
+- **Luck is named.** An edit is called a clear change only when Fisher's exact test says so: p < 0.01 below 20 runs a side, p < 0.05 from 20. A test simulates pages where nothing changed and checks that luck is called clear less than 5% of the time.
+- **Tests that outlive the tab.** `POST /api/runs/start` queues a list of runs. The open page works through it, and a database schedule takes over when the page is closed. Off until `supabase/foil_jobs.sql` is applied and `VITE_BACKGROUND_TESTS=on`; until then the page runs the test itself.
 - **Failed runs cost nothing.** A run is refunded if the provider is busy, runs out of time or leaves out a vendor. The app tries once more, then stops and says why.
 - **Small prompts.** Prompts were cut from ~15K to ~3–4K tokens by evidence packs, which also made Groq's 8K tokens/minute limit workable.
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
 - **Locked-down storage.** Working data lives in an isolated Postgres schema, reachable only through secret-checked `SECURITY DEFINER` functions.
-- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants.
+- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants, edits and background tests.
 
 ## The app
 
@@ -77,7 +80,7 @@ flowchart LR
 | `/tour` | Product tour. Copy lives in `src/data/intro.ts` |
 | `/start` | Sign-up; reads `?plan=` and shows the chosen trial, then a short welcome and a four-step Get started list |
 | `/deals`, `/deals/berlin` | Page tests, and the example (result, added text, evidence, brief). All numbers come from `src/data/lab.json` |
-| `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Paste an address (or `?write=1` to write the brief by hand), check the drafted brief, take a quick read of 3 runs, run the full test of 20, edit the brief |
+| `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Paste an address (or `?write=1` to write the brief by hand), check the drafted brief, take a quick read of 3 runs, test an edit without publishing it, run the full test of 20, edit the brief |
 | `/positioning`, `/buyers`, `/reports` | Positioning checks, the buyers who read them, and reports. `/spars` and `/personas` redirect here |
 | `/help`, `/about`, `/changelog` | Help, who makes Foil, what changed (`src/pages/Info.tsx`) |
 | `/lab` | The public experiment write-up |
@@ -88,13 +91,25 @@ Design system: [`DESIGN.md`](DESIGN.md). Product context: [`PRODUCT.md`](PRODUCT
 
 ```
 api/_lib/      agents, providers, evidence packs, citations, committee, stats, variants
+api/_routes/   the page-test endpoints, served by api/runs/[action].ts
 api/dev/       experiment endpoints (disabled in production)
 data/          exported runs and the PMM answer key
 docs/          spec, milestone results, generated reports
 scripts/       report generators (re-run to reproduce every number)
 src/pages/Lab  the public results page
+supabase/      migrations that have to be applied by hand
 tests/         unit tests
 ```
+
+## Try it without keys
+
+```bash
+npm install
+npm run local            # the app and its real endpoints on http://localhost:5194
+npm run local -- jobs    # the same, with tests that carry on after the page is closed
+```
+
+Accounts, the database, the AI buyers and email are stand-ins kept in memory, so this checks the product and says nothing about a real model. Sign in with any email and password, and try `https://acme.example`.
 
 ## Reproduce the numbers
 

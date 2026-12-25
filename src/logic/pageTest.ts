@@ -1,4 +1,6 @@
 import { briefKey, toBrief } from '../../api/_lib/brief';
+import { editOf, type PageEdit } from '../../api/_lib/edit';
+import { fisher } from '../../api/_lib/stats';
 import type { DraftDeal, DraftRequirement } from '../store/deals';
 
 // Shapes returned by saas_foil_runs (the server stores the full run record).
@@ -26,6 +28,15 @@ export interface Run {
   agents: RunAgent[];
 }
 
+/** The text of every page, saved once, so all runs of a test read the same words. */
+export interface SavedCopy {
+  id: string;
+  createdAt: string;
+  vendors: { name: string; pages: { url: string; chars: number; text?: string; error?: string; edit?: PageEdit }[] }[];
+}
+/** Copies of what is really on the web. Copies with an unpublished edit are kept apart from these. */
+export const publishedOnly = (copies: SavedCopy[]) => copies.filter((c) => !editOf(c));
+
 /** True when this run answered the brief as it reads now. Change a need back, and its older runs count again. */
 const answers = (r: Run, deal: DraftDeal, key: string) =>
   r.brief ? briefKey(r.brief) === key : !deal.updatedAt || new Date(r.createdAt).getTime() >= deal.updatedAt;
@@ -50,8 +61,11 @@ export function earlierRuns(runs: Run[], snapshots: { id: string; vendors: { nam
 export const QUICK_RUNS = 3;
 /** A full test. */
 export const FULL_RUNS = 20;
+/** The first look at an edit. */
+export const EDIT_RUNS = 5;
 /** Below this many runs the page says so, loudly. */
-export const isEarly = (n: number) => n < 10;
+export const ENOUGH_RUNS = 10;
+export const isEarly = (n: number) => n < ENOUGH_RUNS;
 
 /** 95% Wilson interval, in whole percent: where the true share plausibly sits. */
 export function likelyRange({ k, n }: Tally): { lo: number; hi: number } {
@@ -62,6 +76,20 @@ export function likelyRange({ k, n }: Tally): { lo: number; hi: number } {
   const half = 1.96 * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n));
   const at = (x: number) => Math.min(100, Math.max(0, Math.round((x / (1 + z2 / n)) * 100)));
   return { lo: at(mid - half), hi: at(mid + half) };
+}
+
+export type Call = 'early' | 'close' | 'better' | 'worse';
+export const CALL: Record<Call, string> = { early: 'Too early to call', close: 'Too close to call', better: 'Clear change', worse: 'Clear change for the worse' };
+
+/**
+ * Is the difference between two batches more than luck? Between 10 and 20 runs only a very
+ * large difference counts, because looking again after every few runs makes a lucky one likelier.
+ */
+export function callIt(before: Tally, after: Tally): Call {
+  const n = Math.min(before.n, after.n);
+  if (n < ENOUGH_RUNS) return 'early';
+  if (fisher(before.k, before.n, after.k, after.n) >= (n < FULL_RUNS ? 0.01 : 0.05)) return 'close';
+  return rate(after) < rate(before) ? 'better' : 'worse';
 }
 
 /** What stands behind a result: which model answered, and how many quotes were found on the page. */
@@ -198,4 +226,72 @@ export function buyersFor(runs: Run[], vendor: string, requirements: DraftRequir
         .sort((a, b) => b.blocked.k - a.blocked.k),
     }))
     .sort((a, b) => b.blocked.k - a.blocked.k || shift(b) - shift(a));
+}
+
+/** One unpublished edit next to the published page it came from. */
+export interface EditTest {
+  id: string;
+  edit: PageEdit;
+  need: string;
+  before: Tally;
+  after: Tally;
+  call: Call;
+  /** Why the buyer still says no, when they do. */
+  still: Need | null;
+  /** Another need the same buyer still blocks on. */
+  also: Need | null;
+  /** Buyers the edit clearly made worse. */
+  harmed: BuyerResult[];
+  /** Everyone, before and after. */
+  buyers: BuyerResult[];
+}
+
+/** The edits made on one published copy, newest first. An edit for a need that is gone from the brief is left out. */
+export function editTests(copies: SavedCopy[], runs: Run[], base: SavedCopy, deal: DraftDeal): EditTest[] {
+  const vendor = deal.vendors[0]?.name ?? '';
+  const published = runsOf(runs, base.id, deal);
+  return copies
+    .flatMap((c) => {
+      const edit = editOf(c);
+      const need = deal.requirements.find((r) => r.id === edit?.need && r.owner === edit.owner);
+      if (!edit || !need || edit.of !== base.id) return [];
+      const buyers = buyersFor(runsOf(runs, c.id, deal), vendor, deal.requirements, published);
+      const own = buyers.find((b) => b.id === edit.owner)?.needs ?? [];
+      const target = own.find((x) => x.id === edit.need);
+      if (!target) return [];
+      const before = target.was ?? { k: 0, n: 0 };
+      return [
+        {
+          id: c.id,
+          edit,
+          need: need.text,
+          before,
+          after: target.blocked,
+          call: callIt(before, target.blocked),
+          still: target.blocked.k ? target : null,
+          also: own.find((x) => x.id !== edit.need && x.blocked.k > 0) ?? null,
+          harmed: buyers.filter((b) => b.id !== edit.owner && b.was && callIt(b.was, b.blocked) === 'worse'),
+          buyers,
+        },
+      ];
+    })
+    .reverse();
+}
+
+/** How many runs each side still needs before the difference can be called, and then for a full test. */
+export function runsToCall(before: Tally, after: Tally): { goal: number; before: number; after: number } | null {
+  const n = Math.min(before.n, after.n);
+  const goal = n < ENOUGH_RUNS ? ENOUGH_RUNS : FULL_RUNS;
+  const need = { goal, before: Math.max(0, goal - before.n), after: Math.max(0, goal - after.n) };
+  return need.before + need.after ? need : null;
+}
+
+/** Both sides take turns, so a slow or busy minute falls on each of them. */
+export function inTurns(a: { id: string; n: number }, b: { id: string; n: number }): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < Math.max(a.n, b.n); i++) {
+    if (i < a.n) out.push(a.id);
+    if (i < b.n) out.push(b.id);
+  }
+  return out;
 }

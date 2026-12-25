@@ -24,6 +24,9 @@ export const ROLE: Record<string, string> = {
   economic_buyer: 'Economic buyer',
 };
 
+/** A buyer's name inside a sentence: "the champion", but "procurement". */
+export const theBuyer = (id: string) => `${id in ROLE && !['security_legal', 'procurement'].includes(id) ? 'the ' : ''}${(ROLE[id] ?? id).toLowerCase()}`;
+
 export const REQ_SHORT: Record<string, string> = {
   M1: 'EU data hosting',
   M2: 'Self-serve funnels for PMs',

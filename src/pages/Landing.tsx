@@ -16,7 +16,7 @@ const TEXT_LINK = 'inline-flex items-center gap-2 py-2 text-[16px] font-semibold
 const STEPS = [
   { t: 'Paste', d: 'Give Foil your page address. It drafts who is buying and what each person needs. You fix what is wrong, and add competitors if you like.' },
   { t: 'Read', d: 'Five AI buyers read the same saved text and rate every vendor on every need. They can say no, and they can choose nobody.' },
-  { t: 'Fix', d: 'See who blocks you, the need behind it and the sentence they stopped at. Fix that first. If your page never answers the need, the result says so.' },
+  { t: 'Fix', d: 'See who blocks you, the need behind it and the sentence they stopped at. Rewrite that sentence and ask the same buyers again, before you publish anything.' },
 ];
 
 const DEEPER = [
@@ -36,11 +36,15 @@ const FAQ = [
   },
   {
     q: 'How is this different from asking a chatbot?',
-    a: 'A chatbot gives you one opinion, once. Foil asks five separate buyers who each check their own needs, on the same saved text, about 20 times. It looks up every quote on your page and counts the answers. After an edit you run it again and compare.',
+    a: 'A chatbot gives you one opinion, once. Foil asks five separate buyers who each check their own needs, on the same saved text, about 20 times. It looks up every quote on your page and counts the answers. Then you rewrite a sentence, and the same buyers read both versions.',
   },
   {
     q: 'What is a run?',
     a: 'One full read: five buyers read every page in the deal, rate each vendor and reach a decision. One run can be luck. About 20 runs show a pattern.',
+  },
+  {
+    q: 'Do I have to publish a change to test it?',
+    a: 'No. Write the new paragraph in Foil, and the buyers read your page with it and without it. Foil says whether the change is clear or could be luck. Your live page stays as it is.',
   },
   {
     q: 'Which pages can it read?',
