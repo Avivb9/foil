@@ -12,7 +12,7 @@ export async function POST(req: Request): Promise<Response> {
     const body = (await req.json().catch(() => ({}))) as { plan?: string; billing?: string; seats?: number };
     const plan = String(body.plan ?? '');
     const billing = body.billing === 'annual' ? 'annual' : 'monthly';
-    if (!PAID_PLANS[plan]) return fail('Unknown plan.');
+    if (!PAID_PLANS.includes(plan)) return fail('Unknown plan.');
     if (account.stripeSubscriptionId && ['active', 'past_due', 'trialing'].includes(account.status)) {
       return fail('You already have a subscription. Manage it from billing.', 409);
     }

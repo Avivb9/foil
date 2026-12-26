@@ -1,20 +1,24 @@
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { Loader2, Plus, Trash2, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BriefForm } from '../components/deals/BriefForm';
+import { PrivateText, failed as toastError, mayUnshare } from '../components/deals/Shared';
 import { PageResult } from '../components/result/PageResult';
 import { RoutingSlip, type SlipState } from '../components/slip/RoutingSlip';
-import { Button, Modal, Segmented, Tabs, cx } from '../components/ui';
+import { Button, Modal, Segmented, Tabs, Toggle, cx } from '../components/ui';
 import { AB, BASELINE, BRIEF, JUDGE, RELIABILITY, REQ_SHORT, ROLE, TOTALS, VENDORS, fmtP, ofN, pct } from '../data/committee';
 import { ADDED, EXAMPLE_KINDS, example } from '../data/example';
 import { blankNeed, type BriefFields } from '../logic/brief';
 import { clearFirstPage, nameFromPage, normalisePage, readFirstPage, saveFirstPage, shortPage } from '../logic/firstPage';
+import { TEAMS, TEAM_TESTS } from '../logic/flags';
 import { relativeTime } from '../logic/format';
+import { sharedPart } from '../logic/team';
 import { newDealId, useDeals, type DraftDeal } from '../store/deals';
 import { useOnboarding } from '../store/onboarding';
 import { toast } from '../store/ui';
 import { LiveDeal } from './LiveDeal';
 import { api, useCloud } from '../lib/cloud';
+import { addShared, dropTest, reserveTest, saveOver, unshareTest, useTeam, useTeamReady } from '../lib/team';
 
 const BIG = 'press inline-flex h-12 items-center justify-center px-6 font-display text-[20px] font-bold';
 
@@ -26,6 +30,22 @@ export function DealsList() {
   const drafts = useDeals((s) => s.drafts);
   const deleteDraft = useDeals((s) => s.deleteDraft);
   const [doomed, setDoomed] = useState<DraftDeal | null>(null);
+  const team = useTeam((s) => s.team);
+  const [working, setWorking] = useState(false);
+  const comments = team && doomed ? team.comments.filter((c) => c.dealId === doomed.id).length : 0;
+  /** Changes a shared test for the whole team, so the window stays open until that worked. */
+  const forAll = async (fn: (d: DraftDeal) => Promise<void>, title: string) => {
+    if (!doomed) return;
+    setWorking(true);
+    try {
+      await fn(doomed);
+      toast({ title });
+      setDoomed(null);
+    } catch (e) {
+      toastError(e);
+    }
+    setWorking(false);
+  };
   return (
     <div className="mx-auto max-w-[1100px] px-4 pb-20 pt-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -58,6 +78,7 @@ export function DealsList() {
               <Link to={`/deals/${d.id}`} className="grid min-w-0 flex-1 gap-1 px-5 py-4 md:grid-cols-[minmax(0,1fr)_220px_140px] md:items-center md:gap-6">
                 <span className="min-w-0">
                   <span className="block text-[17px] font-semibold text-sand-900">{d.name}</span>
+                  {d.team && team && <span className="mt-0.5 flex items-center gap-1.5 text-[14px] text-sand-700"><Users className="h-3.5 w-3.5 shrink-0 text-ember-700" aria-hidden /> <span className="min-w-0 truncate">Shared with {team.name}</span></span>}
                   <span className="block truncate text-[14px] text-sand-600">{d.vendors[0]?.url ? shortPage(d.vendors[0].url) : 'No page address yet'}</span>
                 </span>
                 <span className="min-w-0 text-[14px] text-sand-700">
@@ -68,7 +89,9 @@ export function DealsList() {
                   )}
                   <span className="block truncate">{d.vendors.map((v) => v.name).filter(Boolean).join(', ')}</span>
                 </span>
-                <span className="text-[14px] text-sand-600">Saved {relativeTime(new Date(d.updatedAt ?? d.createdAt).toISOString())}</span>
+                <span className="text-[14px] text-sand-600">
+                  {d.team ? `Changed ${relativeTime(d.team.at)}${d.team.by === team?.me ? ' by you' : d.team.byName ? ` by ${d.team.byName}` : ''}` : `Saved ${relativeTime(new Date(d.updatedAt ?? d.createdAt).toISOString())}`}
+                </span>
               </Link>
               <button
                 onClick={() => setDoomed(d)}
@@ -95,7 +118,28 @@ export function DealsList() {
       </section>
 
       <Modal
-        open={!!doomed}
+        open={!!doomed?.team}
+        onClose={() => !working && setDoomed(null)}
+        title={`Remove “${doomed?.name ?? ''}” for everyone?`}
+        description={`This test is shared with ${team?.name ?? 'your team'}. Removing it takes it out of everyone’s list, with its comments. The page copies and runs already made stay on our server. Email hello@avivbraun.com to have those deleted too.`}
+        footer={
+          <>
+            <Button variant="ghost" data-autofocus disabled={working} onClick={() => setDoomed(null)}>Keep it</Button>
+            <Button variant="danger" loading={working} onClick={() => void forAll(dropTest, `Removed “${doomed?.name}” for everyone`)}>Remove for everyone</Button>
+          </>
+        }
+      >
+        {doomed && mayUnshare(doomed, team) && (
+          <div className="border-l-4 border-ember-200 pl-4">
+            <p className="text-[15px] font-semibold text-sand-900">Only want to stop sharing it?</p>
+            <p className="mt-0.5 text-[15px] text-sand-700"><PrivateText comments={comments} /></p>
+            <button type="button" disabled={working} className={cx(TEXT, 'mt-1 min-h-11 text-[15px]')} onClick={() => void forAll(unshareTest, `“${doomed.name}” is private again`)}>Make it private</button>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!doomed && !doomed.team}
         onClose={() => setDoomed(null)}
         title={`Delete “${doomed?.name ?? ''}”?`}
         description="This removes the test from your list. The page copies and runs already made stay on our server. Email hello@avivbraun.com to have those deleted too."
@@ -443,8 +487,11 @@ export function NewDeal() {
   const [params] = useSearchParams();
   const byHand = params.get('write') === '1';
   const saveDraft = useDeals((s) => s.saveDraft);
-  const held = useDeals((s) => s.drafts.length);
+  const held = useDeals((s) => s.drafts.filter((d) => !d.team).length);
+  const heldByTeam = useDeals((s) => s.drafts.length) - held;
   const { ready, account } = useCloud();
+  const teamReady = useTeamReady();
+  const team = useTeam((s) => s.team);
   const complete = useOnboarding((s) => s.complete);
   const setWelcomed = useOnboarding((s) => s.setWelcomed);
   const [waiting] = useState(readFirstPage);
@@ -457,8 +504,14 @@ export function NewDeal() {
   const here = useRef(true);
   const auto = useRef(false);
   const cap = account ? (TEST_LIMIT[account.effective] ?? 1) : 1;
-  const full = held >= cap;
-  const canDraft = !!account && account.effective !== 'free';
+  const [share, setShare] = useState(true);
+  const teamHasRoom = team?.plan === 'team' && heldByTeam < TEAM_TESTS;
+  const ownFull = held >= cap;
+  /** With no room left in their own plan, a new test can only be a shared one. */
+  const sharing = teamHasRoom && (share || ownFull);
+  const full = ownFull && !teamHasRoom;
+  const canDraft = sharing || (!!account && account.effective !== 'free');
+  const [saving, setSaving] = useState(false);
 
   const draft = async (url: string) => {
     const mine = ++turn.current;
@@ -467,12 +520,17 @@ export function NewDeal() {
     setFailed(null);
     setReading(url);
     const id = newDealId();
+    const name = nameFromPage(url);
     try {
-      const { brief } = await api<Drafted>('/api/runs/draft', { dealId: id, url, name: nameFromPage(url) });
+      // The team has to know the test before its page is read, because the team's plan pays for that.
+      const rev = sharing ? await reserveTest(id, { ...blankBrief(url), createdAt: Date.now() }) : 0;
+      const { brief } = await api<Drafted>('/api/runs/draft', { dealId: id, url, name });
       if (mine !== turn.current) return;
       const { product, ...rest } = brief;
       clearFirstPage();
-      saveDraft({ id, ...rest, name: `${product} page test`, vendors: [{ name: product, url }], drafted: true });
+      const d = { id, ...rest, name: `${product} page test`, vendors: [{ name: product, url }], drafted: true, createdAt: Date.now() };
+      if (sharing) await addShared(d, rev);
+      else saveDraft(d);
       complete('page');
       // The run is spent either way, so a draft that lands after the user has left is kept, not lost.
       if (here.current) nav(`/deals/${id}`, { replace: true });
@@ -494,11 +552,12 @@ export function NewDeal() {
   }, []);
   // The address was typed on the landing page, so do not ask for it twice.
   useEffect(() => {
-    if (!ready || byHand || full || !canDraft || !waiting || auto.current) return;
+    // Someone in a team first says whether the team should see this test.
+    if (!ready || !teamReady || team || byHand || full || !canDraft || !waiting || auto.current) return;
     auto.current = true;
     void draft(waiting);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, byHand, full, canDraft, waiting]);
+  }, [ready, teamReady, team, byHand, full, canDraft, waiting]);
 
   const writeByHand = () => {
     turn.current++;
@@ -527,13 +586,29 @@ export function NewDeal() {
     nav('/start?plan=pmm');
   };
 
-  if (!ready) return null;
+  if (!ready || !teamReady) return null;
+
+  const sharedChoice = teamHasRoom && (
+    <div className="flex items-start gap-3 border border-ember-200 bg-white p-4">
+      <span className="flex h-6 items-center"><Toggle checked={sharing} disabled={ownFull} onChange={setShare} label={`Share with ${team?.name}`} /></span>
+      <span className="min-w-0">
+        <span className="block text-[16px] font-semibold text-sand-900">Share with {team?.name}</span>
+        <span className="block max-w-[58ch] text-[15px] leading-relaxed text-sand-700">
+          {ownFull
+            ? `Your own plan holds ${cap} private ${cap === 1 ? 'test' : 'tests'}, and you have ${held}. This one is for the whole team.`
+            : sharing
+              ? 'Everyone in the team can open, change and test it. Runs come from the team’s plan.'
+              : 'Only you can see it. Runs come from your own plan. You can share it later.'}
+        </span>
+      </span>
+    </div>
+  );
 
   if (full && !reading) {
     return (
       <Shell crumb="New" title={`Your plan holds ${cap} page ${cap === 1 ? 'test' : 'tests'}`}>
         <p className="mt-2 max-w-[60ch] text-[16px] text-sand-700">
-          You already have {held}. Edit or delete one to test another page{account?.effective === 'team' ? '.' : ', or choose a bigger plan.'}
+          You already have {held}. Edit or delete one to test another page{account?.effective === 'team' ? '.' : ', or choose a bigger plan.'}{team && team.plan === 'team' && ` Your team’s ${TEAM_TESTS} shared tests are taken too.`}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/deals" className={cx(BIG, 'bg-canary-300 text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>Back to page tests</Link>
@@ -550,16 +625,28 @@ export function NewDeal() {
         <p className="mt-1 max-w-[60ch] text-[16px] text-sand-700">
           Not sure what to write? <Link to="/deals/berlin?tab=brief" className={TEXT}>See the example brief</Link>, or <Link to="/deals/new" className={TEXT}>let Foil draft it from your page</Link>.
         </p>
+        {sharedChoice && <div className="mt-6">{sharedChoice}</div>}
         <BriefForm
           initial={blankBrief(url)}
           submitLabel="Save and continue"
           onCancel={() => nav('/deals')}
           onSave={(f) => {
-            clearFirstPage();
-            const d = saveDraft(f);
-            complete('page');
-            toast({ tone: 'success', title: 'Saved', body: account ? 'Next, ask the buyers.' : 'It stays in this browser until you create your account.' });
-            nav(`/deals/${d.id}`);
+            if (saving) return;
+            setSaving(true);
+            void (async () => {
+              const d = { ...f, id: newDealId(), createdAt: Date.now() };
+              try {
+                if (sharing) await addShared(d, await reserveTest(d.id, sharedPart(d)));
+                else saveDraft(d);
+              } catch (e) {
+                setSaving(false);
+                return toastError(e);
+              }
+              clearFirstPage();
+              complete('page');
+              toast({ tone: 'success', title: 'Saved', body: account ? 'Next, ask the buyers.' : 'It stays in this browser until you create your account.' });
+              nav(`/deals/${d.id}`);
+            })();
           }}
         />
       </Shell>
@@ -607,11 +694,12 @@ export function NewDeal() {
         {bad && <p id="nd-page-err" role="alert" className="mt-2 text-[15px] text-red-600">Enter a public web address, like yourcompany.com/pricing.</p>}
         <p id="nd-page-hint" className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-sand-700">
           {canDraft
-            ? 'Foil reads the page and drafts the buyer and their needs. You check the draft first. Drafting counts as 1 of your monthly runs.'
+            ? `Foil reads the page and drafts the buyer and their needs. You check the draft first. Drafting counts as 1 of ${sharing ? 'the team’s' : 'your'} monthly runs.`
             : account
               ? <>Drafting from your page needs a trial or a paid plan. <Link to="/settings/billing" className={TEXT}>See plans</Link>, or write the brief yourself.</>
               : 'You create an account next. Then Foil reads the page and drafts the buyer and their needs for you to check.'}
         </p>
+        {sharedChoice && <div className="mt-6">{sharedChoice}</div>}
       </form>
       {!(account && !canDraft) && <button type="button" onClick={writeByHand} className={cx(TEXT, 'mt-6 py-2 text-[15px]')}>Write the brief myself</button>}
     </Shell>
@@ -622,9 +710,10 @@ export function EditDeal() {
   const { id } = useParams();
   const nav = useNavigate();
   const deal = useDeals((s) => s.drafts.find((d) => d.id === id));
-  const updateDraft = useDeals((s) => s.updateDraft);
+  /** The test as it was when this form opened. A teammate may change it before it is saved. */
+  const [opened] = useState(() => deal && sharedPart(deal));
   if (!deal) return <Gone />;
-  const { id: _id, createdAt: _c, updatedAt: _u, drafted: _d, ...fields } = deal;
+  const { id: _id, createdAt: _c, updatedAt: _u, drafted: _d, team: _t, ...fields } = deal;
   return (
     <Shell crumb="Edit" title={`Edit “${deal.name}”`}>
       <p className="mt-1 max-w-[60ch] text-[16px] text-sand-700">If you change the deal or the needs, Foil starts a new result, so old and new answers never mix.</p>
@@ -634,7 +723,7 @@ export function EditDeal() {
         submitLabel="Save changes"
         onCancel={() => nav(`/deals/${deal.id}`)}
         onSave={(f) => {
-          updateDraft(deal.id, f);
+          saveOver(deal.id, opened ?? sharedPart(deal), f);
           toast({ tone: 'success', title: 'Changes saved' });
           nav(`/deals/${deal.id}`);
         }}
@@ -659,7 +748,7 @@ function Gone() {
   return (
     <div className="mx-auto max-w-2xl px-6 py-20 text-center">
       <h1 className="font-display text-[32px] font-extrabold leading-tight text-ember-900">That page test isn’t here</h1>
-      <p className="mt-2 text-[16px] text-sand-700">It may have been deleted, or saved in another browser before you signed in.</p>
+      <p className="mt-2 text-[16px] text-sand-700">It may have been deleted, or saved in another browser before you signed in.{TEAMS && ' If a teammate shared it with you, they may have taken it out of the team.'}</p>
       <Link to="/deals" className="mt-6 inline-block font-semibold text-ember-700 underline underline-offset-4">Back to page tests</Link>
     </div>
   );

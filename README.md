@@ -67,12 +67,13 @@ flowchart LR
 - **Share links hold the report.** `/share#r=…` carries the whole report, compressed, after the `#`, which browsers never send to a server. Nothing is stored, so a link cannot be taken back. What comes out is checked field by field and shown as text (`src/logic/shareLink.ts`).
 - **Luck is named.** An edit is called a clear change only when Fisher's exact test says so: p < 0.01 below 20 runs a side, p < 0.05 from 20. A test simulates pages where nothing changed and checks that luck is called clear less than 5% of the time.
 - **Tests that outlive the tab.** `POST /api/runs/start` queues a list of runs. The open page works through it, and a database schedule takes over when the page is closed. Off until `supabase/foil_jobs.sql` is applied and `VITE_BACKGROUND_TESTS=on`; until then the page runs the test itself.
+- **Two people, one test.** A shared test is saved on the version it was changed from. If a teammate saved first, their version comes back, the two are merged field by field (`src/logic/team.ts`), and only a change to the same line needs a winner. Copies, runs and monthly units belong to the team owner. Off until `supabase/foil_teams.sql` is applied, with `FOIL_TEAMS=on` for the server and `VITE_TEAMS=on` for the build.
 - **Failed runs cost nothing.** A run is refunded if the provider is busy, runs out of time or leaves out a vendor. The app tries once more, then stops and says why.
 - **Small prompts.** Prompts were cut from ~15K to ~3–4K tokens by evidence packs, which also made Groq's 8K tokens/minute limit workable.
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
 - **Locked-down storage.** Working data lives in an isolated Postgres schema, reachable only through secret-checked `SECURITY DEFINER` functions.
-- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants, edits, background tests, changed buyers, positioning answers, reports, share links and exports.
+- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants, edits, teams (two simulated browsers on one test), background tests, changed buyers, positioning answers, reports, share links and exports.
 
 ## The app
 
@@ -85,6 +86,7 @@ flowchart LR
 | `/deals`, `/deals/berlin` | Page tests, and the example (result, added text, evidence, brief). All numbers come from `src/data/lab.json` |
 | `/deals/new`, `/deals/:id`, `/deals/:id/edit` | Paste an address (or `?write=1` to write the brief by hand), check the drafted brief, take a quick read of 3 runs, test an edit without publishing it, run the full test of 20, edit the brief. `?tab=evidence` lists every answer, `?tab=deal` shows what the buyers were told |
 | `/positioning`, `/buyers`, `/reports` | Positioning checks, the five AI buyers used everywhere, and reports. `/spars` and `/personas` redirect here |
+| `/join/:token` | Accepts an invite to a team. Works once, for 7 days, for the invited address only |
 | `/share#r=…` | A report anyone can open. The report is inside the link |
 | `/help`, `/about`, `/changelog` | Help, who makes Foil, what changed (`src/pages/Info.tsx`) |
 | `/lab` | The public experiment write-up |
@@ -111,6 +113,7 @@ tests/         unit tests
 npm install
 npm run local            # the app and its real endpoints on http://localhost:5194
 npm run local -- jobs    # the same, with tests that carry on after the page is closed
+npm run local -- team    # the same, with teams. Open http://visitor.localhost:5194 for a second person
 ```
 
 Accounts, the database, the AI buyers and email are stand-ins kept in memory, so this checks the product and says nothing about a real model. Sign in with any email and password, and try `https://acme.example`.

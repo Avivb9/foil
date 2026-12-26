@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { panelKey, unsaid } from '../../../api/_lib/buyers';
 import { gaps } from '../../../api/_lib/edit';
 import { ROLE } from '../../data/committee';
-import { RUNS_PER_MONTH } from '../../data/pricing';
+import { runLimit } from '../../../api/_lib/plans';
 import { ApiError, api, usageThisMonth, useCloud } from '../../lib/cloud';
 import { isEarly, kOfN } from '../../logic/pageTest';
 import { readStatementResult } from '../../logic/statement';
@@ -31,7 +31,7 @@ export function AiBuyers({ spar, statement }: { spar: Spar; statement: string })
     return () => { alive.current = false; };
   }, []);
   const canRun = !!account && account.effective !== 'free';
-  const limit = RUNS_PER_MONTH[account?.effective ?? 'free'] ?? 0;
+  const limit = runLimit(account);
   useEffect(() => {
     if (canRun) usageThisMonth().then((n) => alive.current && setUsed(n)).catch(() => undefined);
   }, [canRun]);
@@ -94,7 +94,7 @@ export function AiBuyers({ spar, statement }: { spar: Spar; statement: string })
         )}
         {r.dated && !busy && (
           <p role="status" className="mt-3 max-w-[62ch] border-l-4 border-canary-400 bg-canary-50 px-4 py-3 text-[16px] text-sand-900">
-            {r.dated === 'statement' ? 'You changed the statement after these answers.' : 'You changed your buyers after these answers.'} Ask again to see what changes.
+            {r.dated === 'statement' ? 'You changed the statement after these answers.' : 'The buyers changed after these answers.'} Ask again to see what changes.
           </p>
         )}
         {err && <p role="alert" className="mt-3 border-l-4 border-red-500 bg-red-50 px-4 py-3 text-[15.5px] text-red-700">{err}</p>}

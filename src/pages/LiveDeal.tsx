@@ -4,6 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { RoleKey } from '../../api/_lib/agent';
 import { SEATS, STANDARD, type Panel } from '../../api/_lib/buyers';
 import { BriefReview } from '../components/deals/BriefReview';
+import { Comments, goToComment } from '../components/deals/Comments';
+import { ShareWithTeam, SharedLine } from '../components/deals/Shared';
 import { ACTION, ACTION_QUIET, LINK } from '../components/result/actions';
 import { BeforeAfter, CallTag } from '../components/result/BeforeAfter';
 import { EditPanel } from '../components/result/EditPanel';
@@ -13,13 +15,15 @@ import { TheDeal } from '../components/result/TheDeal';
 import { PageResult } from '../components/result/PageResult';
 import { Button, Tabs, cx } from '../components/ui';
 import { ROLE, theBuyer } from '../data/committee';
-import { RUNS_PER_MONTH } from '../data/pricing';
+import { runLimit } from '../../api/_lib/plans';
 import { api, supabase, usageThisMonth, useCloud } from '../lib/cloud';
+import { useTeam, useTeamReady } from '../lib/team';
 import { briefOf, useRuns } from '../lib/useRuns';
 import { relativeTime } from '../logic/format';
 import { editForReport } from '../logic/pageReport';
 import { EDIT_RUNS, FULL_RUNS, QUICK_RUNS, askedIn, blockingEvidence, buyersFor, earlierRuns, editTests, inTurns, isEarly, kOfN, method, publishedOnly, resultOn, runsOf, summarise, versionsIn, type Run, type SavedCopy } from '../logic/pageTest';
 import { pagesChanged } from '../logic/brief';
+import type { CommentAbout } from '../logic/team';
 import { useApp } from '../store/app';
 import { useDeals, type DraftDeal, type EditDraft } from '../store/deals';
 
@@ -66,33 +70,41 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   /** The edit whose before and after is on screen. The newest one unless another was picked. */
   const [shown, setShown] = useState<string | null>(null);
   const stopBtn = useRef<HTMLButtonElement>(null);
-  const canRun = !!account && account.effective !== 'free';
+  /** On a shared test the team owner's plan pays, and everyone sees the same runs. */
+  const shared = !!saved.team;
+  const teamReady = useTeamReady();
+  const team = useTeam((s) => s.team);
+  const canRun = shared ? team?.plan === 'team' : !!account && account.effective !== 'free';
+  const [about, setAbout] = useState<CommentAbout | null>(null);
 
   const load = useCallback(async () => {
     if (!account) return;
-    const { data: d, error } = await supabase.rpc('saas_foil_runs', { p_deal: deal.id });
+    const { data: d, error } = await supabase.rpc(shared ? 'saas_foil_team_runs' : 'saas_foil_runs', { p_deal: deal.id });
     setLoadErr(!!error);
     if (!error) setData(d as { snapshots: SavedCopy[]; runs: Run[] });
-  }, [account, deal.id]);
-  const runner = useRuns(deal.id, canRun, async (n) => {
+  }, [account, deal.id, shared]);
+  const runner = useRuns(deal.id, canRun, shared ? (team?.me ?? '') : null, async (n) => {
     if (n !== undefined) setUsed(n);
     await load();
   });
   const { progress, note, err, setNote, setErr } = runner;
   const busy = reading || !!progress;
+  /** How many copies and runs the team has of this test. When a teammate adds one, this page shows it. */
+  const work = shared ? (team?.work[deal.id] ?? 0) : 0;
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, work]);
   useEffect(() => {
-    if (account) usageThisMonth().then(setUsed).catch(() => setUsed(null));
-  }, [account]);
+    if (shared) setUsed(null);
+    else if (account) usageThisMonth().then(setUsed).catch(() => setUsed(null));
+  }, [account, shared]);
   useEffect(() => {
     document.title = `${deal.name} | Foil`;
   }, [deal.name]);
   const running = !!progress;
   useEffect(() => {
-    if (running) stopBtn.current?.focus();
-  }, [running]);
+    if (running && runner.pressed.current) stopBtn.current?.focus();
+  }, [running, runner.pressed]);
 
   const copies = useMemo(() => publishedOnly(data?.snapshots ?? []), [data]);
   const snapshot = copies.at(-1) ?? null;
@@ -106,7 +118,8 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   const buyers = useMemo(() => (mine ? buyersFor(runs, mine, asked, previous) : []), [runs, previous, mine, asked]);
   // The list of tests shows the latest answer, so keep it with the test.
   const noteResult = useDeals((s) => s.noteResult);
-  const loaded = !!data;
+  // A teammate may have added runs that this page has not read yet. Their note is newer than anything known here.
+  const loaded = !!data && data.snapshots.length + data.runs.length >= work;
   const lastOwner = buyers[0]?.blocked.k ? buyers[0].id : null;
   const lastK = buyers[0]?.blocked.k ?? 0;
   useEffect(() => {
@@ -124,9 +137,10 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   const stale = !!snapshot && pagesChanged(deal.vendors, snapshot.vendors);
   const missingUrls = deal.vendors.filter((v) => v.name && !v.url.trim());
   const reviewing = !!deal.drafted && sum.n === 0;
-  const limit = RUNS_PER_MONTH[account?.effective ?? 'free'] ?? 0;
-  const left = used === null ? null : Math.max(0, limit - used);
-  const blocked = busy || !data || missingUrls.length > 0 || left === 0;
+  const limit = shared ? (team?.limit ?? 0) : runLimit(account);
+  const spent = shared ? (team ? Math.max(team.used, used ?? 0) : null) : used;
+  const left = spent === null ? null : Math.max(0, limit - spent);
+  const blocked = busy || !data || !canRun || missingUrls.length > 0 || left === 0;
 
   /** Saves a fresh copy of the pages. Null when it did not work; the reason is on screen. */
   const read = async (vendors: DraftDeal['vendors']): Promise<{ id: string; changed: boolean; pages: PageRow[] } | null> => {
@@ -193,7 +207,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
     }
   };
 
-  if (!ready) return null;
+  if (!ready || (shared && !teamReady)) return null;
 
   /** Asks the same buyers about a copy with a paragraph that says nothing. */
   const checkBuyers = async (needId: string): Promise<string | null> => {
@@ -245,6 +259,12 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   const toFull = Math.max(0, FULL_RUNS - sum.n);
   const changedNames = changed.map((r) => ROLE[r]).join(', ').replace(/, ([^,]*)$/, ' and $1');
   const changedAny = Object.keys(panel).length > 0;
+  const comments = team && shared ? team.comments.filter((c) => c.dealId === deal.id) : [];
+  const commentOn = (a: CommentAbout) => {
+    setAbout(a);
+    requestAnimationFrame(() => document.getElementById('comment-body')?.focus());
+  };
+  const whose = shared ? 'Your team' : 'You';
   const spinner = <Loader2 className="h-5 w-5 animate-spin" aria-hidden />;
 
   return (
@@ -256,18 +276,20 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
         <div className="min-w-0">
           <h1 className="break-words font-display text-[36px] font-extrabold leading-tight text-ember-900">{deal.name}</h1>
           {!(reviewing && canRun) && <p className="mt-1 max-w-2xl text-[15px] text-sand-600">{deal.need || deal.buyer}</p>}
+          <SharedLine deal={deal} />
         </div>
         {!(reviewing && canRun) && (
           <div className="flex flex-wrap gap-2">
             <Link to={`/deals/${deal.id}/edit`} className={HEAD_BTN}>
               <Pencil className="h-4 w-4" /> Edit the deal
             </Link>
-            {canRun && sum.n > 0 && !dated && !busy && <button type="button" className={HEAD_BTN} onClick={makeReport}><Link2 className="h-4 w-4" aria-hidden /> Share</button>}
+            {canRun && sum.n > 0 && !dated && !busy && <button type="button" className={HEAD_BTN} onClick={makeReport}><Link2 className="h-4 w-4" aria-hidden /> {team ? 'Share a link' : 'Share'}</button>}
+            {!busy && team?.plan === 'team' && <ShareWithTeam deal={saved} className={HEAD_BTN} />}
           </div>
         )}
       </div>
 
-      {!canRun ? (
+      {!canRun && !shared ? (
         <section className="mt-8 rounded-[3px] border border-canary-400 bg-canary-50 p-6">
           <h2 className="text-[19px] font-bold text-sand-900">{session ? 'Running a test needs a trial or a paid plan' : 'Create your account to test this page'}</h2>
           <p className="mt-2 max-w-prose text-[15px] text-sand-800">
@@ -294,6 +316,17 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
         </section>
       ) : (
         <>
+          {shared && !canRun && (
+            <Notice>
+              {!team ? (
+                'Foil cannot reach your team right now. What you change here is kept in this browser and goes out later.'
+              ) : team.me === team.owner ? (
+                <>Shared tests are paused, because your Team plan has ended. Everyone can still read, edit and comment. <Link to="/settings/billing" className="font-semibold underline underline-offset-4">Renew the plan</Link> to run tests again.</>
+              ) : (
+                'Shared tests are paused, because your team’s plan has ended. You can still read, edit and comment. The team owner can renew it.'
+              )}
+            </Notice>
+          )}
           {err && <Notice tone="error">{err}</Notice>}
           {loadErr && (
             <Notice tone="error">
@@ -312,12 +345,12 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
             </Notice>
           )}
 
-          {left !== null && !busy && (left < QUICK_RUNS ? (
+          {canRun && left !== null && !busy && (left < QUICK_RUNS ? (
             <Notice>
-              {left === 0 ? `You have used all ${limit} runs this month.` : `You have ${left} ${left === 1 ? 'run' : 'runs'} left this month.`} The count starts again on the 1st. You are never charged extra.
+              {left === 0 ? `${whose} ${shared ? 'has' : 'have'} used all ${limit.toLocaleString('en-US')} runs this month.` : `${whose} ${shared ? 'has' : 'have'} ${left} ${left === 1 ? 'run' : 'runs'} left this month.`} The count starts again on the 1st. You are never charged extra.
             </Notice>
           ) : (
-            <p className="mt-3 text-[14.5px] text-sand-600">{used} of {limit} runs used this month.</p>
+            <p className="mt-3 text-[14.5px] text-sand-600">{spent?.toLocaleString('en-US')} of {limit.toLocaleString('en-US')} runs used this month{shared ? ' by your team' : ''}.</p>
           ))}
 
           {reading && (
@@ -330,7 +363,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
             <section aria-label="Test in progress" className="mt-6 border border-ember-200 bg-white p-5 shadow-card sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div role="status">
-                  <p className="text-[17px] font-semibold text-sand-900">The buyers are reading. Run {Math.min(progress.done + 1, progress.of)} of {progress.of}</p>
+                  <p className="text-[17px] font-semibold text-sand-900">{progress.by ? `${team?.members.find((m) => m.id === progress.by)?.name ?? 'Your team'} asked the buyers.` : 'The buyers are reading.'} Run {Math.min(progress.done + 1, progress.of)} of {progress.of}</p>
                   <p className="mt-0.5 text-[15px] text-sand-700">
                     About 20 seconds each. {progress.away ? `You can close this page. Foil carries on${progress.email ? ', and emails you when it is done' : ''}.` : 'Keep this page open. Finished runs are saved.'}
                   </p>
@@ -346,7 +379,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
           {reviewing && !busy && (
             <BriefReview
               deal={deal}
-              busy={!data}
+              busy={!data || !canRun}
               onChange={(f) => reviewDraft(deal.id, f)}
               onRun={(f) => {
                 // From here on, edits set older results aside like any other brief.
@@ -362,7 +395,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                 {prevRuns.length ? 'New copy saved. Ask the buyers again.' : 'Ready to ask the buyers'}
               </h2>
               <p className="mt-2 max-w-[62ch] text-[16px] leading-relaxed text-sand-800">
-                {oldBriefRuns > 0 && `You changed the brief after ${oldBriefRuns} ${oldBriefRuns === 1 ? 'run' : 'runs'}, so that result no longer applies. `}
+                {oldBriefRuns > 0 && `The brief changed after ${oldBriefRuns} ${oldBriefRuns === 1 ? 'run' : 'runs'}, so that result no longer applies. `}
                 {prevRuns.length > 0 && `You will see each answer next to the ${prevRuns.length} ${prevRuns.length === 1 ? 'run' : 'runs'} on the earlier copy. `}
                 Start with a quick read: {QUICK_RUNS} runs, about 20 seconds each. It shows who is likely to say no.
               </p>
@@ -415,7 +448,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                 versions={versions}
                 aside={dated ? (
                   <>
-                    <span className="font-semibold">These answers are from before you changed {changedNames || 'your buyers'}.</span>{' '}
+                    <span className="font-semibold">These answers are from before a change to {changedNames || 'your buyers'}.</span>{' '}
                     <a href="#again-title" className={cx(LINK, 'whitespace-nowrap')} onClick={(e) => { e.preventDefault(); document.getElementById('again-title')?.focus(); }}>Ask them again</a>
                   </>
                 ) : edited && edited.after.n > 0 && (
@@ -425,7 +458,22 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                   </>
                 )}
                 meta={snapshot ? `Pages read ${relativeTime(snapshot.createdAt)}` : undefined}
-                evidence={(b, x) => <Link to={`?tab=evidence&buyer=${b}&need=${x.id}`} className={cx(LINK, '-my-1.5 inline-block py-1.5')}>{x.blocked.n === 1 ? 'See the full answer' : `See all ${x.blocked.n} answers`}<span className="sr-only"> on “{x.text}”</span></Link>}
+                evidence={(b, x) => {
+                  const said = comments.filter((c) => !c.resolvedAt && c.about?.buyer === b && c.about.need === x.id);
+                  const link = cx(LINK, '-my-1.5 inline-block py-1.5');
+                  const on = <span className="sr-only"> on “{x.text}”</span>;
+                  return (
+                    <span className="flex flex-wrap gap-x-5 gap-y-2">
+                      <Link to={`?tab=evidence&buyer=${b}&need=${x.id}`} className={link}>{x.blocked.n === 1 ? 'See the full answer' : `See all ${x.blocked.n} answers`}{on}</Link>
+                      {shared && team && (
+                        <>
+                          {said.length > 0 && <button type="button" className={link} onClick={() => goToComment(said[0].id)}>{said.length === 1 ? 'Read 1 comment' : `Read ${said.length} comments`}{on}</button>}
+                          <button type="button" className={link} onClick={() => commentOn({ buyer: b, need: x.id, text: x.text, k: x.blocked.k, n: x.blocked.n })}>Comment{on}</button>
+                        </>
+                      )}
+                    </span>
+                  );
+                }}
                 how={
                   <Method
                     deal={deal}
@@ -444,7 +492,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                   <>
                     <h3 id="again-title" tabIndex={-1} className="scroll-mt-24 text-[18px] font-bold text-sand-900 focus:outline-none">Ask your changed buyers</h3>
                     <p className="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed text-sand-800">
-                      {changedNames ? `You changed ${changedNames} after these answers.` : 'You changed your buyers after these answers.'} Ask again, and you will see each answer before and after. {QUICK_RUNS} runs, about 20 seconds each.
+                      {changedNames ? `${changedNames} changed after these answers.` : 'The buyers changed after these answers.'} Ask again, and you will see each answer before and after. {QUICK_RUNS} runs, about 20 seconds each.
                     </p>
                     <button type="button" className={cx(ACTION, 'mt-4')} disabled={blocked} onClick={() => void ask(QUICK_RUNS)}>Ask the buyers again</button>
                   </>
@@ -517,7 +565,7 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                   <h2 id="further-title" className="text-[19px] font-bold text-sand-900">Go further with this result</h2>
                   <ul className="mt-3 divide-y divide-ember-100 border border-ember-200 bg-white">
                     {toFull === 0 && (
-                      <Idea title="Show it to your team" action={<button type="button" className={cx(LINK, 'min-h-11')} onClick={makeReport}>Make a report to share</button>}>
+                      <Idea title={team ? 'Show it to someone outside your team' : 'Show it to your team'} action={<button type="button" className={cx(LINK, 'min-h-11')} onClick={makeReport}>Make a report to share</button>}>
                         A report keeps this result as it is today. Send it as a link that opens without an account, or as a PDF.
                       </Idea>
                     )}
@@ -569,6 +617,10 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
                 </section>
               )}
             </div>
+          )}
+
+          {shared && (data || loadErr) && (sum.n === 0 || tab === 'result') && (
+            <Comments key={deal.id} deal={deal} about={about} onAbout={setAbout} open={Number(params.get('comment')) || null} />
           )}
         </>
       )}

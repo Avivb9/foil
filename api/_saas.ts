@@ -1,11 +1,12 @@
 // Server helpers shared by this product's /api routes: who is calling, their
 // account, usage limits, and a dependency-free Stripe client.
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { runLimit } from './_lib/plans.js';
 
 export const PRODUCT = 'foil';
 export const TRIAL_DAYS = 14;
-/** Paid plans and their monthly allowance of metered units (runs, PRs, …). */
-export const PAID_PLANS: Record<string, { units: number }> = { pmm: { units: 200 }, team: { units: 1000 } };
+/** Plans that can be bought. What each includes is in api/_lib/plans.ts. */
+export const PAID_PLANS = ['pmm', 'team'];
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? 'https://luytidaiucfrofhprwkn.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_ieK4veyMvmxM9uflwSquxQ_AMsMqGPg';
@@ -20,6 +21,7 @@ export interface ServerAccount {
   effective: string;
   trialEndsAt: string | null;
   trialExpired: boolean;
+  currentPeriodEnd: string | null;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
 }
@@ -66,18 +68,38 @@ export async function useUnits(userId: string, units: number, limit: number): Pr
   return n < 0 ? null : n;
 }
 
-/** Signed-in caller on an active paid plan or trial, or an error Response. */
-export async function requirePaid(req: Request): Promise<{ user: { id: string; email: string | null; token: string }; account: ServerAccount; limit: number } | Response> {
+/** Shared workspaces. Needs supabase/foil_teams.sql, so it stays off until someone turns it on. */
+export const teamsOn = () => process.env.FOIL_TEAMS === 'on';
+
+export interface Gate {
+  user: { id: string; email: string | null; token: string };
+  account: ServerAccount;
+  /** Whose plan pays, and under whom copies and runs are kept: the caller, or the team owner for a shared test. */
+  holder: string;
+  limit: number;
+}
+
+/** Signed-in caller on an active paid plan or trial, or an error Response. Give the page test when there is one: it may belong to a team. */
+export async function requirePaid(req: Request, dealId?: string): Promise<Gate | Response> {
   const user = await caller(req);
   if (!user) return fail('Sign in first.', 401);
+  const holder = dealId && teamsOn() ? await rpc<string | null>('saas_foil_team_holder', { p_secret: secret(), p_user: user.id, p_deal: dealId }) : null;
+  if (holder && holder !== user.id) {
+    const account = await getAccount(holder);
+    if (account?.effective !== 'team') return fail('Shared tests are paused, because your team’s plan has ended. The team owner can renew it under Settings, Billing.', 402);
+    return { user, account, holder, limit: runLimit(account) };
+  }
   const account = await getAccount(user.id);
   if (!account) return fail('Finish setting up your account first.', 403);
-  const plan = PAID_PLANS[account.effective];
-  if (!plan) {
+  const limit = runLimit(account);
+  if (!limit) {
     return fail(account.trialExpired ? 'Your trial has ended. Choose a plan to keep going.' : 'This needs a paid plan or an active trial.', 402);
   }
-  return { user, account, limit: plan.units };
+  return { user, account, holder: user.id, limit };
 }
+
+/** True when a saved copy belongs to this page test. Its id starts with the holder and the test. */
+export const isCopyOf = (gate: Gate, dealId: string, snapshotId: string) => snapshotId.startsWith(`${gate.holder.slice(0, 8)}:${dealId}@`);
 
 // ── Stripe, over plain fetch ──
 function form(obj: Record<string, unknown>, prefix = '', out = new URLSearchParams()): URLSearchParams {

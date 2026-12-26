@@ -32,7 +32,7 @@ create index foil_jobs_due on saas.foil_jobs (lease_until) where status = 'runni
 
 create function saas.foil_job_json(j saas.foil_jobs) returns jsonb
 language sql stable set search_path to '' as $$
-  select jsonb_build_object('id', j.id, 'dealId', j.deal_id, 'status', j.status, 'done', j.done, 'total', jsonb_array_length(j.queue), 'error', j.error)
+  select jsonb_build_object('id', j.id, 'dealId', j.deal_id, 'status', j.status, 'done', j.done, 'total', jsonb_array_length(j.queue), 'error', j.error, 'by', j.payload->>'by')
 $$;
 
 -- Starts a job, or returns the one already running for this page test.

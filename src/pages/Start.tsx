@@ -8,6 +8,8 @@ import { useApp } from '../store/app';
 import { useOnboarding } from '../store/onboarding';
 import { useUI } from '../store/ui';
 import { firstStop, readFirstPage, shortPage } from '../logic/firstPage';
+import { TEAMS } from '../logic/flags';
+import { readInvite } from '../logic/team';
 import { resendConfirmation, signOut, signUp, startAccount, useCloud } from '../lib/cloud';
 
 const ROLES = ['Product marketing', 'Founder', 'Marketing lead', 'Sales or solutions', 'Product', 'Other'];
@@ -32,7 +34,9 @@ export default function Start() {
   const setProfile = useApp((s) => s.setProfile);
   const profile = useApp((s) => s.profile);
   const openIntro = useUI((s) => s.openIntro);
-  const [page] = useState(readFirstPage);
+  const [invited] = useState(() => TEAMS && !!readInvite());
+  // Someone with an invite joins the team first. A page they typed earlier waits.
+  const [page] = useState(() => (invited ? null : readFirstPage()));
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [role, setRole] = useState(ROLES[0]);
@@ -78,8 +82,8 @@ export default function Start() {
       setSignup({ name: name.trim(), company: company.trim(), role, focus, plan: plan.id, startedAt: new Date().toISOString() });
       setProfile({ ...profile, name: name.trim(), title: role, email: session?.user.email ?? email.trim() });
       // A page is waiting to be tested: go straight to it, without the welcome on top.
-      setWelcomed(!!page);
-      if (!page) openIntro();
+      setWelcomed(!!page || invited);
+      if (!page && !invited) openIntro();
       nav(!page && focus === 'positioning' ? '/positioning/new' : firstStop());
     } catch (x) {
       setFormErr(x instanceof Error ? x.message : 'Something went wrong. Try again.');
@@ -95,9 +99,11 @@ export default function Start() {
           <Logo dark />
         </Link>
         <div className="max-w-md">
-          <p className="text-balance font-display text-[60px] font-extrabold leading-[0.96]">Let’s test your first page.</p>
+          <p className="text-balance font-display text-[60px] font-extrabold leading-[0.96]">{invited ? 'Your team is waiting.' : 'Let’s test your first page.'}</p>
           <p className="mt-4 text-[16px] leading-relaxed text-ember-100">
-            Give Foil a page address. Five AI buyers read it and tell you who says no, why, and which words stopped them.
+            {invited
+              ? 'Create your account, then accept the invite. You and your team work on the same page tests.'
+              : 'Give Foil a page address. Five AI buyers read it and tell you who says no, why, and which words stopped them.'}
           </p>
         </div>
         <div className="max-w-md border-y border-ember-600 py-4">
@@ -119,7 +125,7 @@ export default function Start() {
             <MailCheck className="h-8 w-8 text-ember-700" aria-hidden />
             <h1 className="mt-3 font-display text-[36px] font-extrabold leading-tight text-ember-900">Check your inbox</h1>
             <p className="mt-2 text-[15px] leading-relaxed text-sand-700">
-              We sent a confirmation link to <b className="text-sand-900">{sentTo}</b>. {page ? 'Open the link in this browser. Your page test is waiting.' : 'Open the link in this browser to finish.'}
+              We sent a confirmation link to <b className="text-sand-900">{sentTo}</b>. {invited ? 'Open the link in this browser. Then you can accept the invite.' : page ? 'Open the link in this browser. Your page test is waiting.' : 'Open the link in this browser to finish.'}
             </p>
             <p className="mt-6 text-[13.5px] text-sand-600">
               Nothing after a few minutes? Check spam,{' '}
@@ -143,13 +149,13 @@ export default function Start() {
           </Link>
           <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">{profileOnly ? 'Finish your account' : 'Create your account'}</h1>
           {profileOnly && <p className="mt-2 text-[15px] text-sand-700">You are signed in as <b className="break-all font-semibold text-sand-900">{session?.user.email}</b>. Foil only needs your name.</p>}
-          <p className="mt-2 break-words text-[15px] text-sand-700">{page ? <>Page to test: <b className="font-semibold text-sand-900">{shortPage(page)}</b></> : 'Then add the page you want to test.'}</p>
+          <p className="mt-2 break-words text-[15px] text-sand-700">{page ? <>Page to test: <b className="font-semibold text-sand-900">{shortPage(page)}</b></> : invited ? 'Use the email address the invite was sent to.' : 'Then add the page you want to test.'}</p>
           <p className="mt-4 flex flex-wrap items-baseline justify-between gap-2 rounded-[2px] border border-ember-200 bg-canary-50 px-3 py-2 text-[13.5px] text-sand-800 lg:hidden">
             <span>
               <b className="font-semibold">{plan.name}</b>
               {isTrial ? `, ${TRIAL_DAYS} days free` : ', free'}. No card.
             </span>
-            <Link to="/pricing" className="font-semibold text-ember-700 underline underline-offset-4">Change</Link>
+            {!invited && <Link to="/pricing" className="font-semibold text-ember-700 underline underline-offset-4">Change</Link>}
           </p>
 
           <div className="mt-8 space-y-5">
@@ -214,7 +220,7 @@ export default function Start() {
                 ))}
               </select>
             </div>
-            {!page && <fieldset>
+            {!page && !invited && <fieldset>
               <legend className="label">What brings you here</legend>
               <div className="mt-2 space-y-2">
                 {FOCUS.map((f) => (
@@ -249,9 +255,11 @@ export default function Start() {
           <p className="mt-3 text-center text-[13px] text-sand-600">
             {isTrial ? `${TRIAL_DAYS} days free. No card.` : 'Free. No card.'} By continuing you agree to the <Link to="/terms" className="underline underline-offset-4">Terms</Link> and{' '}
             <Link to="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.{' '}
-            <Link to="/pricing" className="hidden font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 lg:inline">
-              Change plan
-            </Link>
+            {!invited && (
+              <Link to="/pricing" className="hidden font-semibold text-ember-700 underline decoration-ember-300 underline-offset-4 lg:inline">
+                Change plan
+              </Link>
+            )}
           </p>
           <p className="mt-4 text-center text-[13px] text-sand-600">
             {profileOnly ? (

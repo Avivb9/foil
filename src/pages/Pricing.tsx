@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BillingToggle, PlanGrid } from '../components/marketing/Plans';
 import { SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { BILLING_FAQ, SHOW_PLACEHOLDER_NOTICE, TRIAL_DAYS, type Billing } from '../data/pricing';
+import { TEAMS } from '../logic/flags';
 
 export default function Pricing() {
   const [billing, setBilling] = useState<Billing>('monthly');
@@ -17,7 +18,7 @@ export default function Pricing() {
         <div className="max-w-2xl">
           <h1 className="font-display text-[44px] font-extrabold leading-none sm:text-[64px]">Pay for page tests.</h1>
           <p className="mt-4 text-[17px] leading-relaxed text-ember-200">
-            Try Solo free for {TRIAL_DAYS} days. No card. Every plan includes the finished example and positioning checks.
+            Try {TEAMS ? 'Solo or Team' : 'Solo'} free for {TRIAL_DAYS} days. No card. Every plan includes the finished example and positioning checks.
           </p>
         </div>
 
@@ -41,7 +42,7 @@ export default function Pricing() {
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             {[
               { q: 'You own the pages for one product.', a: 'Solo. Three page tests, each with your page next to the pages it competes with.' },
-              { q: 'Sales keeps asking why deals stall.', a: 'Start with Solo and show them the result. Team, with shared workspaces, comes later.' },
+              { q: 'Sales keeps asking why deals stall.', a: TEAMS ? 'Team. Marketing, sales and product open the same test, and comment on each objection.' : 'Start with Solo and show them the result. Team, with shared workspaces, comes later.' },
               { q: 'You want to see how it thinks first.', a: 'Free. The example is fully open, before and after the edit.' },
             ].map((f) => (
               <div key={f.q} className="border-l-4 border-canary-300 bg-ember-800 p-6">

@@ -10,13 +10,13 @@ import { fail, json, requirePaid, useUnits } from '../_saas.js';
 export async function POST(req: Request): Promise<Response> {
   let refund: (() => Promise<unknown>) | null = null;
   try {
-    const gate = await requirePaid(req);
-    if (gate instanceof Response) return gate;
     const body = (await req.json().catch(() => ({}))) as { dealId?: string; url?: string; name?: string };
     const dealId = String(body.dealId ?? '');
     const url = String(body.url ?? '').trim().slice(0, 2000);
     const name = String(body.name ?? '').trim().slice(0, 60) || 'Your product';
     if (!/^[\w-]{2,80}$/.test(dealId)) return fail('Unknown page test.');
+    const gate = await requirePaid(req, dealId);
+    if (gate instanceof Response) return gate;
     if (!url) return fail('Add a page address.');
 
     const page = await snapshotPage(url);
@@ -30,14 +30,14 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
 
-    const used = await useUnits(gate.user.id, 1, gate.limit);
+    const used = await useUnits(gate.holder, 1, gate.limit);
     if (used === null) return fail(`You’ve used all ${gate.limit} runs on your plan this month. Upgrade, or wait for the 1st.`, 402);
-    refund = () => useUnits(gate.user.id, -1, gate.limit);
+    refund = () => useUnits(gate.holder, -1, gate.limit);
 
     const provider: Provider = process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY ? 'groq' : 'gemini';
     const { draft } = await draftBrief(page, name, provider);
     const vendors = [{ name: draft.product, pages: [page] }];
-    const { id: snapshotId } = await saveSnapshot(gate.user.id, dealId, vendors);
+    const { id: snapshotId } = await saveSnapshot(gate.holder, dealId, vendors);
     refund = null;
     return json({ brief: draft, snapshotId, pages: pageRows(vendors), used, limit: gate.limit });
   } catch (e) {

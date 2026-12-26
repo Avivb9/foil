@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Panel } from '../../api/_lib/buyers';
 import { briefChanged } from '../logic/brief';
+import type { TeamMark } from '../logic/team';
 
 export interface DraftRequirement {
   id: string;
@@ -45,6 +46,8 @@ export interface DraftDeal {
   drafted?: boolean;
   /** The buyers as they are now. Added when a test is opened, and never saved with it: they belong to the workspace. */
   buyers?: Panel;
+  /** Set while the test is shared with a team. Only src/lib/team.ts writes it. */
+  team?: TeamMark;
 }
 
 interface DealsState {
@@ -60,7 +63,13 @@ interface DealsState {
   deleteDraft: (id: string) => void;
 }
 
-export const newDealId = () => `d-${Date.now().toString(36)}`;
+/** Hard to guess, because a team finds a shared test by its id. */
+export const newDealId = () => `d-${Date.now().toString(36)}${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+/** Forms send back everything they were given. The team's mark may have moved on since, so it is not theirs to write. */
+const unmarked = <T extends object>(patch: T): T => {
+  const { team: _t, ...rest } = patch as T & { team?: TeamMark };
+  return rest as T;
+};
 
 export const useDeals = create<DealsState>()(
   persist(
@@ -71,8 +80,8 @@ export const useDeals = create<DealsState>()(
         set((s) => ({ drafts: [draft, ...s.drafts] }));
         return draft;
       },
-      updateDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: briefChanged(x, patch) ? Date.now() : x.updatedAt } : x)) })),
-      reviewDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+      updateDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...unmarked(patch), updatedAt: briefChanged(x, patch) ? Date.now() : x.updatedAt } : x)) })),
+      reviewDraft: (id, patch) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, ...unmarked(patch) } : x)) })),
       noteResult: (id, last) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, last } : x)) })),
       noteEdit: (id, edit) => set((s) => ({ drafts: s.drafts.map((x) => (x.id === id ? { ...x, edit } : x)) })),
       deleteDraft: (id) => set((s) => ({ drafts: s.drafts.filter((x) => x.id !== id) })),

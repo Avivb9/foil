@@ -12,6 +12,7 @@ import {
   LogIn,
   LogOut,
   Menu as MenuIcon,
+  MessageCircle,
   MessageSquareWarning,
   Search,
   Settings,
@@ -24,6 +25,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { planById } from '../data/pricing';
 import { planSummary, signOut, useCloud } from '../lib/cloud';
+import { useTeam } from '../lib/team';
 import { relativeTime } from '../logic/format';
 import { useApp } from '../store/app';
 import { GUIDE, useOnboarding } from '../store/onboarding';
@@ -289,8 +291,10 @@ function Topbar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
   const session = useCloud((s) => s.session);
   const account = useCloud((s) => s.account);
   const name = profileName || account?.name || 'Guest';
-  const place = session ? saved || account?.company || 'Your account' : 'Example data';
-  const plan = account ? `${planById(account.effective)?.name ?? 'Free'} plan` : 'Not signed in';
+  const team = useTeam((s) => s.team?.name);
+  const place = session ? team || saved || account?.company || 'Your account' : 'Example data';
+  // Someone who was invited works on the team's plan, so "Free plan" would only make them wonder.
+  const plan = account ? team && account.effective === 'free' ? 'Team member' : `${planById(account.effective)?.name ?? 'Free'} plan` : 'Not signed in';
   const setPalette = useUI((s) => s.setPalette);
   const openIntro = useUI((s) => s.openIntro);
   const setShortcuts = useUI((s) => s.setShortcuts);
@@ -365,6 +369,8 @@ function Topbar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
 const NOTIF_ICONS: Record<string, ReactNode> = {
   score: <TrendingUp className="h-3.5 w-3.5" />,
   objection: <MessageSquareWarning className="h-3.5 w-3.5" />,
+  comment: <MessageCircle className="h-3.5 w-3.5" />,
+  team: <Users className="h-3.5 w-3.5" />,
 };
 
 function NotificationBell() {
@@ -376,6 +382,7 @@ function NotificationBell() {
   const button = useRef<HTMLButtonElement>(null);
   const nav = useNavigate();
   const unread = notifications.filter((n) => !n.read).length;
+  const inTeam = useTeam((s) => !!s.team);
 
   useEffect(() => {
     if (!open) return;
@@ -437,7 +444,7 @@ function NotificationBell() {
               )}
             </div>
             {notifications.length === 0 ? (
-              <p className="px-4 py-6 text-[13.5px] leading-relaxed text-sand-700">Nothing yet. You get a note here when a positioning check finds a deal-breaker.</p>
+              <p className="px-4 py-6 text-[13.5px] leading-relaxed text-sand-700">Nothing yet. You get a note here when a positioning check finds a deal-breaker{inTeam ? ', and when a teammate comments or shares a page test' : ''}.</p>
             ) : (
               <ul className="max-h-[380px] overflow-y-auto">
                 {notifications.map((n) => (

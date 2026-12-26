@@ -9,7 +9,7 @@ export const LEGAL = {
   contact: 'hello@avivbraun.com',
   /** e.g. 'the State of Israel' or 'England and Wales'. Leave null until decided. */
   GOVERNING_LAW: null as string | null,
-  updated: '2026-12-25',
+  updated: '2026-12-26',
 };
 
 export interface LegalSection {
@@ -25,6 +25,8 @@ export interface ProductLegal {
   content: string;
   /** Third parties that process data for this product, beyond hosting, accounts and payments. */
   processors: string[];
+  /** What other customers can see, when the product has shared work. */
+  shared?: string;
   /** Product-specific note on AI output. */
   aiNote: string;
 }
@@ -150,6 +152,7 @@ export function privacy(p: ProductLegal): LegalSection[] {
         'We never sell personal data or share it for advertising.',
       ],
     },
+    ...(p.shared ? [{ heading: 'What your team can see', body: [p.shared] }] : []),
     {
       heading: 'How long we keep it',
       body: [
@@ -168,7 +171,7 @@ export function privacy(p: ProductLegal): LegalSection[] {
     {
       heading: 'Security',
       body: [
-        'Data travels over HTTPS and is encrypted at rest by our hosting providers. Access to your data is limited to your account, enforced in the database. If a breach affects your data, we will tell you without undue delay.',
+        `Data travels over HTTPS and is encrypted at rest by our hosting providers. Access to your data is limited to your account${p.shared ? ', and to your team for what you share with it' : ''}, enforced in the database. If a breach affects your data, we will tell you without undue delay.`,
       ],
     },
     {

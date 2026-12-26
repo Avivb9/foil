@@ -7,8 +7,6 @@ import { fail, json, requirePaid } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
   try {
-    const gate = await requirePaid(req);
-    if (gate instanceof Response) return gate;
     const body = (await req.json().catch(() => ({}))) as { dealId?: string; vendors?: { name?: string; url?: string }[]; previousId?: string };
     const dealId = String(body.dealId ?? '').slice(0, 80);
     const vendors = (Array.isArray(body.vendors) ? body.vendors : [])
@@ -16,6 +14,8 @@ export async function POST(req: Request): Promise<Response> {
       .filter((v) => v.name && v.url)
       .slice(0, 4);
     if (!/^[\w-]{2,80}$/.test(dealId)) return fail('Unknown page test.');
+    const gate = await requirePaid(req, dealId);
+    if (gate instanceof Response) return gate;
     if (vendors.length < 1) return fail('Add a page address for at least one vendor.');
 
     const frozen = await Promise.all(
@@ -26,7 +26,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!own.some((p) => p.chars >= MIN_PAGE_CHARS)) {
       return fail(`Foil could not read your page. ${own.find((p) => p.error)?.error ?? 'It has almost no text, or needs a browser to show it.'} The buyers were not asked.`, 422);
     }
-    const { id, changed } = await saveSnapshot(gate.user.id, dealId, frozen, body.previousId ? String(body.previousId) : undefined);
+    const { id, changed } = await saveSnapshot(gate.holder, dealId, frozen, body.previousId ? String(body.previousId) : undefined);
     return json({ snapshotId: id, changed, pages: pageRows(frozen) });
   } catch (e) {
     console.error(e);

@@ -1,13 +1,17 @@
 import { motion } from 'framer-motion';
 import { Check, CreditCard, RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Section } from '../components/settings/Section';
+import { TeamTab } from '../components/settings/TeamTab';
 import { ScorePill } from '../components/spar/bits';
 import { Avatar, Badge, Button, Field, Modal, Segmented, Toggle, cx } from '../components/ui';
 import { BUZZWORDS } from '../data/lexicon';
-import { PLANS, RUNS_PER_MONTH, TRIAL_DAYS, planById, priceFor, type Billing } from '../data/pricing';
+import { PLANS, TRIAL_DAYS, planById, priceFor, type Billing } from '../data/pricing';
 import { BillingToggle } from '../components/marketing/Plans';
-import { openPortal, planSummary, startCheckout, usageThisMonth, useCloud } from '../lib/cloud';
+import { runLimit } from '../../api/_lib/plans';
+import { hasSubscription, openPortal, planSummary, startCheckout, usageThisMonth, useCloud } from '../lib/cloud';
+import { TEAMS } from '../logic/flags';
 import { COMPONENT_KEYS, COMPONENT_LABELS, DEFAULT_WEIGHTS, scoreSnapshot } from '../logic/scoring';
 import type { PressureMode, Weights } from '../logic/types';
 import { useApp } from '../store/app';
@@ -16,10 +20,12 @@ import { toast } from '../store/ui';
 const TABS = [
   { id: 'profile', label: 'Profile' },
   { id: 'workspace', label: 'Workspace' },
+  { id: 'team', label: 'Team' },
   { id: 'scoring', label: 'Scoring' },
   { id: 'billing', label: 'Billing' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
+const SHOWN = TABS.filter((t) => TEAMS || t.id !== 'team');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -27,14 +33,14 @@ export default function Settings() {
   const { tab } = useParams();
   const nav = useNavigate();
   if (tab === 'notifications') return <Navigate to="/settings/profile" replace />;
-  if (!TABS.some((t) => t.id === tab)) return <Navigate to="/settings/profile" replace />;
+  if (!SHOWN.some((t) => t.id === tab)) return <Navigate to="/settings/profile" replace />;
   const active = tab as TabId;
   return (
     <div className="mx-auto max-w-[1100px] px-4 pb-20 pt-8 sm:px-8">
       <h1 className="font-display text-[36px] font-extrabold leading-tight text-ember-900">Settings</h1>
       <div className="mt-6 grid gap-8 md:grid-cols-[190px_minmax(0,1fr)]">
         <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Settings sections">
-          {TABS.map((t) => (
+          {SHOWN.map((t) => (
             <button
               key={t.id}
               onClick={() => nav(`/settings/${t.id}`)}
@@ -51,24 +57,12 @@ export default function Settings() {
         <motion.div key={active} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="min-w-0 space-y-6">
           {active === 'profile' && <ProfileTab />}
           {active === 'workspace' && <WorkspaceTab />}
+          {active === 'team' && <TeamTab />}
           {active === 'scoring' && <ScoringTab />}
           {active === 'billing' && <BillingTab />}
         </motion.div>
       </div>
     </div>
-  );
-}
-
-function Section({ title, description, children, footer }: { title: string; description?: string; children: ReactNode; footer?: ReactNode }) {
-  return (
-    <section className="card">
-      <div className="px-6 pb-5 pt-5">
-        <h2 className="text-[17px] font-bold text-sand-900">{title}</h2>
-        {description && <p className="mt-0.5 text-[13px] text-sand-500">{description}</p>}
-        <div className="mt-5">{children}</div>
-      </div>
-      {footer && <div className="flex items-center justify-end gap-2 rounded-b-xl border-t border-sand-200/80 bg-sand-50/60 px-6 py-3">{footer}</div>}
-    </section>
   );
 }
 
@@ -395,8 +389,8 @@ function BillingTab() {
   const effective = planById(account.effective) ?? planById('free')!;
   const shown = account.trialExpired || account.status === 'canceled' ? effective : plan ?? effective;
   const summary = planSummary(account, (id) => planById(id)?.name ?? id);
-  const subscribed = account.hasBilling && ['active', 'past_due', 'trialing'].includes(account.status);
-  const limit = RUNS_PER_MONTH[account.effective] ?? 0;
+  const subscribed = hasSubscription(account);
+  const limit = runLimit(account);
   const statusBadge =
     account.status === 'trialing' && !account.trialExpired
       ? { tone: 'amber' as const, label: 'Trial' }
@@ -445,7 +439,7 @@ function BillingTab() {
           <div className="flex items-center justify-between text-[13px]">
             <span className="text-sand-600">Runs this month</span>
             <span className="font-semibold tabular-nums">
-              {limit ? `${runs ?? '…'} of ${limit}` : 'None on Free'}
+              {limit ? `${runs ?? '…'} of ${limit.toLocaleString('en-US')}` : 'None on Free'}
             </span>
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200">

@@ -13,6 +13,8 @@ export interface Progress {
   away: boolean;
   /** Foil emails the customer when a closed test ends. */
   email: boolean;
+  /** The teammate who started it, or null when it was you. */
+  by: string | null;
 }
 interface Job {
   id: string;
@@ -22,6 +24,7 @@ interface Job {
   error: string | null;
   email?: boolean;
   used?: number;
+  by?: string | null;
 }
 
 /** Worth one more try: no answer, or a problem on the server's side. */
@@ -32,12 +35,18 @@ export const briefOf = (d: DraftDeal) => ({ buyer: d.buyer, need: d.need, budget
 /**
  * Runs a list of saved copies past the buyers, one run each. As a background job when that is
  * switched on, and otherwise from this page, which then has to stay open.
+ * On a shared test anyone in the team can follow and stop a job, whoever started it. `me` is their id there,
+ * and null on a private test.
  */
-export function useRuns(dealId: string, enabled: boolean, onRun: (used?: number) => Promise<void>) {
+export function useRuns(dealId: string, enabled: boolean, me: string | null, onRun: (used?: number) => Promise<void>) {
+  const shared = me !== null;
+  const db = shared ? 'saas_foil_team_job' : 'saas_foil_job';
   const [progress, setProgress] = useState<Progress | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const stopped = useRef(false);
+  /** Pressed here, so the keyboard may follow. A teammate's test must not pull anyone out of what they are typing. */
+  const pressed = useRef(false);
   const job = useRef<string | null>(null);
   const after = useRef(onRun);
   after.current = onRun;
@@ -52,14 +61,15 @@ export function useRuns(dealId: string, enabled: boolean, onRun: (used?: number)
       let now = first;
       let quiet = 0;
       while (now.status === 'running' && !stopped.current) {
-        setProgress({ done: now.done, of: now.total, away: true, email: !!now.email });
+        const by = me && now.by && now.by !== me ? now.by : null;
+        setProgress({ done: now.done, of: now.total, away: true, email: !by && !!now.email, by });
         let next: Job;
         try {
-          next = await api<Job>('/api/runs/step', { jobId: first.id });
+          next = await api<Job>('/api/runs/step', { jobId: first.id, dealId });
           if (next.status === 'waiting') {
             // Someone else is on this run: another tab, or the schedule after this page was closed.
             await pause(4);
-            const { data, error } = await supabase.rpc('saas_foil_job', { p_deal: dealId });
+            const { data, error } = await supabase.rpc(db, { p_deal: dealId });
             next = error || !data ? now : (data as Job);
           }
           quiet = 0;
@@ -83,33 +93,45 @@ export function useRuns(dealId: string, enabled: boolean, onRun: (used?: number)
       if (now.status === 'failed') setErr(`${now.error ?? 'The test stopped early.'}${now.done ? ` ${now.done} of ${now.total} runs finished and are saved.` : ''}`);
       setNote(null);
       setProgress(null);
+      pressed.current = false;
     },
-    [dealId],
+    [dealId, db, me],
   );
 
   // Leaving the page stops this page's part. Finished runs are saved, and a background job carries on.
   useEffect(() => {
     stopped.current = false;
-    if (BACKGROUND && enabled)
-      void supabase.rpc('saas_foil_job', { p_deal: dealId }).then(({ data }) => {
+    let open = true;
+    const look = () => {
+      if (job.current || document.hidden) return;
+      void supabase.rpc(db, { p_deal: dealId }).then(({ data }) => {
         const j = data as Job | null;
-        if (j?.status === 'running' && !job.current && !stopped.current) void follow(j);
+        if (!open || j?.status !== 'running' || job.current) return;
+        stopped.current = false;
+        void follow(j);
       });
+    };
+    const on = BACKGROUND && enabled;
+    if (on) look();
+    // A teammate can start this test while the page is open.
+    const timer = on && shared ? setInterval(look, 10_000) : undefined;
     return () => {
+      open = false;
+      clearInterval(timer);
       stopped.current = true;
     };
-  }, [dealId, enabled, follow]);
+  }, [dealId, enabled, db, shared, follow]);
 
   const here = async (deal: DraftDeal, queue: string[]) => {
     let done = 0;
     let missed = 0;
     while (done < queue.length && !stopped.current) {
-      setProgress({ done, of: queue.length, away: false, email: false });
+      setProgress({ done, of: queue.length, away: false, email: false, by: null });
       try {
         const r = await api<{ used: number }>('/api/runs/run', { dealId: deal.id, snapshotId: queue[done], brief: briefOf(deal) });
         missed = 0;
         done++;
-        setProgress({ done, of: queue.length, away: false, email: false });
+        setProgress({ done, of: queue.length, away: false, email: false, by: null });
         setNote(null);
         await after.current(r.used);
       } catch (e) {
@@ -127,6 +149,7 @@ export function useRuns(dealId: string, enabled: boolean, onRun: (used?: number)
     }
     setNote(null);
     setProgress(null);
+    pressed.current = false;
   };
 
   return {
@@ -137,14 +160,17 @@ export function useRuns(dealId: string, enabled: boolean, onRun: (used?: number)
     setErr,
     /** True once Stop was pressed or the page was left. */
     stopped,
+    pressed,
     run: async (deal: DraftDeal, queue: string[]) => {
       if (!queue.length) return;
       stopped.current = false;
+      pressed.current = true;
       if (BACKGROUND) {
         try {
           return await follow(await api<Job>('/api/runs/start', { dealId: deal.id, name: deal.name, brief: briefOf(deal), queue }));
         } catch (e) {
           // 501: the database part is not there, so this page runs the test.
+          pressed.current = false;
           if (!(e instanceof ApiError && e.status === 501)) return setErr(said(e, 'Foil could not start the test. Try again in a minute.'));
         }
       }
@@ -155,7 +181,7 @@ export function useRuns(dealId: string, enabled: boolean, onRun: (used?: number)
       setNote('Stopping after this run.');
       // supabase-js sends nothing until the answer is read, so this needs its then().
       if (job.current)
-        void supabase.rpc('saas_foil_job_stop', { p_id: job.current }).then(({ error }) => {
+        void supabase.rpc(`${db}_stop`, { p_id: job.current }).then(({ error }) => {
           if (error) setErr('Foil could not stop this test, so it is still running. Reload the page and press Stop again.');
         });
     },

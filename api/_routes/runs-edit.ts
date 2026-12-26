@@ -8,17 +8,17 @@ import { EDIT_MIN, applyEdit, cleanEditText, editOf, fillerFor, gaps, placeFor, 
 import { buildPacks } from '../_lib/evidence.js';
 import { CHARS_PER_VENDOR, loadSnapshot } from '../_lib/run.js';
 import { saveEditedCopy } from '../_lib/save-snapshot.js';
-import { fail, json, requirePaid } from '../_saas.js';
+import { fail, isCopyOf, json, requirePaid } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
   try {
-    const gate = await requirePaid(req);
-    if (gate instanceof Response) return gate;
     const body = (await req.json().catch(() => ({}))) as { dealId?: string; snapshotId?: string; url?: string; edit?: Partial<PageEdit>; brief?: DraftBrief };
     const baseId = String(body.snapshotId ?? '');
     const dealId = String(body.dealId ?? '');
-    const base = await loadSnapshot(gate.user.id, baseId);
-    if (!base || !baseId.includes(`:${dealId}@`)) return fail('Read the pages first.', 404);
+    const gate = await requirePaid(req, dealId);
+    if (gate instanceof Response) return gate;
+    const base = isCopyOf(gate, dealId, baseId) ? await loadSnapshot(gate.holder, baseId) : null;
+    if (!base) return fail('Read the pages first.', 404);
     // Every edit starts from the published words, so its result says what that one paragraph did.
     if (editOf(base)) return fail('Start from your published page, not from another edit.');
 
@@ -45,7 +45,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!reads(owner, brief, vendors, text)) {
       return fail('This buyer reads the parts of your page closest to their needs, and this paragraph would not be one of them. Use the words of the need in it. No runs were used.', 422);
     }
-    return json({ snapshotId: await saveEditedCopy(gate.user.id, dealId, baseId, vendors) });
+    return json({ snapshotId: await saveEditedCopy(gate.holder, dealId, baseId, vendors) });
   } catch (e) {
     console.error(e);
     return fail('Foil could not save your edit. Try again in a minute.', 500);

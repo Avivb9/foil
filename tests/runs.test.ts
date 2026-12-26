@@ -52,7 +52,7 @@ describe('POST /api/runs/run', () => {
   let units: number[];
   let saved: any[];
   const post = async () => {
-    const p = POST(new Request('https://foil.test/x', { method: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify({ dealId: 'd-1', snapshotId: 's', brief: { requirements: [{ id: 'R1', text: 'EU hosting', owner: 'security_legal', kind: 'deal_breaker' }] } }) }));
+    const p = POST(new Request('https://foil.test/x', { method: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify({ dealId: 'd-1', snapshotId: 'user-123:d-1@s', brief: { requirements: [{ id: 'R1', text: 'EU hosting', owner: 'security_legal', kind: 'deal_breaker' }] } }) }));
     await vi.runAllTimersAsync();
     const res = await p;
     return { status: res.status, ...(await res.json()) };

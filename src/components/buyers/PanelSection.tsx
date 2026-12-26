@@ -5,6 +5,7 @@ import { BUYER_MAX, MAX_STANDING, NEED_MAX, SEATS, STANDARD, isStandard, type Bu
 import { ROLE } from '../../data/committee';
 import { NEED_OWNERS } from '../../logic/brief';
 import { guessOwner } from '../../logic/objection';
+import { useTeam } from '../../lib/team';
 import { useApp } from '../../store/app';
 import { toast } from '../../store/ui';
 import { Badge, Button, Field, IconButton, Modal, cx } from '../ui';
@@ -22,6 +23,7 @@ export function PanelSection({ open, onOpened }: { open: { edit: string | null; 
   const panel = useApp((s) => s.panel);
   const removeStanding = useApp((s) => s.removeStanding);
   const addStanding = useApp((s) => s.addStanding);
+  const team = useTeam((s) => s.team?.name);
   const [editing, setEditing] = useState<RoleKey | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -37,9 +39,9 @@ export function PanelSection({ open, onOpened }: { open: { edit: string | null; 
     <section aria-labelledby="panel-title" className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 id="panel-title" className="font-display text-[26px] font-extrabold leading-tight text-ember-900">Your five AI buyers</h2>
+          <h2 id="panel-title" className="font-display text-[26px] font-extrabold leading-tight text-ember-900">{team ? `The five AI buyers of ${team}` : 'Your five AI buyers'}</h2>
           <p className="mt-1 max-w-[62ch] text-[16px] leading-relaxed text-sand-700">
-            They read every page test and every positioning statement. Make them match the people you really sell to, and the results follow.
+            They read every page test and every positioning statement. Make them match the people you really sell to, and the results follow.{team && ' Everyone in the team shares them, so a change reaches all of you.'}
           </p>
         </div>
         <Button size="lg" icon={<MessageSquareQuote className="h-4 w-4" />} onClick={() => setAdding(true)}>Add an objection from a lost deal</Button>
@@ -105,6 +107,7 @@ export function PanelSection({ open, onOpened }: { open: { edit: string | null; 
 function EditBuyer({ role, onClose }: { role: RoleKey | null; onClose: () => void }) {
   const panel = useApp((s) => s.panel);
   const setBuyer = useApp((s) => s.setBuyer);
+  const team = useTeam((s) => s.team?.name);
   const [f, setF] = useState<BuyerText>(STANDARD.champion);
   const [errors, setErrors] = useState<Partial<Record<keyof BuyerText, string>>>({});
   // The dialog keeps its words while it closes.
@@ -142,7 +145,7 @@ function EditBuyer({ role, onClose }: { role: RoleKey | null; onClose: () => voi
       onClose={onClose}
       width="max-w-2xl"
       title={`Change ${ROLE[at]}`}
-      description="Every page test and statement from now on uses this buyer. Results you already have stay as they are, with the version that gave them."
+      description={`Every page test and statement from now on uses this buyer${team ? `, for everyone in ${team}` : ''}. Results you already have stay as they are, with the version that gave them.`}
       footer={
         <>
           {panel[at] && !isStandard(at, panel[at]) && (

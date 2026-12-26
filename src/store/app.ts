@@ -45,6 +45,16 @@ const safeStorage: StateStorage = {
 
 export const uid = (prefix = 'id') => `${prefix}-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
 
+/** While in a team, `panel` is the team's. This remembers what the team saved last, and the buyers this person had before. */
+export interface SharedPanel {
+  rev: number;
+  base: Panel;
+  own: Panel;
+  owner: boolean;
+  /** The newest comment this person was told about. */
+  seen?: number;
+}
+
 export interface Profile {
   name: string;
   title: string;
@@ -56,6 +66,7 @@ interface AppState {
   spars: Spar[];
   /** The AI buyers this workspace changed. The same five read every page test and every statement. */
   panel: Panel;
+  shared: SharedPanel | null;
   /** The rule-based readers of the quick check. */
   personas: Persona[];
   reports: Report[];
@@ -107,7 +118,8 @@ interface AppState {
 
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
-  pushNotification: (n: Omit<AppNotification, 'id' | 'at' | 'read'>) => void;
+  /** With an id, the same note is only shown once, also across devices. */
+  pushNotification: (n: Omit<AppNotification, 'id' | 'at' | 'read'> & { id?: string }) => void;
   setNotifyDealbreakers: (on: boolean) => void;
 
   /** First load after sign-in: take out untouched examples and put the account's name on the rest. */
@@ -128,6 +140,7 @@ function seedState() {
     ...examples(),
     pageReports: [] as PageReport[],
     panel: {} as Panel,
+    shared: null as SharedPanel | null,
     personas: DEFAULT_PERSONAS.map((p) => ({ ...p })),
     weights: { ...DEFAULT_WEIGHTS },
     defaultMode: 'tough' as PressureMode,
@@ -352,7 +365,7 @@ export const useApp = create<AppState>()(
       markNotificationRead: (id) => set((s) => ({ notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
       markAllNotificationsRead: () => set((s) => ({ notifications: s.notifications.map((n) => ({ ...n, read: true })) })),
       pushNotification: (n) =>
-        set((s) => ({ notifications: [{ ...n, id: uid('n'), at: now(), read: false }, ...s.notifications].slice(0, 20) })),
+        set((s) => (n.id && s.notifications.some((x) => x.id === n.id) ? s : { notifications: [{ ...n, id: n.id ?? uid('n'), at: now(), read: false }, ...s.notifications].slice(0, 20) })),
       setNotifyDealbreakers: (notifyDealbreakers) => set({ notifyDealbreakers }),
 
       adoptAccount: ({ name, email }) =>
@@ -370,7 +383,7 @@ export const useApp = create<AppState>()(
           return { spars: [...s.spars, ...ex.spars.filter((x) => !have.has(x.id))], reports: [...s.reports, ...ex.reports.filter((x) => !have.has(x.id))] };
         }),
       resetAll: (signedIn) =>
-        set((s) => ({ ...seedState(), profile: s.profile, workspaceName: s.workspaceName, ...(signedIn ? { spars: [], reports: [], adopted: true } : {}) })),
+        set((s) => ({ ...seedState(), profile: s.profile, workspaceName: s.workspaceName, ...(s.shared ? { shared: s.shared, panel: s.panel } : {}), ...(signedIn ? { spars: [], reports: [], adopted: true } : {}) })),
     }),
     {
       name: 'foil-workspace-v1',

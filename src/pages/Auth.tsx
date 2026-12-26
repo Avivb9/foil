@@ -5,9 +5,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { cx } from '../components/ui';
 import { planById } from '../data/pricing';
-import { UNCONFIRMED, refreshAccount, resendConfirmation, sendReset, setPassword, signIn, useCloud } from '../lib/cloud';
+import { UNCONFIRMED, hasSubscription, refreshAccount, resendConfirmation, sendReset, setPassword, signIn, useCloud } from '../lib/cloud';
 
-function Shell({ title, children }: { title: string; children: ReactNode }) {
+export function Shell({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
     document.title = `${title} | Foil`;
   }, [title]);
@@ -229,7 +229,7 @@ export function BillingDone() {
   const ready = useCloud((s) => s.ready);
   const session = useCloud((s) => s.session);
   const [tries, setTries] = useState(0);
-  const settled = !!account && account.hasBilling && (account.status === 'active' || (account.status === 'trialing' && !account.trialExpired));
+  const settled = !!account && account.status !== 'past_due' && hasSubscription(account);
   useEffect(() => {
     if (!ready || !session || settled || tries > 10) return;
     const t = window.setTimeout(() => void refreshAccount().finally(() => setTries((n) => n + 1)), 1500);

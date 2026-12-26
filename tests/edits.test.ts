@@ -139,12 +139,12 @@ describe('on the server', () => {
     expect(await edit({ at, text: 'Our office cat is called Pixel and likes short naps. '.repeat(8).trim() })).toMatchObject({ status: 422, error: expect.stringMatching(/No runs were used/) });
   });
   it('drafts a paragraph for one run, and leaves a gap for a figure the page does not hold', async () => {
-    expect(await call(suggestRoute, { snapshotId: BASE, owner: 'security_legal', need: 'EU hosting' })).toMatchObject({ status: 200, text: expect.stringMatching(/for \[add the right figure\] days/) });
+    expect(await call(suggestRoute, { dealId: 'd-1', snapshotId: BASE, owner: 'security_legal', need: 'EU hosting' })).toMatchObject({ status: 200, text: expect.stringMatching(/for \[add the right figure\] days/) });
     expect(units).toEqual([1]);
   });
   it('gives the run back when the draft fails', async () => {
     model = () => new Response('', { status: 500 });
-    expect((await call(suggestRoute, { snapshotId: BASE, owner: 'security_legal', need: 'EU hosting' })).status).toBe(503);
+    expect((await call(suggestRoute, { dealId: 'd-1', snapshotId: BASE, owner: 'security_legal', need: 'EU hosting' })).status).toBe(503);
     expect(units).toEqual([1, -1]);
   });
 });

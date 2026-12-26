@@ -5,6 +5,7 @@
  */
 import { createClient, type Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
+import { onTrial } from '../../api/_lib/plans';
 
 export const PRODUCT = 'foil' as const;
 
@@ -74,7 +75,8 @@ const clearPending = () => localStorage.removeItem(PENDING);
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
-  if (error) throw new Error(error.message);
+  // P0001 is a refusal the database wrote for people. Anything else is technical, or empty.
+  if (error) throw new Error(error.code === 'P0001' && error.message ? error.message : error.code === '42501' ? 'You are signed out. Sign in again, then try once more.' : 'Foil could not reach your account. Check your connection and try again.');
   return data as T;
 }
 
@@ -170,13 +172,13 @@ export async function setPassword(password: string) {
   if (error) throw new Error(friendly(error.message));
 }
 
-export async function signOut() {
+export async function signOut(to = '/') {
   await flushSync();
   await supabase.auth.signOut();
   // Synced data belongs to the account, not this browser.
   for (const s of syncStores) localStorage.removeItem(s.key);
   localStorage.removeItem(SYNC_AT);
-  window.location.assign('/');
+  window.location.assign(to);
 }
 
 /** Bearer header for this product's /api routes. */
@@ -238,11 +240,13 @@ let timer: number | undefined;
 let lastSent = '';
 
 let onLoaded: ((a: Account, email: string) => void) | null = null;
+let onLost: (() => void) | null = null;
 
-/** onReady runs once the account's saved work is in the stores. Never after a failed load, so it can't overwrite saved work. */
-export function configureSync(stores: SyncStore[], onReady?: (a: Account, email: string) => void) {
+/** onReady runs once the account's saved work is in the stores. Never after a failed load, so it can't overwrite saved work: then onFail runs. */
+export function configureSync(stores: SyncStore[], onReady?: (a: Account, email: string) => void, onFail?: () => void) {
   syncStores = stores;
   onLoaded = onReady ?? null;
+  onLost = onFail ?? null;
 }
 
 function collect(): Record<string, string> {
@@ -314,6 +318,7 @@ async function startSync() {
   );
   const { account, session } = useCloud.getState();
   if (ok && account) onLoaded?.(account, session?.user.email ?? '');
+  if (!ok) onLost?.();
   window.addEventListener('pagehide', () => void flushSync());
 }
 
@@ -324,6 +329,12 @@ export async function usageThisMonth(): Promise<number> {
 }
 
 // ── Billing ──
+/**
+ * True with a running subscription. Opening the checkout and leaving again already makes a billing record,
+ * so a trial counts only once Stripe has sent the period it pays for.
+ */
+export const hasSubscription = (a: Account) => a.status === 'active' || a.status === 'past_due' || (a.status === 'trialing' && !onTrial(a) && !a.trialExpired);
+
 /** Sends the signed-in user to Stripe Checkout for a plan. */
 export async function startCheckout(plan: string, billing: 'monthly' | 'annual', seats?: number) {
   const { url } = await api<{ url: string }>('/api/billing/checkout', { plan, billing, seats });
@@ -344,7 +355,7 @@ export function planSummary(a: Account | null, planName: (id: string) => string)
   if (a.trialExpired) return { tone: 'warn', text: `Your ${name} trial has ended, so you’re on the free plan. Your work is safe.` };
   if (a.status === 'trialing') {
     const d = daysLeft(a.trialEndsAt);
-    return { tone: 'info', text: a.hasBilling ? `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left, then your subscription starts.` : `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left. No card on file.` };
+    return { tone: 'info', text: hasSubscription(a) ? `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left, then your subscription starts.` : `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left. No card on file.` };
   }
   if (a.status === 'canceled') return { tone: 'warn', text: `Your ${name} subscription has ended, so you’re on the free plan.` };
   if (a.status === 'active' && a.cancelAtPeriodEnd) return { tone: 'info', text: `${name} ends on ${new Date(a.currentPeriodEnd ?? '').toLocaleDateString()}. Renew anytime from billing.` };

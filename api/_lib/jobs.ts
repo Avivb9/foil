@@ -1,7 +1,8 @@
 // Background tests. A job is a list of saved copies to read, one run each. The open page
 // works through it, and a schedule in the database takes over when the page is closed.
 // Needs supabase/foil_jobs.sql. Until that is applied, start() says so and the page runs the test itself.
-import { PAID_PLANS, getAccount, rpc, secret } from '../_saas.js';
+import { getAccount, rpc, secret } from '../_saas.js';
+import { runLimit } from './plans.js';
 import type { DraftBrief } from './brief.js';
 import { canMail, sendMail } from './mail.js';
 import { BUDGET_MS, RunError, runOnce } from './run.js';
@@ -15,6 +16,8 @@ export interface Job {
   done: number;
   total: number;
   error: string | null;
+  /** Who pressed the button. In a team, the others see that name. */
+  by?: string | null;
 }
 interface ClaimedJob extends Job {
   userId: string;
@@ -23,14 +26,16 @@ interface ClaimedJob extends Job {
   origin: string;
   /** Saved copies in the order they are read. */
   queue: string[];
-  payload: { brief: DraftBrief; name: string };
+  /** The person who pressed the button gets the email. In a team, that need not be the one who pays. */
+  payload: { brief: DraftBrief; name: string; email?: string | null; by?: string };
 }
 
 /** Null when the database part is not installed. */
-export async function startJob(userId: string, origin: string, o: { dealId: string; name: string; brief: DraftBrief; queue: string[] }): Promise<(Job & { email: boolean }) | null> {
+export async function startJob(userId: string, origin: string, o: { dealId: string; name: string; brief: DraftBrief; queue: string[]; email?: string | null; by?: string }): Promise<(Job & { email: boolean }) | null> {
   try {
-    const job = await rpc<Job>('saas_foil_job_start', { p_secret: secret(), p_user: userId, p_deal: o.dealId, p_origin: origin, p_queue: o.queue, p_payload: { brief: o.brief, name: o.name } });
-    return { ...job, email: canMail() };
+    const job = await rpc<Job>('saas_foil_job_start', { p_secret: secret(), p_user: userId, p_deal: o.dealId, p_origin: origin, p_queue: o.queue, p_payload: { brief: o.brief, name: o.name, email: o.email, by: o.by } });
+    // When a teammate's test was already running, this returns that one, and the email goes to them.
+    return { ...job, email: canMail() && job.by === o.by };
   } catch (e) {
     if (/ 404: /.test((e as Error).message)) return null;
     throw e;
@@ -52,8 +57,8 @@ export async function stepJob(jobId: string, who: Who): Promise<(Job & { used?: 
     if (!job) break;
     const report = (error: string | null, final = false) => rpc<Job>('saas_foil_job_report', { p_secret: secret(), p_id: job.id, p_lease: job.lease, p_error: error, p_final: final });
     const account = await getAccount(job.userId);
-    const limit = account && PAID_PLANS[account.effective]?.units;
-    if (!limit) {
+    const limit = runLimit(account);
+    if (!account || !limit) {
       last = await report('Your trial or plan has ended. Finished runs are saved.', true);
       break;
     }
@@ -65,7 +70,7 @@ export async function stepJob(jobId: string, who: Who): Promise<(Job & { used?: 
       // A busy model gets another try. A full plan or a missing copy will not fix itself.
       last = await report(known.message, known.status < 500);
     }
-    if (away && last.status !== 'running') await tell(account.email, job, last);
+    if (away && last.status !== 'running') await tell(job.payload.email ?? account.email, job, last);
   } while (away && last.status === 'running' && last.error === null && Date.now() - t0 < 55_000);
   return last;
 }

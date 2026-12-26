@@ -3,16 +3,20 @@ import { Link } from 'react-router-dom';
 import { SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { LEGAL, privacy, terms, type LegalSection, type ProductLegal } from '../data/legal';
 import { BACKGROUND } from '../lib/useRuns';
+import { TEAMS } from '../logic/flags';
 
 const PRODUCT: ProductLegal = {
   name: 'Foil',
   does: 'has five AI buyers read your web pages, so you can see who might object and why',
-  content: 'deal briefs, the web pages and text you ask the AI buyers to read, copies of those pages, test results and reports',
+  content: `${TEAMS ? 'comments on shared page tests, ' : ''}deal briefs, the web pages and text you ask the AI buyers to read, copies of those pages, test results and reports`,
   processors: [
     'Google (Gemini), and where configured Groq or OpenAI: run the AI buyers. The text of your pages is sent to the model provider when you run a test, and the provider’s own terms cover how it handles that text.',
     // Named only while Foil sends these emails.
-    ...(BACKGROUND ? ['Resend: sends you an email when a test ends after you closed the page.'] : []),
+    ...(BACKGROUND || TEAMS ? [`Resend: ${[BACKGROUND && 'sends you an email when a test ends after you closed the page', TEAMS && 'sends the invites to your team'].filter(Boolean).join(', and ')}.`] : []),
   ],
+  shared: TEAMS
+    ? 'If you join a team, its members see your name and email. Everyone in the team can open the page tests you share, with their results and comments, and the team’s five AI buyers, including the objections you add from lost deals. Shared tests and their results are stored with the team owner’s account, and stay there when you leave. If you invite someone, we use their email address to send and check that invite.'
+    : undefined,
   aiNote: 'The buyers are AI. Their answers show how a buyer might read your pages. They do not predict what any real buyer will do. Code checks each quote against the page it cites, but the judgement is the AI’s.',
 };
 

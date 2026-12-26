@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PrimaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { TRIAL_DAYS } from '../data/pricing';
 import { useTestLink } from '../lib/testLink';
+import { TEAMS, TEAM_PEOPLE, TEAM_TESTS } from '../logic/flags';
 
 const CONTACT = 'hello@avivbraun.com';
 const MAKER = 'https://avivbraun.com/?utm_source=foil&utm_medium=referral&utm_campaign=foil&utm_content=about';
@@ -97,6 +98,20 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
       ['Can I take a shared link back?', <>No. The report travels inside the link, and Foil keeps no copy of it. Send it only to people who may see the result.</>],
     ],
   },
+  ...(TEAMS
+    ? [
+        {
+          group: 'Working as a team',
+          items: [
+            ['How do I invite someone?', <>Create the team under <Link to="/settings/team" className={A}>Settings, Team</Link>, then enter their email address. You also get a link to send yourself. They need a free account, not a plan of their own. A team holds up to {TEAM_PEOPLE} people.</>],
+            ['Who sees my page tests?', <>Only you, until you choose Share with your team on a test. A team shares up to {TEAM_TESTS} tests. The person who shared a test, or the team owner, can make it private again.</>],
+            ['What if two of us change the same test?', <>Changes to different parts are put together. If you both change the same line, the last one saved stays, and Foil shows that person the other version under the bell, so nothing is lost.</>],
+            ['How do comments work?', <>Choose Comment next to an objection, or write under the result. Your teammates see a note under the bell. Foil does not send comments by email.</>],
+            ['What happens when someone leaves?', <>Shared tests leave their list. Tests that were theirs before they shared them stay with them, and with the team.</>],
+          ] as [string, ReactNode][],
+        },
+      ]
+    : []),
   {
     group: 'When something goes wrong',
     items: [
@@ -136,6 +151,18 @@ export function Help() {
 }
 
 const CHANGES: { date: string; items: string[] }[] = [
+  ...(TEAMS
+    ? [
+        {
+          date: '26 December 2026',
+          items: [
+            'Teams. Invite people by email, and work on the same page tests with one plan and one set of buyers.',
+            'Comments on a result, and on each objection.',
+            'If two people change the same test at once, Foil puts the changes together.',
+          ],
+        },
+      ]
+    : []),
   {
     date: '25 December 2026',
     items: [

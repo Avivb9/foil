@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { TEAMS } from '../logic/flags';
 import { scorePositioning } from '../logic/scoring';
 import { useApp } from '../store/app';
 import { useDeals } from '../store/deals';
@@ -85,6 +86,7 @@ export function CommandPalette() {
       { id: 'nav-personas', group: 'Go to', label: 'Buyers', icon: <Users className="h-4 w-4" />, hint: 'G P', run: go('/buyers') },
       { id: 'nav-reports', group: 'Go to', label: 'Reports', icon: <FileText className="h-4 w-4" />, hint: 'G R', run: go('/reports') },
       { id: 'nav-settings', group: 'Go to', label: 'Settings', icon: <Settings className="h-4 w-4" />, run: go('/settings/profile') },
+      ...(TEAMS ? [{ id: 'nav-team', group: 'Go to', label: 'Team', icon: <Users className="h-4 w-4" />, keywords: 'invite people members shared', run: go('/settings/team') }] : []),
       { id: 'nav-billing', group: 'Go to', label: 'Billing', icon: <CreditCard className="h-4 w-4" />, keywords: 'plan invoice', run: go('/settings/billing') },
     ];
     for (const d of drafts) {

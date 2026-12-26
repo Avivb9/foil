@@ -22,7 +22,7 @@ const FIELD = 'input h-11 scroll-mb-36 text-[16px]';
 /** The drafted brief: every line filled in and editable, with one button. Edits are kept as you type. */
 export function BriefReview({ deal, busy, onChange, onRun }: { deal: DraftDeal; busy: boolean; onChange: (f: BriefFields) => void; onRun: (f: BriefFields) => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const { id: _id, createdAt: _c, updatedAt: _u, drafted: _d, buyers: _b, ...f } = deal;
+  const { id: _id, createdAt: _c, updatedAt: _u, drafted: _d, buyers: _b, team: _t, ...f } = deal;
 
   // The draft arrives on its own, so tell keyboard and screen reader users where they are.
   useEffect(() => document.getElementById('review-title')?.focus({ preventScroll: true }), []);

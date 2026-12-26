@@ -1,7 +1,7 @@
 import { Check, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { openPortal, startCheckout, useCloud } from '../../lib/cloud';
+import { hasSubscription, openPortal, startCheckout, useCloud } from '../../lib/cloud';
 import { PLANS, priceFor, type Billing } from '../../data/pricing';
 import { cx } from '../ui';
 import { PrimaryLink, SecondaryLink } from './Site';
@@ -38,7 +38,7 @@ function BuyButton({ plan, label, billing, featured }: { plan: string; label: st
   const account = useCloud((s) => s.account);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const subscribed = !!account?.hasBilling && ['active', 'past_due', 'trialing'].includes(account.status);
+  const subscribed = !!account && hasSubscription(account);
   const current = subscribed && account?.plan === plan;
   const go = async () => {
     setBusy(true);

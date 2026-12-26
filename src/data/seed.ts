@@ -11,7 +11,7 @@ export interface AppNotification {
   at: string;
   read: boolean;
   href: string;
-  kind: 'score' | 'objection';
+  kind: 'score' | 'objection' | 'comment' | 'team';
 }
 
 const HOUR = 3600_000;

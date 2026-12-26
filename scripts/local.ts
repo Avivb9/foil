@@ -3,22 +3,28 @@
 // and email are stand-ins kept in memory, so nothing here says anything about a real model.
 // Pages on acme.example and bolt.example are made up. Any other address is really read.
 //   npm run local -- jobs    tests carry on when the page is closed, as with supabase/foil_jobs.sql
+//   npm run local -- team    shared workspaces, as with supabase/foil_teams.sql. Open http://visitor.localhost:5194
+//                            in another tab for a second person. Invites are printed here instead of emailed.
 //   PORT=5194, DELAY=300     the port, and how many milliseconds each buyer takes
 import dns from 'node:dns/promises';
 import { createServer as createHttp, type IncomingMessage } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
+import { Refused, teamFunctions, type Fn } from './local-teams.js';
 
 const PORT = Number(process.env.PORT || 5194);
 const DELAY = Number(process.env.DELAY || 300);
 const JOBS = process.argv.includes('jobs');
+const TEAM = process.argv.includes('team');
 const ORIGIN = `http://localhost:${PORT}`;
 const DB = `${ORIGIN}/standin`;
 
 // Set before anything from the app is loaded, so no real service is ever called.
 Object.assign(process.env, { SUPABASE_URL: DB, VITE_SUPABASE_URL: DB, SAAS_SERVER_SECRET: 'local-only-'.repeat(4), GEMINI_API_KEY: 'standin', PUBLIC_URL: ORIGIN });
 for (const k of ['GROQ_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'RESEND_API_KEY', 'MAIL_FROM', 'FOIL_SUPABASE_URL']) delete process.env[k];
-if (JOBS) Object.assign(process.env, { VITE_BACKGROUND_TESTS: 'on', RESEND_API_KEY: 'standin', MAIL_FROM: 'Foil <local@example.com>' });
+if (JOBS || TEAM) Object.assign(process.env, { RESEND_API_KEY: 'standin', MAIL_FROM: 'Foil <local@example.com>' });
+if (JOBS) process.env.VITE_BACKGROUND_TESTS = 'on';
+if (TEAM) Object.assign(process.env, { FOIL_TEAMS: 'on', VITE_TEAMS: 'on' });
 
 // ── Made-up pages ──
 const page = (name: string, lines: string[]) => `<!doctype html><html><head><title>${name}</title></head><body><main>${lines.map((l, i) => (i ? `<p>${l}</p>` : `<h1>${l}</h1>`)).join('')}</main></body></html>`;
@@ -112,9 +118,9 @@ const copies: { id: string; user: string; deal: string; createdAt: string; paylo
 const runs: { id: number; user: string; deal: string; snapshotId: string; variant: string; createdAt: string; payload: any }[] = [];
 const jobs: Record<string, any>[] = [];
 const now = () => new Date().toISOString();
-const seen = (j: Record<string, any>) => ({ id: j.id, dealId: j.deal, status: j.status, done: j.done, total: j.queue.length, error: j.error });
+const seen = (j: Record<string, any>) => ({ id: j.id, dealId: j.deal, status: j.status, done: j.done, total: j.queue.length, error: j.error, by: j.payload.by });
 
-const FN: Record<string, (a: Record<string, any>, me: string | null) => unknown> = {
+const FN: Fn = {
   saas_me: (_, me) => accounts.get(me ?? '') ?? null,
   saas_start: (a, me) => {
     const u = [...users.values()].find((x) => x.id === me)!;
@@ -189,7 +195,8 @@ if (JOBS)
       if (j) j.status = 'stopped';
       return null;
     },
-  } satisfies typeof FN);
+  } satisfies Fn);
+if (TEAM) Object.assign(FN, teamFunctions({ users, accounts, used, copies, runs, jobs, seen }));
 
 const token = (u: User) => ['{"alg":"none"}', JSON.stringify({ sub: u.id, email: u.email, exp: 4102444800 }), 'x'].map((s) => Buffer.from(s).toString('base64url')).join('.');
 const session = (u: User) => ({ access_token: token(u), refresh_token: u.email, token_type: 'bearer', expires_in: 86_400, user: person(u) });
@@ -207,7 +214,20 @@ const enter = (email: string) => users.get(email) ?? users.set(email, { id: rand
 function standin(path: string, body: any, auth: string | null): Response {
   const me = from(auth);
   const fn = /\/rpc\/(\w+)$/.exec(path)?.[1];
-  if (fn) return Object.hasOwn(FN, fn) ? Response.json(FN[fn](body ?? {}, me) ?? null) : Response.json({ code: 'PGRST202', message: `${fn} is not installed` }, { status: 404 });
+  // Signed in from before this was started. Real sign-ins outlive a restart, so this one does too.
+  if (me && ![...users.values()].some((u) => u.id === me)) {
+    const email = JSON.parse(Buffer.from(auth!.split('.')[1], 'base64url').toString()).email as string;
+    if (!users.has(email)) users.set(email, { id: me, email });
+  }
+  if (fn) {
+    if (!Object.hasOwn(FN, fn)) return Response.json({ code: 'PGRST202', message: `${fn} is not installed` }, { status: 404 });
+    try {
+      return Response.json(FN[fn](body ?? {}, me) ?? null);
+    } catch (e) {
+      if (e instanceof Refused) return Response.json({ code: 'P0001', message: e.message }, { status: 400 });
+      throw e;
+    }
+  }
   if (/\/auth\/v1\/(token|signup)$/.test(path)) return Response.json(session(enter(body?.email ?? body?.refresh_token ?? 'local@example.com')));
   if (/\/auth\/v1\/user$/.test(path)) {
     const u = [...users.values()].find((x) => x.id === me);
@@ -256,6 +276,10 @@ createHttp(async (req, res) => {
   };
   try {
     if (url.pathname.startsWith('/standin/')) {
+      // The second person's page has another address, so the browser asks first.
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', req.headers['access-control-request-headers'] ?? '*');
+      if (req.method === 'OPTIONS') return void res.writeHead(204).end();
       const raw = (await read(req)).toString();
       return await send(standin(url.pathname, raw ? JSON.parse(raw) : undefined, req.headers.authorization ?? null));
     }

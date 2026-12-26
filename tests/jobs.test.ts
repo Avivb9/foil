@@ -18,7 +18,7 @@ let mails: any[];
 let runs: number;
 let units: number;
 
-const view = () => ({ id: ID, dealId: 'd-1', status: job.status, done: job.done, total: job.queue.length, error: job.error });
+const view = () => ({ id: ID, dealId: 'd-1', status: job.status, done: job.done, total: job.queue.length, error: job.error, by: job.payload.by });
 const db: Record<string, (a: any) => unknown> = {
   saas_server_account: () => ({ effective: plan, email: 'owner@example.com' }),
   saas_server_use: (a) => (units += a.p_units),
@@ -105,6 +105,13 @@ describe('a test that carries on without the page', () => {
     expect(mails[0]).toMatchObject({ to: 'owner@example.com', subject: 'Your page test is done: Pricing' });
     expect(mails[0].text).toContain('https://foil.test/deals/d-1');
   });
+  it('joins a test a teammate already started, says whose it is, and does not promise an email', async () => {
+    vi.stubEnv('RESEND_API_KEY', 'k');
+    vi.stubEnv('MAIL_FROM', 'Foil <foil@example.com>');
+    await begin(2);
+    job.payload.by = 'teammate';
+    expect(await begin(20)).toMatchObject({ total: 2, by: 'teammate', email: false });
+  });
   it('does nothing for a wrong token or a stranger', async () => {
     await begin(2);
     expect(await call(step, { jobId: ID, token: ID }, false)).toMatchObject({ status: 'waiting' });
@@ -135,14 +142,19 @@ describe('a test that carries on without the page', () => {
     expect((await call(start, { dealId: 'd-1', brief: {}, queue: ['other:d-1@x'] })).http).toBe(404);
     expect((await call(start, { dealId: 'd-1', brief: {}, queue: q(41) })).http).toBe(400);
   });
-  it('asks the database for functions the migration really makes, with the same arguments', () => {
-    const sql = readFileSync('supabase/foil_jobs.sql', 'utf8');
-    const code = readFileSync('api/_lib/jobs.ts', 'utf8') + readFileSync('src/lib/useRuns.ts', 'utf8');
-    const calls = [...code.matchAll(/'(saas_foil_job\w*)', \{([^}]*)/g)];
-    expect(new Set(calls.map((c) => c[1])).size).toBe(5);
-    for (const [, name, args] of calls) {
-      const made = new RegExp(`create function public\\.${name}\\(([^)]*)\\)`).exec(sql)?.[1] ?? '';
-      expect([...args.matchAll(/(p_\w+):/g)].map((m) => m[1]).sort(), name).toEqual([...made.matchAll(/(p_\w+) /g)].map((m) => m[1]).sort());
+  it('asks the database for functions the migrations really make, with arguments they take', () => {
+    const sql = readFileSync('supabase/foil_jobs.sql', 'utf8') + readFileSync('supabase/foil_teams.sql', 'utf8');
+    const code = ['api', 'src'].flatMap((d) => readdirSync(d, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(`${d}/${f}`, 'utf8'))).join('\n');
+    const made = new Map([...sql.matchAll(/create function public\.(\w+)\(([^)]*)\)/g)].map((m) => [m[1], m[2].split(',').map((p) => ({ name: p.trim().split(' ')[0], needed: !p.includes(' default ') }))]));
+    const used = new Set([...code.matchAll(/'(saas_foil_(?:job|team)\w*)'/g)].map((m) => m[1]));
+    expect([...used].filter((n) => !made.has(n))).toEqual([]);
+    // useRuns picks the pair of names for a private or a shared test, and adds _stop to them.
+    expect([...made.keys()].filter((n) => !used.has(n) && !/_job_stop$/.test(n))).toEqual([]);
+    for (const [, name, args] of code.matchAll(/'(saas_foil_(?:job|team)\w*)', \{([^}]*)/g)) {
+      const sent = [...args.matchAll(/(p_\w+):/g)].map((m) => m[1]);
+      const takes = made.get(name)!;
+      expect(sent.filter((a) => !takes.some((p) => p.name === a)), name).toEqual([]);
+      expect(takes.filter((p) => p.needed && !sent.includes(p.name)), name).toEqual([]);
     }
   });
   it('really sends every database call the app makes', () => {
