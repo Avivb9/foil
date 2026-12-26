@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AB, REQ_SHORT, ROLE } from '../../data/committee';
 import { ADDED, PAGES_READ, example } from '../../data/example';
 import { TRIAL_DAYS } from '../../data/pricing';
-import { useCloud } from '../../lib/cloud';
+import { countAddress, useCloud } from '../../lib/cloud';
 import { normalisePage, saveFirstPage } from '../../logic/firstPage';
 import { kOfN } from '../../logic/pageTest';
 import { RedCard, RunMarks } from '../result/PageResult';
@@ -25,6 +25,7 @@ function PageForm() {
       return;
     }
     saveFirstPage(url);
+    if (!signedIn) countAddress();
     nav(signedIn ? '/deals/new' : '/start?plan=pmm');
   };
 

@@ -7,6 +7,7 @@ import { SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { PageResult } from '../components/result/PageResult';
 import { AB, BASELINE, JUDGE, RELIABILITY, TOTALS, VENDORS, pct } from '../data/committee';
 import { EXAMPLE_KINDS, example, type Version } from '../data/example';
+import { PAGE_TEXT } from '../data/pageText';
 import { TRIAL_DAYS, type Billing } from '../data/pricing';
 import { useTestLink } from '../lib/testLink';
 
@@ -52,7 +53,7 @@ const FAQ = [
   },
   {
     q: 'What happens to my pages?',
-    a: 'Foil saves the text of each page in your account. When the buyers read it, the text goes to an AI model provider, today Google Gemini. The privacy policy names every provider.',
+    a: `${PAGE_TEXT} The privacy policy names every provider.`,
   },
   {
     q: 'What happens when my trial ends?',

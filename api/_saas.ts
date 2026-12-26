@@ -1,7 +1,7 @@
 // Server helpers shared by this product's /api routes: who is calling, their
 // account, usage limits, and a dependency-free Stripe client.
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { runLimit } from './_lib/plans.js';
+import { runLimit, testLimit } from './_lib/plans.js';
 
 export const PRODUCT = 'foil';
 export const TRIAL_DAYS = 14;
@@ -70,12 +70,16 @@ export async function useUnits(userId: string, units: number, limit: number): Pr
 
 /** Shared workspaces. Needs supabase/foil_teams.sql, so it stays off until someone turns it on. */
 export const teamsOn = () => process.env.FOIL_TEAMS === 'on';
+/** supabase/foil_charge.sql is applied. The app reads the same setting: with it, deleting a test makes room for a new one. */
+export const chargeOn = () => process.env.VITE_CHARGE === 'on';
 
 export interface Gate {
   user: { id: string; email: string | null; token: string };
   account: ServerAccount;
   /** Whose plan pays, and under whom copies and runs are kept: the caller, or the team owner for a shared test. */
   holder: string;
+  /** The test belongs to a team. */
+  shared: boolean;
   limit: number;
 }
 
@@ -87,7 +91,7 @@ export async function requirePaid(req: Request, dealId?: string): Promise<Gate |
   if (holder && holder !== user.id) {
     const account = await getAccount(holder);
     if (account?.effective !== 'team') return fail('Shared tests are paused, because your team’s plan has ended. The team owner can renew it under Settings, Billing.', 402);
-    return { user, account, holder, limit: runLimit(account) };
+    return { user, account, holder, shared: true, limit: runLimit(account) };
   }
   const account = await getAccount(user.id);
   if (!account) return fail('Finish setting up your account first.', 403);
@@ -95,7 +99,20 @@ export async function requirePaid(req: Request, dealId?: string): Promise<Gate |
   if (!limit) {
     return fail(account.trialExpired ? 'Your trial has ended. Choose a plan to keep going.' : 'This needs a paid plan or an active trial.', 402);
   }
-  return { user, account, holder: user.id, limit };
+  return { user, account, holder: user.id, shared: !!holder, limit };
+}
+
+/**
+ * A refusal when this would be one page test too many for the plan, or null. A test that already has a run
+ * always carries on, also after a move to a smaller plan. Shared tests are counted when they are shared.
+ */
+export async function noRoom(gate: Gate, dealId: string): Promise<Response | null> {
+  if (!chargeOn() || gate.shared) return null;
+  // When this cannot be checked, the work goes on. Runs are still counted.
+  const others = await rpc<number | null>('saas_foil_server_tests', { p_secret: secret(), p_user: gate.user.id, p_deal: dealId }).catch((e) => (console.error(e), null));
+  const most = testLimit(gate.account);
+  if (others === null || others < most) return null;
+  return fail(`Your plan holds ${most} page ${most === 1 ? 'test' : 'tests'} at a time, and you have ${others}. Delete one to make room.`, 402);
 }
 
 /** True when a saved copy belongs to this page test. Its id starts with the holder and the test. */
@@ -140,6 +157,29 @@ export function verifyStripe(payload: string, header: string | null, whsec: stri
 
 /** Price lookup keys look like `${product}_${plan}_${monthly|annual}`. */
 export const lookupKey = (plan: string, billing: 'monthly' | 'annual') => `${PRODUCT}_${plan}_${billing}`;
+/** For the customer, when Stripe or this server fails. The reason is in the server log. */
+export const BILLING_DOWN = 'Billing did not answer, and nothing was charged. Try again in a minute.';
+/** Without a Stripe key nothing can be sold, so say that instead of failing. */
+export const canCharge = () => !!process.env.STRIPE_SECRET_KEY;
+
+export interface Subscription {
+  id: string;
+  customer: string;
+  status: string;
+  trial_end: number | null;
+  /** Newer Stripe versions keep this on the item instead. */
+  current_period_end?: number | null;
+  cancel_at_period_end: boolean;
+  metadata?: Record<string, string>;
+  items: { data: { current_period_end?: number | null; price: { lookup_key: string | null; metadata?: Record<string, string> } }[] };
+}
+/** The plan a subscription pays for, or null when it is not one of ours. One Stripe account sells several products. */
+export function planOf(sub: Subscription): { plan: string; billing: 'monthly' | 'annual' } | null {
+  const price = sub.items.data[0]?.price;
+  const m = price?.metadata;
+  // A price that was replaced loses its lookup key, and people who bought it still have it.
+  return parseLookup(price?.lookup_key) ?? (m?.product === PRODUCT ? parseLookup(`${PRODUCT}_${m.plan}_${m.billing}`) : null);
+}
 export function parseLookup(key: string | null | undefined): { plan: string; billing: 'monthly' | 'annual' } | null {
   const m = key?.match(/^([a-z]+)_([a-z]+)_(monthly|annual)$/);
   return m && m[1] === PRODUCT ? { plan: m[2], billing: m[3] as 'monthly' | 'annual' } : null;

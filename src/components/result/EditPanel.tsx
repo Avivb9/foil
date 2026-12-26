@@ -2,6 +2,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { EDIT_MAX, EDIT_MIN, gaps, isHeader, lineOf, placeFor } from '../../../api/_lib/edit';
 import { ROLE, theBuyer } from '../../data/committee';
+import { TYPED_TEXT } from '../../data/pageText';
 import { ApiError, api } from '../../lib/cloud';
 import { EDIT_RUNS, type BuyerResult, type SavedCopy } from '../../logic/pageTest';
 import type { DraftDeal, EditDraft } from '../../store/deals';
@@ -167,6 +168,7 @@ export function EditPanel({
         <p id={`${id}-help`} className="mt-1.5 text-[14.5px] text-sand-700">
           {open.length ? `Fill in ${open.length === 1 ? 'the part' : 'the parts'} in square brackets. Your page does not say it, so Foil did not guess.` : 'Say only what is true. The buyers look for a sentence they can quote.'}
         </p>
+        {TYPED_TEXT && <p className="mt-1 text-[14.5px] text-sand-700">{TYPED_TEXT}</p>}
         {error && <p id={`${id}-error`} role="alert" className="mt-2 text-[15px] font-semibold text-red-600">{error}</p>}
       </div>
 

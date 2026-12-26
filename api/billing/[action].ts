@@ -8,6 +8,6 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = { checkout, 
 
 export async function POST(req: Request): Promise<Response> {
   const action = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? '';
-  const handler = ROUTES[action];
+  const handler = Object.hasOwn(ROUTES, action) ? ROUTES[action] : undefined;
   return handler ? handler(req) : Response.json({ error: 'Not found' }, { status: 404 });
 }

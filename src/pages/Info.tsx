@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PrimaryLink, SiteFooter, SiteHeader } from '../components/marketing/Site';
+import { PAGE_TEXT } from '../data/pageText';
 import { TRIAL_DAYS } from '../data/pricing';
 import { useTestLink } from '../lib/testLink';
-import { TEAMS, TEAM_PEOPLE, TEAM_TESTS } from '../logic/flags';
+import { CHARGE, TEAMS, TEAM_PEOPLE, TEAM_TESTS } from '../logic/flags';
 
 const CONTACT = 'hello@avivbraun.com';
 const MAKER = 'https://avivbraun.com/?utm_source=foil&utm_medium=referral&utm_campaign=foil&utm_content=about';
@@ -124,7 +125,7 @@ const FAQ: { group: string; items: [string, ReactNode][] }[] = [
     group: 'Plans and your data',
     items: [
       ['What happens after the free trial?', <>After {TRIAL_DAYS} days your account moves to Free. You keep your work, and you pay nothing unless you choose a plan. <Link to="/pricing" className={A}>See pricing</Link>.</>],
-      ['Where do my pages go?', <>When you run a test, the text goes to an AI model provider. <Link to="/privacy" className={A}>The privacy policy</Link> names each one.</>],
+      ['Where do my pages go?', <>{PAGE_TEXT} <Link to="/privacy" className={A}>The privacy policy</Link> names each provider.</>],
       ['How do I delete my account?', <>Write to <a href={`mailto:${CONTACT}`} className={A}>{CONTACT}</a> from the address you signed up with.</>],
     ],
   },
@@ -151,18 +152,22 @@ export function Help() {
 }
 
 const CHANGES: { date: string; items: string[] }[] = [
-  ...(TEAMS
-    ? [
-        {
-          date: '26 December 2026',
-          items: [
+  {
+    date: '26 December 2026',
+    items: [
+      ...(TEAMS
+        ? [
             'Teams. Invite people by email, and work on the same page tests with one plan and one set of buyers.',
             'Comments on a result, and on each objection.',
             'If two people change the same test at once, Foil puts the changes together.',
-          ],
-        },
-      ]
-    : []),
+          ]
+        : []),
+      ...(CHARGE ? ['Deleting a page test also deletes its page copies and every run on our server.'] : []),
+      'When a trial or a plan ends, your results stay. You can still read and share them.',
+      'The billing page shows the date of your first charge, and what a yearly plan costs in one payment.',
+      'A new positioning check keeps the strictness you picked when you press Enter.',
+    ],
+  },
   {
     date: '25 December 2026',
     items: [

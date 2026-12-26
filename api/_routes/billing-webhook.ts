@@ -1,42 +1,43 @@
 // POST /api/billing/webhook — Stripe events keep the account's plan and status in step.
-import { fail, json, parseLookup, setBilling, stripe, userByCustomer, verifyStripe } from '../_saas.js';
-
-type Sub = {
-  id: string;
-  customer: string;
-  status: string;
-  trial_end: number | null;
-  current_period_end: number;
-  cancel_at_period_end: boolean;
-  metadata?: Record<string, string>;
-  items: { data: { price: { lookup_key: string | null } }[] };
-};
+// An event only says that something changed. What is true now is read from Stripe, so events
+// that arrive late, twice or in the wrong order end in the same place.
+import { PRODUCT, fail, getAccount, json, planOf, setBilling, stripe, userByCustomer, verifyStripe, type Subscription } from '../_saas.js';
 
 const STATUS: Record<string, string> = {
   trialing: 'trialing',
   active: 'active',
+  // Stripe is still trying the card, so the plan stays on.
   past_due: 'past_due',
-  unpaid: 'past_due',
-  incomplete: 'past_due',
+  // Stripe gave up, or it was paused or ended.
+  unpaid: 'canceled',
+  paused: 'canceled',
   canceled: 'canceled',
   incomplete_expired: 'canceled',
-  paused: 'canceled',
+  // 'incomplete' is left out: the first payment has not gone through, so nothing changes yet.
 };
+const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
 
-async function applySubscription(sub: Sub) {
-  const userId = sub.metadata?.user_id || (await userByCustomer(sub.customer));
-  if (!userId) return;
-  const parsed = parseLookup(sub.items.data[0]?.price.lookup_key);
-  const iso = (s: number | null) => (s ? new Date(s * 1000).toISOString() : null);
+async function applySubscription(id: string): Promise<string> {
+  const sub = await stripe<Subscription>(`subscriptions/${id}`);
+  const bought = planOf(sub);
+  if (!bought && sub.metadata?.product !== PRODUCT) return 'another product';
+  const status = STATUS[sub.status];
+  if (!status) return 'not paid yet';
+  const userId = (sub.metadata?.product === PRODUCT ? sub.metadata.user_id : null) || (await userByCustomer(sub.customer));
+  const account = userId ? await getAccount(userId) : null;
+  if (!userId || !account) return 'no account';
+  // Someone who left and came back has two. The end of the old one must not end the new one.
+  if (status === 'canceled' && account.stripeSubscriptionId && account.stripeSubscriptionId !== sub.id) return 'an older subscription';
   await setBilling(userId, {
     customerId: sub.customer,
     subscriptionId: sub.id,
-    status: STATUS[sub.status] ?? 'past_due',
-    ...(parsed ? { plan: parsed.plan, billing: parsed.billing } : {}),
+    status,
+    ...(bought ?? {}),
     ...(sub.trial_end ? { trialEndsAt: iso(sub.trial_end) } : {}),
-    currentPeriodEnd: iso(sub.current_period_end),
+    currentPeriodEnd: iso(sub.current_period_end ?? sub.items.data[0]?.current_period_end),
     cancelAtPeriodEnd: sub.cancel_at_period_end,
   });
+  return 'saved';
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -44,18 +45,14 @@ export async function POST(req: Request): Promise<Response> {
   if (!whsec) return fail('STRIPE_WEBHOOK_SECRET is not set', 500);
   const payload = await req.text();
   if (!verifyStripe(payload, req.headers.get('stripe-signature'), whsec)) return fail('bad signature', 400);
-  const event = JSON.parse(payload) as { type: string; data: { object: Record<string, any> } };
   try {
+    const event = JSON.parse(payload) as { type: string; data: { object: { id: string; mode?: string; subscription?: string | { id: string } | null } } };
     const o = event.data.object;
-    if (event.type === 'checkout.session.completed' && o.mode === 'subscription' && o.subscription) {
-      await applySubscription(await stripe<Sub>(`subscriptions/${o.subscription}`));
-    } else if (event.type.startsWith('customer.subscription.')) {
-      await applySubscription(o as Sub);
-    }
-    return json({ received: true });
+    const id = event.type.startsWith('customer.subscription.') ? o.id : event.type === 'checkout.session.completed' && o.mode === 'subscription' ? (typeof o.subscription === 'string' ? o.subscription : o.subscription?.id) : null;
+    return json({ received: true, result: id ? await applySubscription(id) : 'nothing to do' });
   } catch (e) {
     console.error(e);
-    // A 500 makes Stripe retry later.
-    return fail(e instanceof Error ? e.message : 'webhook failed', 500);
+    // A 500 makes Stripe send it again later.
+    return fail('The event could not be saved.', 500);
   }
 }

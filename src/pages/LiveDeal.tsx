@@ -208,6 +208,10 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
   };
 
   if (!ready || (shared && !teamReady)) return null;
+  // Without a plan nothing new can run. Results that are already there stay open.
+  const paused = !canRun && !shared;
+  if (paused && account && !data && !loadErr) return null;
+  const locked = paused && sum.n === 0 && !loadErr;
 
   /** Asks the same buyers about a copy with a paragraph that says nothing. */
   const checkBuyers = async (needId: string): Promise<string | null> => {
@@ -283,13 +287,13 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
             <Link to={`/deals/${deal.id}/edit`} className={HEAD_BTN}>
               <Pencil className="h-4 w-4" /> Edit the deal
             </Link>
-            {canRun && sum.n > 0 && !dated && !busy && <button type="button" className={HEAD_BTN} onClick={makeReport}><Link2 className="h-4 w-4" aria-hidden /> {team ? 'Share a link' : 'Share'}</button>}
+            {sum.n > 0 && !dated && !busy && <button type="button" className={HEAD_BTN} onClick={makeReport}><Link2 className="h-4 w-4" aria-hidden /> {team ? 'Share a link' : 'Share'}</button>}
             {!busy && team?.plan === 'team' && <ShareWithTeam deal={saved} className={HEAD_BTN} />}
           </div>
         )}
       </div>
 
-      {!canRun && !shared ? (
+      {locked ? (
         <section className="mt-8 rounded-[3px] border border-canary-400 bg-canary-50 p-6">
           <h2 className="text-[19px] font-bold text-sand-900">{session ? 'Running a test needs a trial or a paid plan' : 'Create your account to test this page'}</h2>
           <p className="mt-2 max-w-prose text-[15px] text-sand-800">
@@ -316,6 +320,11 @@ export function LiveDeal({ deal: saved }: { deal: DraftDeal }) {
         </section>
       ) : (
         <>
+          {paused && (
+            <Notice>
+              {account?.trialExpired ? 'Your trial has ended' : 'Your plan has ended'}, so no new runs can start. Your results stay here, and you can still share them. <Link to="/settings/billing" className="font-semibold underline underline-offset-4">Choose a plan</Link> to ask the buyers again.
+            </Notice>
+          )}
           {shared && !canRun && (
             <Notice>
               {!team ? (

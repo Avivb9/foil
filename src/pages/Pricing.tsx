@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BillingToggle, PlanGrid } from '../components/marketing/Plans';
 import { SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { BILLING_FAQ, SHOW_PLACEHOLDER_NOTICE, TRIAL_DAYS, type Billing } from '../data/pricing';
@@ -7,6 +7,7 @@ import { TEAMS } from '../logic/flags';
 
 export default function Pricing() {
   const [billing, setBilling] = useState<Billing>('monthly');
+  const left = useSearchParams()[0].has('canceled');
   useEffect(() => {
     document.title = 'Pricing | Foil';
     window.scrollTo({ top: 0 });
@@ -28,6 +29,8 @@ export default function Pricing() {
             Prices below are placeholders while Foil is in preview. Nothing is charged.
           </p>
         )}
+
+        {left && <p role="status" className="mt-8 max-w-2xl border-l-4 border-canary-300 bg-ember-800 px-5 py-3 text-[16px]">You left the checkout. Nothing was charged, and your work is where you left it.</p>}
 
         <div className="mt-8">
           <BillingToggle value={billing} onChange={setBilling} dark />

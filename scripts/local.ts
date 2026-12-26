@@ -5,17 +5,22 @@
 //   npm run local -- jobs    tests carry on when the page is closed, as with supabase/foil_jobs.sql
 //   npm run local -- team    shared workspaces, as with supabase/foil_teams.sql. Open http://visitor.localhost:5194
 //                            in another tab for a second person. Invites are printed here instead of emailed.
+//   npm run local -- pay     test limits, real deletes and payments, as with supabase/foil_charge.sql and Stripe.
+//                            The checkout is a practice page: no card field, no money. Add budget=0.05 at the end
+//                            to see what customers read when the monthly AI limit is reached.
 //   PORT=5194, DELAY=300     the port, and how many milliseconds each buyer takes
 import dns from 'node:dns/promises';
 import { createServer as createHttp, type IncomingMessage } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
+import { chargeFunctions, newBooks, stripeStandIn } from './local-charge.js';
 import { Refused, teamFunctions, type Fn } from './local-teams.js';
 
 const PORT = Number(process.env.PORT || 5194);
 const DELAY = Number(process.env.DELAY || 300);
 const JOBS = process.argv.includes('jobs');
 const TEAM = process.argv.includes('team');
+const PAY = process.argv.includes('pay');
 const ORIGIN = `http://localhost:${PORT}`;
 const DB = `${ORIGIN}/standin`;
 
@@ -25,6 +30,9 @@ for (const k of ['GROQ_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', '
 if (JOBS || TEAM) Object.assign(process.env, { RESEND_API_KEY: 'standin', MAIL_FROM: 'Foil <local@example.com>' });
 if (JOBS) process.env.VITE_BACKGROUND_TESTS = 'on';
 if (TEAM) Object.assign(process.env, { FOIL_TEAMS: 'on', VITE_TEAMS: 'on' });
+if (PAY) Object.assign(process.env, { VITE_CHARGE: 'on', STRIPE_SECRET_KEY: 'standin', STRIPE_WEBHOOK_SECRET: 'whsec_standin' });
+// The monthly limit on AI spending needs the database part, so it is part of this mode.
+process.env.FOIL_AI_BUDGET_USD = (PAY && process.argv.find((a) => a.startsWith('budget='))?.slice(7)) || '';
 
 // ── Made-up pages ──
 const page = (name: string, lines: string[]) => `<!doctype html><html><head><title>${name}</title></head><body><main>${lines.map((l, i) => (i ? `<p>${l}</p>` : `<h1>${l}</h1>`)).join('')}</main></body></html>`;
@@ -121,7 +129,11 @@ const now = () => new Date().toISOString();
 const seen = (j: Record<string, any>) => ({ id: j.id, dealId: j.deal, status: j.status, done: j.done, total: j.queue.length, error: j.error, by: j.payload.by });
 
 const FN: Fn = {
-  saas_me: (_, me) => accounts.get(me ?? '') ?? null,
+  saas_me: (_, me) => {
+    const acc = accounts.get(me ?? '');
+    // Stripe's ids never go to the browser.
+    return acc ? { ...acc, stripeCustomerId: undefined, stripeSubscriptionId: undefined } : null;
+  },
   saas_start: (a, me) => {
     const u = [...users.values()].find((x) => x.id === me)!;
     const free = a.p_plan === 'free';
@@ -198,6 +210,10 @@ if (JOBS)
   } satisfies Fn);
 if (TEAM) Object.assign(FN, teamFunctions({ users, accounts, used, copies, runs, jobs, seen }));
 
+const sharedWith = (user: string, deal: string) => !!(FN.saas_foil_team?.({}, user) as { tests?: { id: string }[] } | null)?.tests?.some((t) => t.id === deal);
+const books = newBooks();
+if (PAY) Object.assign(FN, chargeFunctions({ users, accounts, used, copies, runs, jobs, sharedWith }, books));
+
 const token = (u: User) => ['{"alg":"none"}', JSON.stringify({ sub: u.id, email: u.email, exp: 4102444800 }), 'x'].map((s) => Buffer.from(s).toString('base64url')).join('.');
 const session = (u: User) => ({ access_token: token(u), refresh_token: u.email, token_type: 'bearer', expires_in: 86_400, user: person(u) });
 const person = (u: User) => ({ id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, identities: [{ id: u.id }], created_at: now() });
@@ -243,13 +259,15 @@ dns.lookup = (async (h: string, o: object) => (Object.hasOwn(PAGES, h) ? [{ addr
 syncBuiltinESMExports();
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
+  if (url.hostname === 'api.stripe.com' && PAY) return stripe.api(url, init?.method ?? 'GET', String(init?.body ?? ''));
   const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
   if (url.href.startsWith(DB)) return standin(url.pathname, body, new Headers(init?.headers).get('authorization'));
   if (Object.hasOwn(PAGES, url.hostname)) return new Response(PAGES[url.hostname], { headers: { 'content-type': 'text/html' } });
   if (url.hostname === 'generativelanguage.googleapis.com') {
     await sleep(DELAY);
-    const text = JSON.stringify(model(body.systemInstruction?.parts?.[0]?.text ?? '', body.contents?.[0]?.parts?.[0]?.text ?? ''));
-    return Response.json({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 0, candidatesTokenCount: 0 }, modelVersion: 'stand-in' });
+    const [system, user] = [body.systemInstruction?.parts?.[0]?.text ?? '', body.contents?.[0]?.parts?.[0]?.text ?? ''];
+    const text = JSON.stringify(model(system, user));
+    return Response.json({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: Math.ceil((system.length + user.length) / 4), candidatesTokenCount: Math.ceil(text.length / 4) }, modelVersion: 'stand-in' });
   }
   if (url.hostname === 'api.resend.com') {
     console.log(`\n[email] to ${body.to}: ${body.subject}\n${body.text}\n`);
@@ -261,6 +279,8 @@ globalThis.fetch = async (input, init) => {
 
 const { createServer } = await import('vite');
 const { POST } = await import('../api/runs/[action].js');
+const { POST: BILLING } = await import('../api/billing/[action].js');
+const stripe = stripeStandIn({ base: `${ORIGIN}/standin-stripe`, whsec: 'whsec_standin', webhook: (r) => BILLING(new Request(`${ORIGIN}/api/billing/webhook`, r)) });
 const read = async (req: IncomingMessage) => {
   const parts: Buffer[] = [];
   for await (const p of req) parts.push(p as Buffer);
@@ -283,11 +303,13 @@ createHttp(async (req, res) => {
       const raw = (await read(req)).toString();
       return await send(standin(url.pathname, raw ? JSON.parse(raw) : undefined, req.headers.authorization ?? null));
     }
+    if (PAY && url.pathname.startsWith('/standin-stripe/')) return await send(await stripe.page(url.pathname.slice('/standin-stripe'.length) + url.search, req.method ?? 'GET', (await read(req)).toString()));
     // The app shares a few files with the server, and Vite serves those from /api/_lib.
     if (url.pathname.startsWith('/api/') && !url.pathname.endsWith('.ts')) {
       const raw = await read(req);
-      if (!url.pathname.startsWith('/api/runs/') || req.method !== 'POST') return await send(Response.json({ error: 'Payments are not part of the local stand-in.' }, { status: 404 }));
-      return await send(await POST(new Request(url, { method: 'POST', headers: { authorization: req.headers.authorization ?? '', 'content-type': 'application/json' }, body: new Uint8Array(raw) })));
+      const pays = url.pathname.startsWith('/api/billing/') && PAY;
+      if (req.method !== 'POST' || (!pays && !url.pathname.startsWith('/api/runs/'))) return await send(Response.json({ error: 'Payments are off here. Start it with: npm run local -- pay' }, { status: 404 }));
+      return await send(await (pays ? BILLING : POST)(new Request(url, { method: 'POST', headers: { authorization: req.headers.authorization ?? '', 'content-type': 'application/json' }, body: new Uint8Array(raw) })));
     }
   } catch (e) {
     console.error(e);

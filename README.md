@@ -68,12 +68,15 @@ flowchart LR
 - **Luck is named.** An edit is called a clear change only when Fisher's exact test says so: p < 0.01 below 20 runs a side, p < 0.05 from 20. A test simulates pages where nothing changed and checks that luck is called clear less than 5% of the time.
 - **Tests that outlive the tab.** `POST /api/runs/start` queues a list of runs. The open page works through it, and a database schedule takes over when the page is closed. Off until `supabase/foil_jobs.sql` is applied and `VITE_BACKGROUND_TESTS=on`; until then the page runs the test itself.
 - **Two people, one test.** A shared test is saved on the version it was changed from. If a teammate saved first, their version comes back, the two are merged field by field (`src/logic/team.ts`), and only a change to the same line needs a winner. Copies, runs and monthly units belong to the team owner. Off until `supabase/foil_teams.sql` is applied, with `FOIL_TEAMS=on` for the server and `VITE_TEAMS=on` for the build.
+- **Plan limits live on the server.** Every run, draft and page test is counted there, and a test that has started may always go on. The browser only repeats the numbers, so it can say so early. The test limit needs `supabase/foil_charge.sql` and `VITE_CHARGE=on`.
+- **The AI bill has a ceiling.** With `FOIL_AI_BUDGET_USD` set, each model call books the most it could cost before it starts, and hands back what it did not use (`api/_lib/spend.ts`). Calls made at the same moment cannot pass the limit together. If the count cannot be read, no call is made.
+- **Billing follows Stripe, not the event.** Stripe can send events late, twice or in the wrong order, so the webhook asks Stripe for the subscription as it is now and saves that. A trial is given once per account.
 - **Failed runs cost nothing.** A run is refunded if the provider is busy, runs out of time or leaves out a vendor. The app tries once more, then stops and says why.
 - **Small prompts.** Prompts were cut from ~15K to ~3–4K tokens by evidence packs, which also made Groq's 8K tokens/minute limit workable.
 - **Unattended experiments.** Supabase `pg_cron` calls a quota-safe batch endpoint every 5 minutes (agents one at a time, at most 2 tries, then back off) until each experiment hits its target. It survives hours of `503 high demand` from free-tier models.
 - **Reproducible.** The served model version is recorded per call (aliases drift). Every number in `docs/` is regenerated from `data/` by a script.
 - **Locked-down storage.** Working data lives in an isolated Postgres schema, reachable only through secret-checked `SECURITY DEFINER` functions.
-- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants, edits, teams (two simulated browsers on one test), background tests, changed buyers, positioning answers, reports, share links and exports.
+- **Tested.** Unit tests: page reading, run refunds, brief matching, sign-in merging, quote verification, retrieval coverage, committee rules, statistics (including a textbook κ case) and page variants, edits, teams (two simulated browsers on one test), background tests, changed buyers, positioning answers, reports, share links, exports, billing (checkout, webhook and portal against a stand-in Stripe), plan limits and the AI spending limit.
 
 ## The app
 
@@ -114,6 +117,8 @@ npm install
 npm run local            # the app and its real endpoints on http://localhost:5194
 npm run local -- jobs    # the same, with tests that carry on after the page is closed
 npm run local -- team    # the same, with teams. Open http://visitor.localhost:5194 for a second person
+npm run local -- pay     # the same, with plan limits and a practice checkout: no card field, no money
+npm run local -- pay budget=0.03    # the same, with the monthly AI limit almost used up
 ```
 
 Accounts, the database, the AI buyers and email are stand-ins kept in memory, so this checks the product and says nothing about a real model. Sign in with any email and password, and try `https://acme.example`.

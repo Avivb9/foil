@@ -10,14 +10,15 @@ import { AB, BASELINE, BRIEF, JUDGE, RELIABILITY, REQ_SHORT, ROLE, TOTALS, VENDO
 import { ADDED, EXAMPLE_KINDS, example } from '../data/example';
 import { blankNeed, type BriefFields } from '../logic/brief';
 import { clearFirstPage, nameFromPage, normalisePage, readFirstPage, saveFirstPage, shortPage } from '../logic/firstPage';
-import { TEAMS, TEAM_TESTS } from '../logic/flags';
+import { CHARGE, TEAMS, TEAM_TESTS } from '../logic/flags';
 import { relativeTime } from '../logic/format';
 import { sharedPart } from '../logic/team';
 import { newDealId, useDeals, type DraftDeal } from '../store/deals';
 import { useOnboarding } from '../store/onboarding';
 import { toast } from '../store/ui';
 import { LiveDeal } from './LiveDeal';
-import { api, useCloud } from '../lib/cloud';
+import { testLimit } from '../../api/_lib/plans';
+import { api, countAddress, deleteCopies, useCloud } from '../lib/cloud';
 import { addShared, dropTest, reserveTest, saveOver, unshareTest, useTeam, useTeamReady } from '../lib/team';
 
 const BIG = 'press inline-flex h-12 items-center justify-center px-6 font-display text-[20px] font-bold';
@@ -26,15 +27,22 @@ const TEXT = 'font-semibold text-ember-700 underline decoration-ember-300 underl
 
 // ─── List ──────────────────────────────────────────────────────────────────
 
+/** The server first, so a test never leaves the list while its copies stay behind. */
+const deleteTest = async (d: DraftDeal) => {
+  await deleteCopies(d.id);
+  useDeals.getState().deleteDraft(d.id);
+};
+
 export function DealsList() {
   const drafts = useDeals((s) => s.drafts);
-  const deleteDraft = useDeals((s) => s.deleteDraft);
+  const signedIn = useCloud((s) => !!s.account);
   const [doomed, setDoomed] = useState<DraftDeal | null>(null);
   const team = useTeam((s) => s.team);
   const [working, setWorking] = useState(false);
   const comments = team && doomed ? team.comments.filter((c) => c.dealId === doomed.id).length : 0;
-  /** Changes a shared test for the whole team, so the window stays open until that worked. */
-  const forAll = async (fn: (d: DraftDeal) => Promise<void>, title: string) => {
+  const sharer = doomed?.team && team && doomed.team.sharedBy !== team.me ? team.members.find((m) => m.id === doomed.team?.sharedBy)?.name : null;
+  /** Changes something on the server, so the window stays open until that worked. */
+  const act = async (fn: (d: DraftDeal) => Promise<void>, title: string) => {
     if (!doomed) return;
     setWorking(true);
     try {
@@ -121,11 +129,11 @@ export function DealsList() {
         open={!!doomed?.team}
         onClose={() => !working && setDoomed(null)}
         title={`Remove “${doomed?.name ?? ''}” for everyone?`}
-        description={`This test is shared with ${team?.name ?? 'your team'}. Removing it takes it out of everyone’s list, with its comments. The page copies and runs already made stay on our server. Email hello@avivbraun.com to have those deleted too.`}
+        description={`This test is shared with ${team?.name ?? 'your team'}. Removing it deletes it for everyone, with its comments, page copies and runs. You cannot undo this.${sharer ? ` ${sharer} shared it, and keeps it as a test of their own.` : ''}`}
         footer={
           <>
             <Button variant="ghost" data-autofocus disabled={working} onClick={() => setDoomed(null)}>Keep it</Button>
-            <Button variant="danger" loading={working} onClick={() => void forAll(dropTest, `Removed “${doomed?.name}” for everyone`)}>Remove for everyone</Button>
+            <Button variant="danger" loading={working} onClick={() => void act(dropTest, `Removed “${doomed?.name}” for everyone`)}>Remove for everyone</Button>
           </>
         }
       >
@@ -133,30 +141,26 @@ export function DealsList() {
           <div className="border-l-4 border-ember-200 pl-4">
             <p className="text-[15px] font-semibold text-sand-900">Only want to stop sharing it?</p>
             <p className="mt-0.5 text-[15px] text-sand-700"><PrivateText comments={comments} /></p>
-            <button type="button" disabled={working} className={cx(TEXT, 'mt-1 min-h-11 text-[15px]')} onClick={() => void forAll(unshareTest, `“${doomed.name}” is private again`)}>Make it private</button>
+            <button type="button" disabled={working} className={cx(TEXT, 'mt-1 min-h-11 text-[15px]')} onClick={() => void act(unshareTest, `“${doomed.name}” is private again`)}>Make it private</button>
           </div>
         )}
       </Modal>
 
       <Modal
         open={!!doomed && !doomed.team}
-        onClose={() => setDoomed(null)}
+        onClose={() => !working && setDoomed(null)}
         title={`Delete “${doomed?.name ?? ''}”?`}
-        description="This removes the test from your list. The page copies and runs already made stay on our server. Email hello@avivbraun.com to have those deleted too."
+        description={
+          !signedIn
+            ? 'This removes the test from your list. You cannot undo it.'
+            : CHARGE
+              ? 'This deletes the test, its page copies and every run, here and on our server. You cannot undo it. Reports you made from it stay.'
+              : 'This removes the test from your list. The page copies and runs already made stay on our server. Email hello@avivbraun.com to have those deleted too.'
+        }
         footer={
           <>
-            <Button variant="ghost" data-autofocus onClick={() => setDoomed(null)}>Keep it</Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                if (!doomed) return;
-                deleteDraft(doomed.id);
-                toast({ title: `Deleted “${doomed.name}”` });
-                setDoomed(null);
-              }}
-            >
-              Delete
-            </Button>
+            <Button variant="ghost" data-autofocus disabled={working} onClick={() => setDoomed(null)}>Keep it</Button>
+            <Button variant="danger" loading={working} onClick={() => void act(deleteTest, `Deleted “${doomed?.name}”`)}>Delete</Button>
           </>
         }
       />
@@ -456,8 +460,6 @@ export function DealView() {
 
 // ─── New page test and edit ────────────────────────────────────────────────
 
-const TEST_LIMIT: Record<string, number> = { free: 1, pmm: 3, team: 10 };
-
 const blankBrief = (page: string | null): BriefFields => {
   const needs = [blankNeed([])];
   while (needs.length < 3) needs.push(blankNeed(needs));
@@ -503,7 +505,7 @@ export function NewDeal() {
   const turn = useRef(0);
   const here = useRef(true);
   const auto = useRef(false);
-  const cap = account ? (TEST_LIMIT[account.effective] ?? 1) : 1;
+  const cap = testLimit(account);
   const [share, setShare] = useState(true);
   const teamHasRoom = team?.plan === 'team' && heldByTeam < TEAM_TESTS;
   const ownFull = held >= cap;
@@ -525,7 +527,11 @@ export function NewDeal() {
       // The team has to know the test before its page is read, because the team's plan pays for that.
       const rev = sharing ? await reserveTest(id, { ...blankBrief(url), createdAt: Date.now() }) : 0;
       const { brief } = await api<Drafted>('/api/runs/draft', { dealId: id, url, name });
-      if (mine !== turn.current) return;
+      if (mine !== turn.current) {
+        // They chose to write it by hand, so nothing will ever show this copy.
+        if (!sharing) void deleteCopies(id).catch(() => undefined);
+        return;
+      }
       const { product, ...rest } = brief;
       clearFirstPage();
       const d = { id, ...rest, name: `${product} page test`, vendors: [{ name: product, url }], drafted: true, createdAt: Date.now() };
@@ -583,6 +589,7 @@ export function NewDeal() {
       return;
     }
     saveFirstPage(url);
+    countAddress();
     nav('/start?plan=pmm');
   };
 
@@ -604,15 +611,17 @@ export function NewDeal() {
     </div>
   );
 
+  /** False when they are already on the biggest plan on sale. */
+  const bigger = account?.effective !== 'team' && (TEAMS || account?.effective !== 'pmm');
   if (full && !reading) {
     return (
       <Shell crumb="New" title={`Your plan holds ${cap} page ${cap === 1 ? 'test' : 'tests'}`}>
         <p className="mt-2 max-w-[60ch] text-[16px] text-sand-700">
-          You already have {held}. Edit or delete one to test another page{account?.effective === 'team' ? '.' : ', or choose a bigger plan.'}{team && team.plan === 'team' && ` Your team’s ${TEAM_TESTS} shared tests are taken too.`}
+          You already have {held}. Edit or delete one to test another page{bigger ? ', or choose a bigger plan.' : '.'}{team && team.plan === 'team' && ` Your team’s ${TEAM_TESTS} shared tests are taken too.`}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/deals" className={cx(BIG, 'bg-canary-300 text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>Back to page tests</Link>
-          {account?.effective !== 'team' && <Link to={account ? '/settings/billing' : '/start?plan=pmm'} className={cx(BIG, 'border-2 border-ember-900 text-ember-900 hover:bg-ember-900 hover:text-white')}>{account ? 'See plans' : 'Create your account'}</Link>}
+          {bigger && <Link to={account ? '/settings/billing' : '/start?plan=pmm'} className={cx(BIG, 'border-2 border-ember-900 text-ember-900 hover:bg-ember-900 hover:text-white')}>{account ? 'See plans' : 'Create your account'}</Link>}
         </div>
       </Shell>
     );

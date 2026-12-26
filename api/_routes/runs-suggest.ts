@@ -2,6 +2,7 @@
 // Drafts one paragraph from the saved page. One model call; counts as one run against the plan.
 import { ROLE_KEYS } from '../_lib/agent.js';
 import { loadSnapshot, overLimit, provider } from '../_lib/run.js';
+import { BudgetError } from '../_lib/spend.js';
 import { suggestParagraph } from '../_lib/suggest.js';
 import { fail, isCopyOf, json, requirePaid, useUnits } from '../_saas.js';
 
@@ -29,6 +30,7 @@ export async function POST(req: Request): Promise<Response> {
     console.error(e);
     // A failed suggestion does not count against the plan.
     if (refund) await refund().catch(() => undefined);
+    if (e instanceof BudgetError) return fail(e.message, 429);
     return fail('Foil could not draft a paragraph. This did not use a run. Try again, or write it yourself.', 503);
   }
 }

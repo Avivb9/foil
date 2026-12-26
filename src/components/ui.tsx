@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -50,6 +51,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <button
       ref={ref}
+      // Inside a form a button sends it unless it says otherwise, so the ones that send say type="submit".
+      type="button"
       disabled={disabled || loading}
       className={cx(
         'press inline-flex select-none items-center justify-center whitespace-nowrap rounded-[2px] font-semibold disabled:cursor-not-allowed',
@@ -68,6 +71,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export function IconButton({ label, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button
+      type="button"
       aria-label={label}
       title={label}
       className={cx('press inline-flex h-9 w-9 items-center justify-center rounded-[3px] text-ember-700 hover:bg-ember-50 hover:text-ember-900', className)}
@@ -170,7 +174,8 @@ export function useDialogFocus(ref: RefObject<HTMLElement>, open: boolean, onClo
     return () => {
       window.removeEventListener('keydown', onKey, true);
       window.clearTimeout(t);
-      if (back && back.isConnected) back.focus({ preventScroll: true });
+      // The button that opened it can be gone, for example after a delete. The page takes the focus then.
+      (back?.isConnected ? back : document.getElementById('main'))?.focus({ preventScroll: true });
     };
   }, [open, ref]);
 }
@@ -319,6 +324,7 @@ export function Menu({
               ) : (
                 <button
                   key={i}
+                  type="button"
                   role="menuitem"
                   onClick={() => {
                     setOpen(false);
@@ -382,15 +388,27 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md';
   layoutId: string;
 }) {
+  /** One Tab stop for the group. The arrow keys move the choice, as they do in any set of radio buttons. */
+  const onKey = (e: ReactKeyboardEvent<HTMLButtonElement>, at: number) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const to = (at + step + options.length) % options.length;
+    onChange(options[to].value);
+    (e.currentTarget.parentElement?.children[to] as HTMLElement | undefined)?.focus();
+  };
   return (
     <div role="radiogroup" className="inline-flex rounded-[3px] border border-sand-200 bg-sand-100/80 p-0.5">
-      {options.map((o) => {
+      {options.map((o, at) => {
         const active = o.value === value;
         return (
           <button
             key={o.value}
+            type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            onKeyDown={(e) => onKey(e, at)}
             title={o.title}
             onClick={() => onChange(o.value)}
             className={cx(

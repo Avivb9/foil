@@ -1,5 +1,6 @@
-import { RUNS, TRIAL_RUNS } from '../../api/_lib/plans';
+import { RUNS, TESTS, TRIAL_RUNS } from '../../api/_lib/plans';
 import { TEAMS, TEAM_PEOPLE, TEAM_TESTS } from '../logic/flags';
+import { PAGE_TEXT } from './pageText';
 
 /**
  * Plans shown on /, /pricing and /start. Proposed launch prices: change them
@@ -55,8 +56,8 @@ export const PLANS: Plan[] = [
     price: 10,
     unit: 'per month',
     blurb: 'For one marketer testing their own pages.',
-    runs: `3 page tests, ${RUNS_PER_MONTH.pmm} runs a month`,
-    features: [`Enough runs to test each page in full ${Math.floor(FULL_TESTS / 3)} times a month`, 'Foil drafts the buyer and their needs from your page', 'Test a rewrite before you publish it', 'Change the five buyers, and add objections from deals you lost', 'The same AI buyers on your positioning statement', 'Your page and your competitors’ pages', 'Every answer and quote, to read or download', 'Results you can share as a link or a PDF'],
+    runs: `${TESTS.pmm} page tests, ${RUNS_PER_MONTH.pmm} runs a month`,
+    features: [`Enough runs to test each page in full ${Math.floor(FULL_TESTS / TESTS.pmm)} times a month`, 'Foil drafts the buyer and their needs from your page', 'Test a rewrite before you publish it', 'Change the five buyers, and add objections from deals you lost', 'The same AI buyers on your positioning statement', 'Your page and your competitors’ pages', 'Every answer and quote, to read or download', 'Results you can share as a link or a PDF'],
     cta: 'Start 14 days free',
     featured: true,
     trial: true,
@@ -102,6 +103,9 @@ export function priceFor(p: Plan, billing: Billing): number | null {
   return Math.round((p.price * ANNUAL_MONTHS_PAID) / 12);
 }
 
+/** What a yearly plan charges at once. The same sum as in scripts/stripe-setup.mjs. */
+export const yearlyTotal = (p: Plan) => Math.round((p.price ?? 0) * ANNUAL_MONTHS_PAID);
+
 export const planById = (id: string | null | undefined) => PLANS.find((p) => p.id === id);
 
 export const BILLING_FAQ = [
@@ -115,5 +119,5 @@ export const BILLING_FAQ = [
     ? [{ q: 'How does Team work?', a: `One person pays, and invites up to ${TEAM_PEOPLE - 1} others by email. They need a free account, not a plan of their own. Tests you share, and their runs, use the Team plan. Private tests stay with each person. If the Team plan ends, everyone can still open the shared tests, but new runs pause.` }]
     : []),
   { q: 'What happens if I run out of runs?', a: 'Runs pause until next month. You are never charged extra.' },
-  { q: 'What happens to my pages?', a: 'Foil saves the text of each page, so every run reads the same words. When the buyers read it, the text goes to an AI model provider, today Google Gemini.' },
+  { q: 'What happens to my pages?', a: PAGE_TEXT },
 ];

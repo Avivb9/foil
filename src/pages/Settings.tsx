@@ -1,16 +1,17 @@
 import { motion } from 'framer-motion';
 import { Check, CreditCard, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Section } from '../components/settings/Section';
 import { TeamTab } from '../components/settings/TeamTab';
 import { ScorePill } from '../components/spar/bits';
 import { Avatar, Badge, Button, Field, Modal, Segmented, Toggle, cx } from '../components/ui';
 import { BUZZWORDS } from '../data/lexicon';
-import { PLANS, TRIAL_DAYS, planById, priceFor, type Billing } from '../data/pricing';
+import { PLANS, TRIAL_DAYS, planById, priceFor, yearlyTotal, type Billing } from '../data/pricing';
+import { formatDate } from '../logic/format';
 import { BillingToggle } from '../components/marketing/Plans';
-import { runLimit } from '../../api/_lib/plans';
-import { hasSubscription, openPortal, planSummary, startCheckout, usageThisMonth, useCloud } from '../lib/cloud';
+import { keepsTrial, runLimit } from '../../api/_lib/plans';
+import { hasInvoices, hasSubscription, openPortal, planSummary, startCheckout, usageThisMonth, useCloud } from '../lib/cloud';
 import { TEAMS } from '../logic/flags';
 import { COMPONENT_KEYS, COMPONENT_LABELS, DEFAULT_WEIGHTS, scoreSnapshot } from '../logic/scoring';
 import type { PressureMode, Weights } from '../logic/types';
@@ -363,10 +364,11 @@ function ScoringTab() {
 function BillingTab() {
   const nav = useNavigate();
   const { session, account } = useCloud();
-  const [billing, setBilling] = useState<Billing>('annual');
+  const [billing, setBilling] = useState<Billing>('monthly');
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [runs, setRuns] = useState<number | null>(null);
+  const left = useSearchParams()[0].has('canceled');
   useEffect(() => {
     if (account) usageThisMonth().then(setRuns).catch(() => setRuns(null));
   }, [account]);
@@ -388,8 +390,9 @@ function BillingTab() {
   const plan = planById(account.plan);
   const effective = planById(account.effective) ?? planById('free')!;
   const shown = account.trialExpired || account.status === 'canceled' ? effective : plan ?? effective;
-  const summary = planSummary(account, (id) => planById(id)?.name ?? id);
   const subscribed = hasSubscription(account);
+  // On a trial without a card, the dark panel already says all of it.
+  const summary = subscribed || account.trialExpired || account.status === 'canceled' ? planSummary(account, (id) => planById(id)?.name ?? id) : null;
   const limit = runLimit(account);
   const statusBadge =
     account.status === 'trialing' && !account.trialExpired
@@ -422,13 +425,15 @@ function BillingTab() {
             </p>
             <p className="text-sm text-sand-200">
               {subscribed && plan && priceFor(plan, account.billing) !== null
-                ? `$${priceFor(plan, account.billing)} ${plan.unit}${account.billing === 'annual' ? ', billed yearly' : ''}`
+                ? `$${priceFor(plan, account.billing)} ${plan.unit}${account.billing === 'annual' ? `, $${yearlyTotal(plan)} billed once a year` : ''}`
                 : account.status === 'trialing' && !account.trialExpired
-                  ? `Trial ends ${new Date(account.trialEndsAt ?? '').toLocaleDateString()}. No card on file, so nothing is charged.`
-                  : 'Free. No card on file.'}
+                  ? `Trial ends ${formatDate(account.trialEndsAt ?? '')}. No card on file, so nothing is charged.`
+                  : account.status === 'canceled'
+                    ? 'Free. Nothing is charged.'
+                    : 'Free. No card on file.'}
             </p>
           </div>
-          {account.hasBilling && (
+          {hasInvoices(account) && (
             <Button icon={<CreditCard className="h-4 w-4" />} disabled={busy !== null} onClick={() => run('portal', openPortal)}>
               {busy === 'portal' ? 'Opening…' : 'Manage billing'}
             </Button>
@@ -445,15 +450,16 @@ function BillingTab() {
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200">
             <motion.div className="h-full rounded-full bg-ember-500" initial={{ width: 0 }} animate={{ width: `${limit ? Math.min(100, ((runs ?? 0) / limit) * 100) : 0}%` }} transition={{ duration: 0.6 }} />
           </div>
-          {account.hasBilling && <p className="mt-4 text-xs text-sand-500">Card, invoices, plan changes and cancellation are in the billing portal, run by Stripe.</p>}
+          {hasInvoices(account) && <p className="mt-4 text-xs text-sand-500">Card, invoices, plan changes and cancellation are in the billing portal, run by Stripe.</p>}
         </div>
       </section>
 
       {!subscribed && (
         <Section title="Choose a plan">
+          {left && <p role="status" className="mb-4 border-l-4 border-canary-400 bg-canary-50 px-4 py-3 text-[14px] text-sand-900">You left the checkout. Nothing was charged.</p>}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[13.5px] text-sand-700">
-              {account.status === 'trialing' && !account.trialExpired ? 'Pick now and your trial still runs to the end. The first charge comes after.' : 'Secure checkout by Stripe. Cancel anytime.'}
+              {account.status !== 'trialing' || account.trialExpired ? 'Secure checkout by Stripe. Cancel anytime.' : keepsTrial(account) ? 'Pick now and your trial still runs to the end. The first charge comes after.' : 'Your trial is almost over. Pick now and the first charge is today, or wait until it ends. Your work stays either way.'}
             </p>
             <BillingToggle value={billing} onChange={setBilling} />
           </div>
@@ -466,6 +472,7 @@ function BillingTab() {
                     ${priceFor(p, billing)} <span className="text-xs font-normal text-sand-500">{p.unit}</span>
                   </span>
                 </p>
+                {billing === 'annual' && <p className="text-right text-[13px] text-sand-700">${yearlyTotal(p)} billed once a year</p>}
                 <p className="mt-2 text-[13px] font-medium text-ember-800">{p.runs}</p>
                 <ul className="mt-2 flex-1 space-y-1.5 text-[13px] text-sand-700">
                   {p.features.slice(0, 3).map((f) => (
@@ -475,7 +482,7 @@ function BillingTab() {
                     </li>
                   ))}
                 </ul>
-                <Button className="mt-4" variant={p.featured ? 'primary' : 'secondary'} disabled={busy !== null} onClick={() => run(p.id, () => startCheckout(p.id, billing))}>
+                <Button className="mt-4" variant={p.featured ? 'primary' : 'secondary'} disabled={busy !== null} onClick={() => run(p.id, () => startCheckout(p.id, billing, 'settings'))}>
                   {busy === p.id ? 'Opening checkout…' : `Choose ${p.name}`}
                 </Button>
               </div>

@@ -4,6 +4,7 @@ import { firstStop, safeNext } from '../logic/firstPage';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { cx } from '../components/ui';
+import { formatDate } from '../logic/format';
 import { planById } from '../data/pricing';
 import { UNCONFIRMED, hasSubscription, refreshAccount, resendConfirmation, sendReset, setPassword, signIn, useCloud } from '../lib/cloud';
 
@@ -244,7 +245,7 @@ export function BillingDone() {
           <h1 className="display mt-3 text-[26px] font-bold text-ember-900">You’re on {plan?.name ?? 'your new plan'}</h1>
           <p className="mt-2 text-[14.5px] leading-relaxed text-sand-700">
             {account!.status === 'trialing'
-              ? `Your trial carries on until ${new Date(account!.trialEndsAt!).toLocaleDateString()}. The first charge comes after that.`
+              ? `Your trial carries on until ${formatDate(account!.trialEndsAt!)}. The first charge comes after that.`
               : 'Thanks. Your invoices are in billing settings.'}
           </p>
           <Link to="/deals" className={cx('press mt-6 inline-flex h-11 items-center gap-2 bg-canary-300 px-6 font-display text-[19px] font-bold text-ember-900 ring-2 ring-ember-900 hover:bg-ember-900 hover:text-canary-300')}>

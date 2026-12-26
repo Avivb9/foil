@@ -2,7 +2,7 @@ import { Check, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hasSubscription, openPortal, startCheckout, useCloud } from '../../lib/cloud';
-import { PLANS, priceFor, type Billing } from '../../data/pricing';
+import { PLANS, priceFor, yearlyTotal, type Billing } from '../../data/pricing';
 import { cx } from '../ui';
 import { PrimaryLink, SecondaryLink } from './Site';
 
@@ -88,7 +88,7 @@ export function PlanGrid({ billing }: { billing: Billing }) {
               {billing === 'annual' && !!p.price && <span className="typed text-[18px] text-ember-300 line-through">${p.price}</span>}
               <span className="text-[13px] text-ember-200">
                 {p.unit}
-                {billing === 'annual' && p.price ? ', billed yearly' : ''}
+                {billing === 'annual' && p.price ? `, $${yearlyTotal(p)} billed once a year` : ''}
               </span>
             </p>
             <p className="mt-3 border-y border-ember-600 py-2 font-display text-[17px] font-bold text-canary-200">{p.runs}</p>

@@ -3,7 +3,7 @@
 // deal reads exactly the same text. Needs a paid plan or an active trial.
 import { pageRows, saveSnapshot } from '../_lib/save-snapshot.js';
 import { MIN_PAGE_CHARS, snapshotPage } from '../_lib/snapshot.js';
-import { fail, json, requirePaid } from '../_saas.js';
+import { fail, json, noRoom, requirePaid } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -17,6 +17,8 @@ export async function POST(req: Request): Promise<Response> {
     const gate = await requirePaid(req, dealId);
     if (gate instanceof Response) return gate;
     if (vendors.length < 1) return fail('Add a page address for at least one vendor.');
+    const full = await noRoom(gate, dealId);
+    if (full) return full;
 
     const frozen = await Promise.all(
       vendors.map(async (v) => ({ name: v.name, pages: await Promise.all(v.url.split(/[\s,]+/).filter(Boolean).slice(0, 3).map(snapshotPage)) })),

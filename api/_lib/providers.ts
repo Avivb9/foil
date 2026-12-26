@@ -1,5 +1,6 @@
 // Model provider adapters. One function, two providers, same return shape,
 // so the committee code never knows which model family it is talking to.
+import { openMeter, type Meter } from './spend.js';
 
 export type Provider = 'gemini' | 'groq';
 
@@ -19,6 +20,7 @@ export interface ModelResult {
   model: string;
   text: string;
   inputTokens: number | null;
+  /** Everything billed as output, thinking included. */
   outputTokens: number | null;
   latencyMs: number;
   /** exact version the provider says it served (aliases like *-latest resolve here) */
@@ -93,7 +95,7 @@ async function callGemini(c: ModelCall): Promise<ModelResult> {
     model,
     text,
     inputTokens: json.usageMetadata?.promptTokenCount ?? null,
-    outputTokens: json.usageMetadata?.candidatesTokenCount ?? null,
+    outputTokens: json.usageMetadata?.candidatesTokenCount == null ? null : json.usageMetadata.candidatesTokenCount + (json.usageMetadata.thoughtsTokenCount ?? 0),
     latencyMs: Date.now() - t0,
     modelVersion: json.modelVersion ?? null,
     rateLimit: pickHeaders(res.headers, 'x-ratelimit'),
@@ -143,18 +145,32 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Backoff: honours Retry-After when present, else 3s, 6s, 12s, 24s, 30s (+ jitter).
  * Each attempt is counted so batch reports can show how often we were throttled.
  * budgetMs caps all attempts together, for callers that must answer before their own time limit.
+ * Every call that Foil pays for comes through here, so this is where the monthly limit is kept.
  */
 export async function callModel(c: ModelCall, maxAttempts = 6, budgetMs = Infinity): Promise<ModelResult & { attempts: number }> {
   const t0 = Date.now();
   const left = () => budgetMs - (Date.now() - t0);
+  // Someone who brings their own key pays their own bill.
+  const meter = c.apiKey ? null : await openMeter(c.model || DEFAULT_MODELS[c.provider], c.system.length + c.user.length);
+  try {
+    return await attempts(c, maxAttempts, left, meter);
+  } finally {
+    await meter?.close();
+  }
+}
+
+async function attempts(c: ModelCall, maxAttempts: number, left: () => number, meter: Meter | null): Promise<ModelResult & { attempts: number }> {
   let lastErr: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const r = await (c.provider === 'gemini' ? callGemini : callGroq)({ ...c, timeoutMs: Math.max(1, Math.min(c.timeoutMs ?? CALL_TIMEOUT_MS, left())) });
+      meter?.used(r.inputTokens, r.outputTokens);
       return { ...r, attempts: attempt };
     } catch (e) {
       lastErr = e;
       const pe = e as ProviderError;
+      // Refused calls are free. One that was cut off, or came back broken, may not be.
+      if (!(pe instanceof ProviderError) || pe.status === 504) meter?.lost();
       // Groq returns 400 json_validate_failed when the model emits malformed JSON: worth one more try.
       const retryable = pe instanceof ProviderError && (RETRYABLE.has(pe.status) || (pe.status === 400 && pe.body.includes('json_validate_failed')));
       if (!retryable || attempt === maxAttempts) throw e;

@@ -5,7 +5,8 @@ import { draftBrief } from '../_lib/draft.js';
 import type { Provider } from '../_lib/providers.js';
 import { pageRows, saveSnapshot } from '../_lib/save-snapshot.js';
 import { MIN_PAGE_CHARS, snapshotPage } from '../_lib/snapshot.js';
-import { fail, json, requirePaid, useUnits } from '../_saas.js';
+import { BudgetError } from '../_lib/spend.js';
+import { fail, json, noRoom, requirePaid, useUnits } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
   let refund: (() => Promise<unknown>) | null = null;
@@ -18,6 +19,8 @@ export async function POST(req: Request): Promise<Response> {
     const gate = await requirePaid(req, dealId);
     if (gate instanceof Response) return gate;
     if (!url) return fail('Add a page address.');
+    const full = await noRoom(gate, dealId);
+    if (full) return full;
 
     const page = await snapshotPage(url);
     // An error page has words too, and must not be mistaken for the customer's page.
@@ -44,6 +47,7 @@ export async function POST(req: Request): Promise<Response> {
     console.error(e);
     // A failed draft does not count against the plan.
     if (refund) await refund().catch(() => undefined);
+    if (e instanceof BudgetError) return fail(e.message, 429);
     return fail('Foil read the page but could not draft the brief. This did not use a run. Try again, or write the brief yourself.', 503);
   }
 }

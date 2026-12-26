@@ -3,6 +3,7 @@
 // here: the answers go back to the customer's workspace.
 import { cleanPanel } from '../_lib/buyers.js';
 import { overLimit, provider } from '../_lib/run.js';
+import { BudgetError } from '../_lib/spend.js';
 import { STATEMENT_MAX, STATEMENT_MIN, askAboutStatement } from '../_lib/statement.js';
 import { fail, json, requirePaid, useUnits } from '../_saas.js';
 
@@ -26,6 +27,7 @@ export async function POST(req: Request): Promise<Response> {
     console.error(e);
     // A failed read does not count against the plan.
     if (refund) await refund().catch(() => undefined);
+    if (e instanceof BudgetError) return fail(e.message, 429);
     return fail('The AI model did not answer. That read was not counted. Try again in a minute.', 503);
   }
 }

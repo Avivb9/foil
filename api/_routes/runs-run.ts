@@ -3,7 +3,7 @@
 // function time limit. Each run counts against the plan's monthly allowance.
 import type { DraftBrief } from '../_lib/brief.js';
 import { RunError, runOnce } from '../_lib/run.js';
-import { fail, isCopyOf, json, requirePaid } from '../_saas.js';
+import { fail, isCopyOf, json, noRoom, requirePaid } from '../_saas.js';
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -13,6 +13,8 @@ export async function POST(req: Request): Promise<Response> {
     const gate = await requirePaid(req, dealId);
     if (gate instanceof Response) return gate;
     if (!isCopyOf(gate, dealId, snapshotId)) return fail('Read the pages first.', 404);
+    const full = await noRoom(gate, dealId);
+    if (full) return full;
     const r = await runOnce({ userId: gate.holder, limit: gate.limit, dealId, snapshotId, brief: body.brief ?? {} });
     return json({ ...r, limit: gate.limit });
   } catch (e) {

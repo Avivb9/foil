@@ -27,6 +27,8 @@ export interface ProductLegal {
   processors: string[];
   /** What other customers can see, when the product has shared work. */
   shared?: string;
+  /** Anything counted about visitors who have no account. */
+  counts?: string;
   /** Product-specific note on AI output. */
   aiNote: string;
 }
@@ -131,6 +133,7 @@ export function privacy(p: ProductLegal): LegalSection[] {
         `Workspace content: ${p.content}.`,
         'Billing details: plan, billing period and subscription status. Card numbers go straight to Stripe; we never see or store them.',
         'Technical data: basic server logs (such as IP address, browser and time of request) kept for security and to fix problems.',
+        ...(p.counts ? [p.counts] : []),
         'The app stores your session and a working copy of your workspace in your browser’s local storage so it loads quickly. We do not use advertising or tracking cookies.',
       ],
     },

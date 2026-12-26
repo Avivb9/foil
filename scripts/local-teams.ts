@@ -55,6 +55,10 @@ export function teamFunctions({ users, accounts, used, copies, runs, jobs = [], 
       if (!runs.some((x) => x.user === to && x.deal === deal && x.createdAt === r.createdAt))
         runs.push({ ...r, id: Math.max(0, ...runs.map((x) => x.id)) + 1, user: to, snapshotId: moved(r.snapshotId), payload: { ...r.payload, snapshotId: moved(r.snapshotId) } });
   };
+  /** The copies of one person's test, and with them its runs. */
+  const erase = (user: string, deal: string) => {
+    for (const list of [copies, runs] as { user: string; deal: string }[][]) for (const c of list.filter((c) => c.user === user && c.deal === deal)) list.splice(list.indexOf(c), 1);
+  };
   const goodName = (n: string) => (n.trim().length >= 2 && n.trim().length <= 60 ? n.trim() : refuse('Give your team a name of 2 to 60 characters.'));
 
   return {
@@ -177,7 +181,10 @@ export function teamFunctions({ users, accounts, used, copies, runs, jobs = [], 
       if (a.p_keep && me !== t.owner) {
         if (x.sharedBy !== me) refuse('Only the owner, or the person who shared this test, can make it private.');
         copyTest(t.owner, me!, x.id);
-        for (const list of [copies, runs]) for (const c of list.filter((c) => c.user === t.owner && c.deal === x.id)) list.splice((list as unknown[]).indexOf(c), 1);
+        erase(t.owner, x.id);
+      } else if (!a.p_keep) {
+        if (me === t.owner || x.sharedBy !== t.owner) erase(t.owner, x.id);
+        if (me !== t.owner && x.sharedBy === me) erase(me!, x.id);
       }
       comments = comments.filter((c) => c.team !== t.id || c.deal !== x.id);
       Object.assign(x, { state: 'gone', by: me, at: iso() });

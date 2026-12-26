@@ -310,7 +310,8 @@ begin
 end $$;
 
 -- Takes a test out of the team. With p_keep it goes back to being the private test of the person who asks,
--- which only the owner and the person who shared it may do. Without it, the test is removed for everyone.
+-- which only the owner and the person who shared it may do. Without it, the test is removed for everyone,
+-- and its copies and runs are deleted. Someone else who shared it keeps what they had before.
 create function public.saas_foil_team_drop(p_deal text, p_keep boolean) returns void
 language plpgsql security definer set search_path to '' as $$
 declare me uuid := auth.uid(); t saas.foil_teams := saas.foil_my_team(); x saas.foil_team_tests;
@@ -323,6 +324,9 @@ begin
     -- Everything goes back to them, and nothing of it stays behind with the owner. Runs go with their copies.
     perform saas.foil_copy_test(t.owner, me, p_deal);
     delete from saas.foil_snapshots where user_id = t.owner and deal_id = p_deal;
+  elsif not p_keep then
+    if me = t.owner or x.shared_by is distinct from t.owner then delete from saas.foil_snapshots where user_id = t.owner and deal_id = p_deal; end if;
+    if me <> t.owner and x.shared_by = me then delete from saas.foil_snapshots where user_id = me and deal_id = p_deal; end if;
   end if;
   delete from saas.foil_team_comments where team_id = t.id and deal_id = p_deal;
   update saas.foil_team_tests set state = 'gone', updated_by = me, updated_at = now() where team_id = t.id and deal_id = p_deal;

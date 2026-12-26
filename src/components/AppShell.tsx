@@ -24,7 +24,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { planById } from '../data/pricing';
-import { planSummary, signOut, useCloud } from '../lib/cloud';
+import { hasInvoices, planSummary, signOut, useCloud } from '../lib/cloud';
 import { useTeam } from '../lib/team';
 import { relativeTime } from '../logic/format';
 import { useApp } from '../store/app';
@@ -263,11 +263,13 @@ function AccountBar() {
     text = 'You’re looking at example data.';
     action = { label: 'Test your own page', to: '/deals/new' };
   } else {
+    // The billing page says the same, with the buttons.
+    if (pathname === '/settings/billing') return null;
     const sum = planSummary(account, (id) => planById(id)?.name ?? id);
     if (!sum) return null;
     tone = sum.tone;
     text = sum.text;
-    action = { label: account?.hasBilling ? 'Open billing' : 'See plans', to: '/settings/billing' };
+    action = { label: account && hasInvoices(account) ? 'Open billing' : 'See plans', to: '/settings/billing' };
   }
   return (
     <div

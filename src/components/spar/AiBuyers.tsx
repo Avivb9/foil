@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { panelKey, unsaid } from '../../../api/_lib/buyers';
 import { gaps } from '../../../api/_lib/edit';
 import { ROLE } from '../../data/committee';
+import { TYPED_TEXT } from '../../data/pageText';
 import { runLimit } from '../../../api/_lib/plans';
 import { ApiError, api, usageThisMonth, useCloud } from '../../lib/cloud';
 import { isEarly, kOfN } from '../../logic/pageTest';
@@ -67,7 +68,7 @@ export function AiBuyers({ spar, statement }: { spar: Spar; statement: string })
   };
 
   if (!ready) return null;
-  if (!canRun)
+  if (!canRun && !n)
     return (
       <section className="border border-canary-400 bg-canary-50 p-5 sm:p-6">
         <h2 className="text-[19px] font-bold text-sand-900">Hear it from your five AI buyers</h2>
@@ -79,7 +80,7 @@ export function AiBuyers({ spar, statement }: { spar: Spar; statement: string })
     );
 
   const busy = !!progress;
-  const off = busy || left === 0;
+  const off = busy || left === 0 || !canRun;
   return (
     <section aria-labelledby="ai-title" className="border border-ember-200 bg-white">
       <div className="px-5 py-6 sm:px-6">
@@ -106,14 +107,16 @@ export function AiBuyers({ spar, statement }: { spar: Spar; statement: string })
         {!busy && (!n || r.dated) && (
           <button type="button" className={cx(ACTION, 'mt-5')} disabled={off} onClick={() => void ask(FIRST)}>{n ? 'Ask the buyers again' : 'Ask the buyers'}</button>
         )}
-        {left === 0 && <p className="mt-3 text-[15px] text-sand-800">You have used all {limit} runs this month. The count starts again on the 1st.</p>}
+        {!n && TYPED_TEXT && <p className="mt-3 max-w-[62ch] text-[14.5px] text-sand-700">{TYPED_TEXT}</p>}
+        {!canRun && <p className="mt-3 max-w-[62ch] border-l-4 border-canary-400 bg-canary-50 px-4 py-3 text-[15.5px] text-sand-900">These answers stay here. To ask again you need a trial or a paid plan. <Link to="/settings/billing" className={LINK}>Choose a plan</Link></p>}
+        {canRun && left === 0 && <p className="mt-3 text-[15px] text-sand-800">You have used all {limit} runs this month. The count starts again on the 1st.</p>}
       </div>
 
       {n > 0 && (
         <div className={cx('border-t border-ember-200', r.dated && 'opacity-80')}><Answers result={r} /></div>
       )}
 
-      {n > 0 && !r.dated && !busy && (
+      {n > 0 && !r.dated && !busy && canRun && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-ember-200 bg-canary-50 px-5 py-5 sm:px-6">
           {isEarly(n) && <button type="button" className={ACTION_QUIET} disabled={off} onClick={() => void ask(MORE)}>Ask {MORE} more times</button>}
           <p className="min-w-0 flex-1 basis-[260px] text-[15px] text-sand-800">{isEarly(n) ? 'One read can be luck. Or change the statement and ask again.' : 'Change the statement and ask again. You will see each answer before and after.'}</p>

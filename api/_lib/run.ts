@@ -6,6 +6,7 @@ import { toBrief, type DraftBrief } from './brief.js';
 import { decide, type Outcome } from './committee.js';
 import { editOf } from './edit.js';
 import { ProviderError, type Provider } from './providers.js';
+import { BudgetError } from './spend.js';
 
 /** Every model call must end inside the function's 120 seconds, or a failed run could not be given back. */
 export const BUDGET_MS = 95_000;
@@ -54,6 +55,8 @@ export async function runOnce(o: { userId: string; limit: number; dealId: string
     console.error(e);
     // A failed run does not count against the plan.
     await useUnits(o.userId, -1, o.limit).catch(() => undefined);
+    // 429 ends a background test too: this does not fix itself in a minute.
+    if (e instanceof BudgetError) throw new RunError(e.message, 429);
     if (e instanceof ProviderError && [429, 503, 504].includes(e.status)) throw new RunError('The AI model is busy. That run was not counted. Wait a minute and try again.', 503);
     throw new RunError('A run failed and was not counted. Try again.', 500);
   }

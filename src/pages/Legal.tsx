@@ -3,17 +3,23 @@ import { Link } from 'react-router-dom';
 import { SiteFooter, SiteHeader } from '../components/marketing/Site';
 import { LEGAL, privacy, terms, type LegalSection, type ProductLegal } from '../data/legal';
 import { BACKGROUND } from '../lib/useRuns';
-import { TEAMS } from '../logic/flags';
+import { AI_PAID, CHARGE, TEAMS } from '../logic/flags';
 
 const PRODUCT: ProductLegal = {
   name: 'Foil',
   does: 'has five AI buyers read your web pages, so you can see who might object and why',
   content: `${TEAMS ? 'comments on shared page tests, ' : ''}deal briefs, the web pages and text you ask the AI buyers to read, copies of those pages, test results and reports`,
   processors: [
-    'Google (Gemini), and where configured Groq or OpenAI: run the AI buyers. The text of your pages is sent to the model provider when you run a test, and the provider’s own terms cover how it handles that text.',
+    `Google (Gemini): runs the AI buyers. The text of your pages, your brief, and any paragraph or statement you ask about are sent to it when you start a draft, a test or a check. ${
+      AI_PAID
+        ? 'Foil uses Google’s paid service. Under its terms, Google does not use this text to improve its products, and keeps it for a short time to prevent abuse and to meet legal duties.'
+        : 'Foil may use Google’s free service. Under its terms, Google may use this text to improve its products, and people may read it. Use public pages, and leave out personal or secret information.'
+    }`,
+    'Groq: does the same job, only while Google’s service is switched off in Foil. Its own terms cover how it handles that text.',
     // Named only while Foil sends these emails.
     ...(BACKGROUND || TEAMS ? [`Resend: ${[BACKGROUND && 'sends you an email when a test ends after you closed the page', TEAMS && 'sends the invites to your team'].filter(Boolean).join(', and ')}.`] : []),
   ],
+  counts: CHARGE ? 'When someone without an account enters a page address, we add one to a daily total. The total does not hold the address, or anything about the visitor.' : undefined,
   shared: TEAMS
     ? 'If you join a team, its members see your name and email. Everyone in the team can open the page tests you share, with their results and comments, and the team’s five AI buyers, including the objections you add from lost deals. Shared tests and their results are stored with the team owner’s account, and stay there when you leave. If you invite someone, we use their email address to send and check that invite.'
     : undefined,

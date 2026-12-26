@@ -30,6 +30,7 @@ interface Job {
 /** Worth one more try: no answer, or a problem on the server's side. */
 const passing = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500);
 const said = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+const savedRuns = (done: number, of: number) => `${done} of ${of} runs finished and ${done === 1 ? 'is' : 'are'} saved.`;
 export const briefOf = (d: DraftDeal) => ({ buyer: d.buyer, need: d.need, budget: d.budget, statusQuo: d.statusQuo, requirements: d.requirements, buyers: unsaid(d.buyers) });
 
 /**
@@ -90,7 +91,7 @@ export function useRuns(dealId: string, enabled: boolean, me: string | null, onR
       // Another tab or the schedule may have finished a run that this page has not shown yet.
       if (stopped.current) await after.current();
       job.current = null;
-      if (now.status === 'failed') setErr(`${now.error ?? 'The test stopped early.'}${now.done ? ` ${now.done} of ${now.total} runs finished and are saved.` : ''}`);
+      if (now.status === 'failed') setErr(`${now.error ?? 'The test stopped early.'}${now.done ? ` ${savedRuns(now.done, now.total)}` : ''}`);
       setNote(null);
       setProgress(null);
       pressed.current = false;
@@ -142,7 +143,7 @@ export function useRuns(dealId: string, enabled: boolean, me: string | null, onR
           await pause(wait);
           continue;
         }
-        setErr(`${said(e, 'A run failed. Try again.')}${done ? ` ${done} of ${queue.length} runs finished and are saved.` : ''}`);
+        setErr(`${said(e, 'A run failed. Try again.')}${done ? ` ${savedRuns(done, queue.length)}` : ''}`);
         await after.current();
         break;
       }

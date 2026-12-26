@@ -6,6 +6,8 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import { onTrial } from '../../api/_lib/plans';
+import { CHARGE } from '../logic/flags';
+import { formatDate } from '../logic/format';
 
 export const PRODUCT = 'foil' as const;
 
@@ -328,7 +330,18 @@ export async function usageThisMonth(): Promise<number> {
   return rpc<number>('saas_usage', { p_product: PRODUCT });
 }
 
+/** Deletes the page copies and runs of one of your own tests. Until supabase/foil_charge.sql is applied they stay on the server. */
+export async function deleteCopies(dealId: string) {
+  if (CHARGE && useCloud.getState().account) await rpc<number>('saas_foil_test_delete', { p_deal: dealId });
+}
+/** Adds one to today's count of addresses entered before signing up. Says nothing about who, or which page. */
+export function countAddress() {
+  if (CHARGE) void supabase.rpc('saas_foil_address_entered').then(() => undefined, () => undefined);
+}
+
 // ── Billing ──
+/** Stripe has something to show: a plan that runs, or one that ended. Leaving the checkout alone makes neither. */
+export const hasInvoices = (a: Account) => a.hasBilling && (hasSubscription(a) || a.status === 'canceled');
 /**
  * True with a running subscription. Opening the checkout and leaving again already makes a billing record,
  * so a trial counts only once Stripe has sent the period it pays for.
@@ -336,8 +349,8 @@ export async function usageThisMonth(): Promise<number> {
 export const hasSubscription = (a: Account) => a.status === 'active' || a.status === 'past_due' || (a.status === 'trialing' && !onTrial(a) && !a.trialExpired);
 
 /** Sends the signed-in user to Stripe Checkout for a plan. */
-export async function startCheckout(plan: string, billing: 'monthly' | 'annual', seats?: number) {
-  const { url } = await api<{ url: string }>('/api/billing/checkout', { plan, billing, seats });
+export async function startCheckout(plan: string, billing: 'monthly' | 'annual', from: 'pricing' | 'settings' = 'pricing') {
+  const { url } = await api<{ url: string }>('/api/billing/checkout', { plan, billing, from });
   window.location.assign(url);
 }
 
@@ -355,9 +368,10 @@ export function planSummary(a: Account | null, planName: (id: string) => string)
   if (a.trialExpired) return { tone: 'warn', text: `Your ${name} trial has ended, so you’re on the free plan. Your work is safe.` };
   if (a.status === 'trialing') {
     const d = daysLeft(a.trialEndsAt);
-    return { tone: 'info', text: hasSubscription(a) ? `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left, then your subscription starts.` : `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left. No card on file.` };
+    if (hasSubscription(a) && a.cancelAtPeriodEnd) return { tone: 'info', text: `You canceled ${name}. It works until ${formatDate(a.currentPeriodEnd ?? '')}, and nothing will be charged.` };
+    return { tone: 'info', text: hasSubscription(a) ? `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left. The first charge is on ${formatDate(a.currentPeriodEnd ?? '')}.` : `${name} trial: ${d} ${d === 1 ? 'day' : 'days'} left. No card on file.` };
   }
   if (a.status === 'canceled') return { tone: 'warn', text: `Your ${name} subscription has ended, so you’re on the free plan.` };
-  if (a.status === 'active' && a.cancelAtPeriodEnd) return { tone: 'info', text: `${name} ends on ${new Date(a.currentPeriodEnd ?? '').toLocaleDateString()}. Renew anytime from billing.` };
+  if (a.status === 'active' && a.cancelAtPeriodEnd) return { tone: 'info', text: `${name} ends on ${formatDate(a.currentPeriodEnd ?? '')}. Renew anytime from billing.` };
   return null;
 }

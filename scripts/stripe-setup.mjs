@@ -3,14 +3,16 @@
 // Safe to run again. Use a test key first, then your live key.
 //
 //   STRIPE_SECRET_KEY=sk_test_... node scripts/stripe-setup.mjs https://your-domain.com
+//   Add --team once teams are switched on (“Teams” in LAUNCH.md). Until then Team is not sold.
 //
 // Prints the STRIPE_WEBHOOK_SECRET to add to the hosting environment.
 
 const PRODUCT = 'foil';
 const LABEL = 'Foil';
-/** plan id → display name, monthly USD price (per seat if PER_SEAT), from src/data/pricing.ts. */
-const PLANS = {"pmm": {"name": "Solo PMM", "monthly": 10}, "team": {"name": "Team", "monthly": 40}};
-const PER_SEAT = false;
+const TEAM = process.argv.includes('--team');
+/** plan id → display name and monthly USD price, from src/data/pricing.ts. */
+const PLANS = { pmm: { name: 'Solo', monthly: 10 }, ...(TEAM ? { team: { name: 'Team', monthly: 40 } } : {}) };
+const STRIPE_VERSION = '2024-06-20'; // the version api/_saas.ts reads
 const ANNUAL_MONTHS_PAID = 9.6; // 20% off yearly
 const EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
 
@@ -19,7 +21,7 @@ if (!key) {
   console.error('Set STRIPE_SECRET_KEY first.');
   process.exit(1);
 }
-const site = process.argv[2]?.replace(/\/$/, '');
+const site = process.argv.slice(2).find((a) => /^https?:/.test(a))?.replace(/\/$/, '');
 
 function form(obj, prefix = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -35,7 +37,7 @@ async function api(path, params, method = params ? 'POST' : 'GET') {
   const qs = method === 'GET' && params ? `?${form(params)}` : '';
   const res = await fetch(`https://api.stripe.com/v1/${path}${qs}`, {
     method,
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': STRIPE_VERSION },
     body: method === 'POST' && params ? form(params) : undefined,
   });
   const body = await res.json();
@@ -49,7 +51,9 @@ for (const [plan, { name, monthly }] of Object.entries(PLANS)) {
   let product;
   try {
     product = await api(`products/${productId}`);
-  } catch {
+    if (product.name !== `${LABEL} ${name}`) await api(`products/${productId}`, { name: `${LABEL} ${name}` });
+  } catch (e) {
+    if (!/No such product/.test(e.message)) throw e;
     product = await api('products', { id: productId, name: `${LABEL} ${name}`, metadata: { product: PRODUCT, plan } });
     console.log(`created product ${product.id}`);
   }
@@ -73,7 +77,7 @@ for (const [plan, { name, monthly }] of Object.entries(PLANS)) {
       lookup_key: lookup,
       transfer_lookup_key: 'true',
       tax_behavior: 'exclusive',
-      nickname: `${LABEL} ${name}, ${billing}${PER_SEAT ? ', per seat' : ''}`,
+      nickname: `${LABEL} ${name}, ${billing}`,
       metadata: { product: PRODUCT, plan, billing },
     });
     if (found) await api(`prices/${found.id}`, { active: 'false' });
@@ -90,7 +94,7 @@ const portal = {
     payment_method_update: { enabled: 'true' },
     customer_update: { enabled: 'true', allowed_updates: ['email', 'address', 'tax_id'] },
     subscription_cancel: { enabled: 'true', mode: 'at_period_end' },
-    subscription_update: { enabled: 'true', default_allowed_updates: PER_SEAT ? ['price', 'quantity'] : ['price'], proration_behavior: 'create_prorations', products: portalProducts },
+    subscription_update: { enabled: 'true', default_allowed_updates: ['price'], proration_behavior: 'create_prorations', products: portalProducts },
   },
   metadata: { product: PRODUCT },
 };
@@ -107,7 +111,7 @@ if (site) {
     await api(`webhook_endpoints/${existing.id}`, { enabled_events: EVENTS });
     console.log(`ok      webhook ${url} (secret unchanged; find it in the dashboard)`);
   } else {
-    const hook = await api('webhook_endpoints', { url, enabled_events: EVENTS, description: `${LABEL} billing` });
+    const hook = await api('webhook_endpoints', { url, enabled_events: EVENTS, description: `${LABEL} billing`, api_version: STRIPE_VERSION });
     console.log(`created webhook ${url}`);
     console.log(`\nSTRIPE_WEBHOOK_SECRET=${hook.secret}\n`);
   }
